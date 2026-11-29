@@ -116,6 +116,14 @@ class SettingsProvider extends ChangeNotifier {
   NestViewMode get nestViewMode => _preferences.nestViewMode;
   TreehouseDayPhase? get treehousePhaseOverride =>
       _preferences.treehousePhaseOverride;
+  bool get treehouseParallaxEnabled => _preferences.treehouseParallaxEnabled;
+  bool get hasDismissedTreehouseMicroActionCoachmark =>
+      _preferences.hasDismissedTreehouseMicroActionCoachmark;
+  bool get hasCustomTreehouseLongPressActions =>
+      _preferences.treehouseLongPressActions.isNotEmpty;
+
+  TreehouseLongPressAction treehouseLongPressActionFor(TreehouseBirdRoom bird) =>
+      _preferences.longPressActionFor(bird);
 
   final Map<String, double> _splashPackDownloadProgress = {};
   List<RemoteHolidayWallpaperPack> _remoteSplashPacks =
@@ -155,6 +163,55 @@ class SettingsProvider extends ChangeNotifier {
       phase == null
           ? _preferences.copyWith(clearTreehousePhaseOverride: true)
           : _preferences.copyWith(treehousePhaseOverride: phase),
+    );
+  }
+
+  Future<void> setTreehouseParallaxEnabled(bool enabled) async {
+    if (_preferences.treehouseParallaxEnabled == enabled) return;
+    await updatePreferences(
+      _preferences.copyWith(treehouseParallaxEnabled: enabled),
+    );
+  }
+
+  Future<void> setTreehouseLongPressAction(
+    TreehouseBirdRoom bird,
+    TreehouseLongPressAction action,
+  ) async {
+    if (!bird.availableActions.contains(action)) return;
+    if (_preferences.longPressActionFor(bird) == action) return;
+    final nextMap = Map<String, TreehouseLongPressAction>.from(
+      _preferences.treehouseLongPressActions,
+    );
+    if (action == bird.defaultAction) {
+      nextMap.remove(bird.id);
+    } else {
+      nextMap[bird.id] = action;
+    }
+    await updatePreferences(
+      _preferences.copyWith(
+        treehouseLongPressActions: Map.unmodifiable(nextMap),
+      ),
+    );
+  }
+
+  Future<void> resetTreehouseLongPressActions() async {
+    if (_preferences.treehouseLongPressActions.isEmpty) return;
+    await updatePreferences(
+      _preferences.copyWith(treehouseLongPressActions: const {}),
+    );
+  }
+
+  Future<void> dismissTreehouseMicroActionCoachmark() async {
+    if (_preferences.hasDismissedTreehouseMicroActionCoachmark) return;
+    await updatePreferences(
+      _preferences.copyWith(hasDismissedTreehouseMicroActionCoachmark: true),
+    );
+  }
+
+  Future<void> resetTreehouseMicroActionCoachmark() async {
+    if (!_preferences.hasDismissedTreehouseMicroActionCoachmark) return;
+    await updatePreferences(
+      _preferences.copyWith(hasDismissedTreehouseMicroActionCoachmark: false),
     );
   }
 

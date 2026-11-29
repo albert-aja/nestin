@@ -29,18 +29,17 @@ void showAlarmNextRingSnackBar(
         behavior: SnackBarBehavior.floating,
         backgroundColor: AppColors.adaptive(
           context,
-          dark: const Color(0xFF1F222B),
+          dark: AppColors.darkDock,
           light: AppColors.lightTextPrimary,
         ),
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(14),
-          side: BorderSide(color: AppColors.accent.withValues(alpha: 0.4)),
+          borderRadius: BorderRadius.circular(16),
         ),
         content: Row(
           children: [
             const Icon(
               Icons.alarm_on_rounded,
-              color: AppColors.accent,
+              color: AppColors.rooLight,
               size: 18,
             ),
             const SizedBox(width: 10),
@@ -51,8 +50,9 @@ void showAlarmNextRingSnackBar(
                 overflow: TextOverflow.ellipsis,
                 style: const TextStyle(
                   fontSize: 13,
-                  fontWeight: FontWeight.w600,
-                  color: Colors.white,
+                  fontWeight: FontWeight.w500,
+                  color: AppColors.darkTextPrimary,
+                  fontFeatures: [FontFeature.tabularFigures()],
                 ),
               ),
             ),

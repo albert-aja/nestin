@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
@@ -26,7 +27,6 @@ import '../../../providers/settings_provider.dart';
 import '../../../providers/task_provider.dart';
 import '../../../providers/wearable_provider.dart';
 import '../../widgets/before_you_go_sheet.dart';
-import '../../widgets/before_you_go_weather_banner.dart';
 import '../../widgets/gratitude_jar_sheet.dart';
 import '../../widgets/hydration_settings_sheet.dart';
 import '../../widgets/mascot_milestone_stamp_overlay.dart';
@@ -37,7 +37,6 @@ import '../alarms/alarms_list_screen.dart';
 import '../nest/roo_house_screen.dart';
 import '../automation/automation_hub_screen.dart';
 import '../nest/bird_house_shared.dart';
-import '../nest/treehouse_painters.dart';
 import '../scout/phone_modes_screen.dart';
 import '../search/universal_search_screen.dart';
 import '../settings/settings_screen.dart';
@@ -69,10 +68,10 @@ class HomeDashboardScreen extends StatefulWidget {
   State<HomeDashboardScreen> createState() => _HomeDashboardScreenState();
 }
 
-class _HomeDashboardScreenState extends State<HomeDashboardScreen> {
+class _HomeDashboardScreenState extends State<HomeDashboardScreen>
+    with SingleTickerProviderStateMixin {
   static const Color _serenLavender = AppColors.seren;
   static const Color _echoTawny = AppColors.echo;
-  static const Color _scoutBlue = AppColors.scout;
 
   static const List<String> _focusedSectionKeys = [
     DashboardConfig.sectionNextAlarm,
@@ -85,6 +84,7 @@ class _HomeDashboardScreenState extends State<HomeDashboardScreen> {
 
   late Timer _ticker;
   late DateTime _now;
+  late final AnimationController _waveController;
   WeatherInfo? _weatherInfo;
   WeatherProviderInterface? _weatherService;
 
@@ -92,6 +92,10 @@ class _HomeDashboardScreenState extends State<HomeDashboardScreen> {
   void initState() {
     super.initState();
     _now = widget.clockOverride ?? DateTime.now();
+    _waveController = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 1600),
+    );
     _ticker = Timer.periodic(const Duration(seconds: 1), (_) {
       if (mounted && widget.clockOverride == null) {
         setState(() {
@@ -101,6 +105,18 @@ class _HomeDashboardScreenState extends State<HomeDashboardScreen> {
     });
     _attachWeatherService();
     _loadWeather();
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final disableAnimations =
+        MediaQuery.maybeDisableAnimationsOf(context) ?? false;
+    if (disableAnimations) {
+      _waveController.value = 1.0;
+    } else if (_waveController.status == AnimationStatus.dismissed) {
+      _waveController.forward();
+    }
   }
 
   @override
@@ -145,6 +161,7 @@ class _HomeDashboardScreenState extends State<HomeDashboardScreen> {
     if (service is LocalWeatherService) {
       service.removeWeatherListener(_onWeatherServiceUpdated);
     }
+    _waveController.dispose();
     _ticker.cancel();
     super.dispose();
   }
@@ -156,44 +173,30 @@ class _HomeDashboardScreenState extends State<HomeDashboardScreen> {
 
   bool get _isMorning => _currentNow.hour < 12;
 
-  /// Shared Phase 1/2 clean surface decoration: pure `#FFFFFF` with subtle soft
-  /// shadow on `#F4F6F9` in Light Mode; clean `#1A1B20` in Dark Mode (no box-in-a-box).
+  /// Warm Earthy Sanctuary card surface:
+  /// - Secondary cards: pure `#FFFFFF` (Light, 4% whisper shadow) / `#222120` (Dark),
+  ///   zero outline borders, zero neon glows.
+  /// - Single Hero card (when `heroWash` is provided): pale pastel domain wash in Light
+  ///   Mode or 12% muted accent over `#222120` in Dark Mode.
   BoxDecoration _surfaceCardDecoration(
     BuildContext context, {
     double radius = 20,
-    Color? darkTint,
-    Color? darkBorderAccent,
+    Color? heroWash,
   }) {
     final isDark = AppColors.isDark(context);
     if (isDark) {
       return BoxDecoration(
-        gradient: darkTint != null
-            ? LinearGradient(
-                begin: Alignment.topLeft,
-                end: Alignment.bottomRight,
-                colors: [
-                  Color.lerp(AppColors.darkCard, darkTint, 0.06)!,
-                  AppColors.darkCard,
-                ],
-              )
-            : null,
-        color: darkTint == null ? AppColors.darkCard : null,
+        color: heroWash ?? AppColors.darkCard,
         borderRadius: BorderRadius.circular(radius),
-        border: darkBorderAccent != null
-            ? Border.all(
-                color: darkBorderAccent.withValues(alpha: 0.28),
-                width: 1.0,
-              )
-            : null,
       );
     }
 
     return BoxDecoration(
-      color: AppColors.lightCard,
+      color: heroWash ?? AppColors.lightCard,
       borderRadius: BorderRadius.circular(radius),
       boxShadow: [
         BoxShadow(
-          color: Colors.black.withValues(alpha: 0.05),
+          color: Colors.black.withValues(alpha: 0.04),
           blurRadius: 12,
           offset: const Offset(0, 4),
         ),
@@ -237,7 +240,7 @@ class _HomeDashboardScreenState extends State<HomeDashboardScreen> {
               overflow: TextOverflow.ellipsis,
               style: TextStyle(
                 fontSize: 11.5,
-                fontWeight: FontWeight.w700,
+                fontWeight: FontWeight.w500,
                 color: AppColors.textPrimary(context),
                 fontFeatures:
                     tabular ? const [FontFeature.tabularFigures()] : null,
@@ -489,8 +492,8 @@ class _HomeDashboardScreenState extends State<HomeDashboardScreen> {
                     ),
                   ),
 
-                // Bottom breathing room cleanly clearing the floating pill dock
-                SizedBox(height: widget.bottomOverlayClearance),
+                // Bottom breathing room cleanly clearing the slim floating pill dock
+                SizedBox(height: math.max(100.0, widget.bottomOverlayClearance)),
               ],
             ),
           ),
@@ -538,8 +541,6 @@ class _HomeDashboardScreenState extends State<HomeDashboardScreen> {
           decoration: _surfaceCardDecoration(
             context,
             radius: 18,
-            darkTint: accent,
-            darkBorderAccent: accent,
           ),
           child: Row(
             children: [
@@ -609,7 +610,7 @@ class _HomeDashboardScreenState extends State<HomeDashboardScreen> {
   }
 
   // ===========================================================================
-  // BLOCK 1: Compact Borderless Greeting + Inline Weather / BeforeYouGo Strip
+  // BLOCK 1: Airy Borderless Greeting + Inline Weather / BeforeYouGo Strip
   // ===========================================================================
   Widget _buildGreetingAndWeatherStrip(
     BuildContext context, {
@@ -622,61 +623,23 @@ class _HomeDashboardScreenState extends State<HomeDashboardScreen> {
     required BeforeYouGoProvider? bygProvider,
   }) {
     final isDark = AppColors.isDark(context);
-    final phase = TreehouseDayPhaseX.resolve(_currentNow);
-    final showInlineStatus = config.showWeather || config.showBeforeYouGo;
     final preset = bygProvider?.activePreset;
-    final weatherVisual = weather != null
-        ? BeforeYouGoWeatherBanner.resolveWeatherVisual(context, weather)
-        : null;
     final dateFormatted = l10n.formatDate(_currentNow, 'EEEE, MMM d');
-
-    final gradientColors = switch (phase) {
-      TreehouseDayPhase.dawn => isDark
-          ? const [Color(0xFF28202B), Color(0xFF1A1B24)]
-          : const [AppColors.peachSoft, Color(0xFFF3ECF8)],
-      TreehouseDayPhase.day => isDark
-          ? const [Color(0xFF1A2431), Color(0xFF171A23)]
-          : const [Color(0xFFE7F4FD), Color(0xFFF4F8FC)],
-      TreehouseDayPhase.sunset => isDark
-          ? const [Color(0xFF2B201E), Color(0xFF1D1A26)]
-          : const [Color(0xFFFFF0E2), Color(0xFFFCE8EC)],
-      TreehouseDayPhase.night => isDark
-          ? const [Color(0xFF1A1E2E), Color(0xFF141620)]
-          : const [Color(0xFFEAEEF8), Color(0xFFF2EFFA)],
-    };
+    final showWeatherInline = weather != null && config.showWeather;
+    final dateWeatherLine = showWeatherInline
+        ? '$dateFormatted · ${weather.temperatureCelsius.round()}°C ${weather.condition}'
+        : dateFormatted;
 
     final bygLabel = preset != null
         ? '${preset.name} ${preset.checkedCount}/${preset.totalCount}'
         : l10n.tr('nest_pill_scout_byg_ready');
     final bygDotColor = (preset != null && preset.allChecked)
-        ? AppColors.success
-        : _scoutBlue;
+        ? AppColors.primaryAdaptive(context)
+        : AppColors.scoutAdaptive(context);
 
-    return Container(
+    return Padding(
       key: const Key('dashboard_greeting_strip'),
-      padding: EdgeInsets.fromLTRB(
-        16,
-        16,
-        16,
-        showInlineStatus ? 4 : 16,
-      ),
-      decoration: BoxDecoration(
-        gradient: LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: gradientColors,
-        ),
-        borderRadius: BorderRadius.circular(20),
-        boxShadow: isDark
-            ? null
-            : [
-                BoxShadow(
-                  color: Colors.black.withValues(alpha: 0.04),
-                  blurRadius: 12,
-                  offset: const Offset(0, 4),
-                ),
-              ],
-      ),
+      padding: const EdgeInsets.symmetric(horizontal: 2, vertical: 4),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -693,21 +656,35 @@ class _HomeDashboardScreenState extends State<HomeDashboardScreen> {
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: TextStyle(
-                        fontSize: 22,
-                        fontWeight: FontWeight.w800,
-                        letterSpacing: -0.4,
+                        fontSize: 21,
+                        fontWeight: FontWeight.w600,
+                        letterSpacing: -0.3,
                         color: AppColors.textPrimary(context),
                       ),
                     ),
-                    const SizedBox(height: 2),
-                    Text(
-                      dateFormatted,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        fontSize: 12.5,
-                        fontWeight: FontWeight.w500,
-                        color: AppColors.textSecondary(context),
+                    InkWell(
+                      key: const Key('dashboard_inline_weather_tap'),
+                      onTap: () => BeforeYouGoSheet.show(context),
+                      borderRadius: BorderRadius.circular(8),
+                      child: ConstrainedBox(
+                        constraints:
+                            const BoxConstraints(minWidth: 48, minHeight: 48),
+                        child: Align(
+                          alignment: Alignment.centerLeft,
+                          widthFactor: 1.0,
+                          child: Text(
+                            dateWeatherLine,
+                            key: const Key('dashboard_weather_byg_strip'),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              fontSize: 12.5,
+                              fontWeight: FontWeight.w400,
+                              color: AppColors.textSecondary(context),
+                              fontFeatures: const [FontFeature.tabularFigures()],
+                            ),
+                          ),
+                        ),
                       ),
                     ),
                   ],
@@ -735,29 +712,38 @@ class _HomeDashboardScreenState extends State<HomeDashboardScreen> {
                     child: Center(
                       child: Container(
                         padding: const EdgeInsets.symmetric(
-                          horizontal: 11,
+                          horizontal: 12,
                           vertical: 6,
                         ),
                         decoration: BoxDecoration(
-                          color: AppColors.accent.withValues(
-                            alpha: isDark ? 0.18 : 0.14,
-                          ),
+                          color: isDark
+                              ? AppColors.darkCard
+                              : AppColors.lightCard,
                           borderRadius: BorderRadius.circular(999),
+                          boxShadow: isDark
+                              ? null
+                              : [
+                                  BoxShadow(
+                                    color: Colors.black.withValues(alpha: 0.04),
+                                    blurRadius: 8,
+                                    offset: const Offset(0, 2),
+                                  ),
+                                ],
                         ),
                         child: Row(
                           mainAxisSize: MainAxisSize.min,
                           children: [
-                            const Icon(
-                              Icons.wb_sunny_rounded,
-                              size: 14,
-                              color: AppColors.accent,
+                            Icon(
+                              Icons.wb_sunny_outlined,
+                              size: 13,
+                              color: AppColors.twillAdaptive(context),
                             ),
                             const SizedBox(width: 5),
                             Text(
                               l10n.tr('read'),
                               style: TextStyle(
                                 fontSize: 11.5,
-                                fontWeight: FontWeight.w700,
+                                fontWeight: FontWeight.w500,
                                 color: AppColors.textPrimary(context),
                               ),
                             ),
@@ -770,114 +756,41 @@ class _HomeDashboardScreenState extends State<HomeDashboardScreen> {
               ],
             ],
           ),
-          if (showInlineStatus)
-            Row(
-              key: const Key('dashboard_weather_byg_strip'),
-              children: [
-                if (weather != null && config.showWeather)
-                  Flexible(
-                    flex: 5,
-                    child: InkWell(
-                      key: const Key('dashboard_inline_weather_tap'),
-                      onTap: () => BeforeYouGoSheet.show(context),
-                      borderRadius: BorderRadius.circular(12),
-                      child: ConstrainedBox(
-                        constraints:
-                            const BoxConstraints(minWidth: 48, minHeight: 48),
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Icon(
-                              weatherVisual?.icon ?? Icons.wb_sunny_rounded,
-                              size: 15,
-                              color: weatherVisual?.color ?? _scoutBlue,
-                            ),
-                            const SizedBox(width: 6),
-                            Text(
-                              '${weather.temperatureCelsius.round()}°C',
-                              style: TextStyle(
-                                fontSize: 12.5,
-                                fontWeight: FontWeight.w800,
-                                color: AppColors.textPrimary(context),
-                                fontFeatures: const [
-                                  FontFeature.tabularFigures(),
-                                ],
-                              ),
-                            ),
-                            const SizedBox(width: 5),
-                            Flexible(
-                              child: Text(
-                                weather.condition,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: TextStyle(
-                                  fontSize: 12,
-                                  fontWeight: FontWeight.w500,
-                                  color: AppColors.textSecondary(context),
-                                ),
-                              ),
-                            ),
-                          ],
+          if (config.showBeforeYouGo)
+            InkWell(
+              key: const Key('dashboard_inline_byg_tap'),
+              onTap: () => BeforeYouGoSheet.show(context),
+              borderRadius: BorderRadius.circular(10),
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Container(
+                      width: 6,
+                      height: 6,
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        color: bygDotColor,
+                      ),
+                    ),
+                    const SizedBox(width: 6),
+                    Flexible(
+                      child: Text(
+                        bygLabel,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w500,
+                          color: AppColors.textSecondary(context),
+                          fontFeatures: const [FontFeature.tabularFigures()],
                         ),
                       ),
                     ),
-                  ),
-                if (weather != null &&
-                    config.showWeather &&
-                    config.showBeforeYouGo)
-                  Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 8),
-                    child: Text(
-                      '•',
-                      style: TextStyle(
-                        fontSize: 12.5,
-                        color: AppColors.textSecondary(context),
-                      ),
-                    ),
-                  ),
-                if (config.showBeforeYouGo)
-                  Flexible(
-                    flex: 5,
-                    child: InkWell(
-                      key: const Key('dashboard_inline_byg_tap'),
-                      onTap: () => BeforeYouGoSheet.show(context),
-                      borderRadius: BorderRadius.circular(12),
-                      child: ConstrainedBox(
-                        constraints:
-                            const BoxConstraints(minWidth: 48, minHeight: 48),
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Container(
-                              width: 6,
-                              height: 6,
-                              decoration: BoxDecoration(
-                                shape: BoxShape.circle,
-                                color: bygDotColor,
-                              ),
-                            ),
-                            const SizedBox(width: 6),
-                            Flexible(
-                              child: Text(
-                                bygLabel,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: TextStyle(
-                                  fontSize: 12,
-                                  fontWeight: FontWeight.w700,
-                                  color: AppColors.textPrimary(context),
-                                  fontFeatures: const [
-                                    FontFeature.tabularFigures(),
-                                  ],
-                                ),
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
-                  ),
-              ],
+                  ],
+                ),
+              ),
             ),
         ],
       ),
@@ -885,7 +798,7 @@ class _HomeDashboardScreenState extends State<HomeDashboardScreen> {
   }
 
   // ===========================================================================
-  // BLOCK 2: Hero Next Alarm Card (Roo's Domain — #E04A3A)
+  // BLOCK 2: Trimmed 4-Element Hero Next Alarm Card (1-Hero Color Rule)
   // ===========================================================================
   Widget _buildNextAlarmHero(
     BuildContext context,
@@ -894,26 +807,31 @@ class _HomeDashboardScreenState extends State<HomeDashboardScreen> {
     SettingsProvider settingsProvider,
   ) {
     final l10n = context.l10n;
-    final isDark = AppColors.isDark(context);
+    final rooAccent = AppColors.rooAdaptive(context);
+    final heroWash = AppColors.heroWash(
+      context,
+      lightWash: AppColors.rooWash,
+      darkAccent: AppColors.rooLight,
+    );
 
     if (alarm == null) {
       return Container(
         key: const Key('dashboard_next_alarm_hero'),
-        padding: const EdgeInsets.all(16),
-        decoration: _surfaceCardDecoration(context),
+        padding: const EdgeInsets.all(18),
+        decoration: _surfaceCardDecoration(context, heroWash: heroWash),
         child: Row(
           children: [
             Container(
-              width: 44,
-              height: 44,
+              width: 42,
+              height: 42,
               decoration: BoxDecoration(
-                color: AppColors.rooCrimson.withValues(alpha: isDark ? 0.16 : 0.10),
+                color: rooAccent.withValues(alpha: 0.14),
                 shape: BoxShape.circle,
               ),
-              child: const Icon(
+              child: Icon(
                 Icons.alarm_add_rounded,
-                size: 22,
-                color: AppColors.rooCrimson,
+                size: 20,
+                color: rooAccent,
               ),
             ),
             const SizedBox(width: 12),
@@ -927,7 +845,7 @@ class _HomeDashboardScreenState extends State<HomeDashboardScreen> {
                     overflow: TextOverflow.ellipsis,
                     style: TextStyle(
                       fontSize: 14.5,
-                      fontWeight: FontWeight.w800,
+                      fontWeight: FontWeight.w600,
                       color: AppColors.textPrimary(context),
                     ),
                   ),
@@ -938,6 +856,7 @@ class _HomeDashboardScreenState extends State<HomeDashboardScreen> {
                     overflow: TextOverflow.ellipsis,
                     style: TextStyle(
                       fontSize: 12,
+                      fontWeight: FontWeight.w400,
                       color: AppColors.textSecondary(context),
                     ),
                   ),
@@ -955,7 +874,7 @@ class _HomeDashboardScreenState extends State<HomeDashboardScreen> {
                 );
               },
               style: FilledButton.styleFrom(
-                backgroundColor: AppColors.rooCrimson,
+                backgroundColor: rooAccent,
                 foregroundColor: Colors.white,
                 minimumSize: const Size(48, 48),
                 padding: const EdgeInsets.symmetric(horizontal: 14),
@@ -965,7 +884,7 @@ class _HomeDashboardScreenState extends State<HomeDashboardScreen> {
                 l10n.tr('dash_set_alarm_cta'),
                 style: const TextStyle(
                   fontSize: 12.5,
-                  fontWeight: FontWeight.w800,
+                  fontWeight: FontWeight.w600,
                   color: Colors.white,
                 ),
               ),
@@ -975,108 +894,80 @@ class _HomeDashboardScreenState extends State<HomeDashboardScreen> {
       );
     }
 
-    final challenge =
-        alarm.effectiveChallenge(settingsProvider.globalChallengeProfile);
+    final countdown = alarm.timeUntilNext(_currentNow);
+    final subtitleText = '${alarm.title} · $countdown';
 
     return InkWell(
       key: const Key('dashboard_next_alarm_hero'),
       onTap: () {
         Navigator.of(context).push(
           MaterialPageRoute<void>(
-            builder: (_) => AlarmEditScreen(initialAlarm: alarm),
+            builder: (_) => const AlarmsListScreen(),
           ),
         );
       },
       borderRadius: BorderRadius.circular(20),
       child: Container(
-        padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
-        decoration: _surfaceCardDecoration(
-          context,
-          darkTint: AppColors.rooCrimson,
-          darkBorderAccent: AppColors.rooCrimson,
-        ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
+        padding: const EdgeInsets.fromLTRB(20, 18, 16, 14),
+        decoration: _surfaceCardDecoration(context, heroWash: heroWash),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.center,
           children: [
-            // Top Row: Borderless category pill + tabular countdown pill
-            Row(
-              children: [
-                Flexible(
-                  child: _buildStatusPill(
-                    context,
-                    key: const Key('dashboard_alarm_category_pill'),
-                    dotColor: alarm.category.color,
-                    label: l10n.categoryName(alarm.category.type),
-                  ),
-                ),
-                const SizedBox(width: 8),
-                Flexible(
-                  child: Align(
-                    alignment: Alignment.centerRight,
-                    child: _buildStatusPill(
-                      context,
-                      key: const Key('dashboard_alarm_countdown_pill'),
-                      dotColor: AppColors.accent,
-                      label: alarm.timeUntilNext(_currentNow),
-                      tabular: true,
+            // Left: (1) Subtle "Next Alarm" caption + tabular clock, (2) "Title · in Xh Ym"
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(
+                    l10n.tr('hero_next_alarm'),
+                    key: const Key('dashboard_next_alarm_caption'),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontSize: 11.5,
+                      fontWeight: FontWeight.w500,
+                      letterSpacing: 0.1,
+                      color: AppColors.textSecondary(context),
                     ),
                   ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 10),
-
-            // Middle Row: Large tabular clock (32sp) + label on left, active Switch on right
-            Row(
-              crossAxisAlignment: CrossAxisAlignment.center,
-              children: [
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        alarm.formattedTime(
-                          use24Hour: settingsProvider.use24Hour,
-                        ),
-                        key: const Key('dashboard_next_alarm_clock'),
-                        style: TextStyle(
-                          fontSize: 32,
-                          height: 1.08,
-                          fontWeight: FontWeight.w900,
-                          letterSpacing: -1.0,
-                          color: AppColors.textPrimary(context),
-                          fontFeatures: const [FontFeature.tabularFigures()],
-                        ),
-                      ),
-                      const SizedBox(height: 3),
-                      Text(
-                        alarm.title,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                          fontSize: 14,
-                          fontWeight: FontWeight.w700,
-                          color: AppColors.textPrimary(context),
-                        ),
-                      ),
-                      const SizedBox(height: 2),
-                      Text(
-                        challenge.isEnabled
-                            ? l10n.tr('challenge', {
-                                'challenge_typeLabel': challenge.typeLabel,
-                              })
-                            : l10n.tr('standard_dismissal'),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                          fontSize: 11.5,
-                          color: AppColors.textSecondary(context),
-                        ),
-                      ),
-                    ],
+                  const SizedBox(height: 4),
+                  Text(
+                    alarm.formattedTime(
+                      use24Hour: settingsProvider.use24Hour,
+                    ),
+                    key: const Key('dashboard_next_alarm_clock'),
+                    style: TextStyle(
+                      fontSize: 28,
+                      height: 1.1,
+                      fontWeight: FontWeight.w600,
+                      letterSpacing: -0.6,
+                      color: AppColors.textPrimary(context),
+                      fontFeatures: const [FontFeature.tabularFigures()],
+                    ),
                   ),
-                ),
-                const SizedBox(width: 8),
+                  const SizedBox(height: 6),
+                  Text(
+                    subtitleText,
+                    key: const Key('dashboard_alarm_countdown_subtitle'),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontSize: 13,
+                      fontWeight: FontWeight.w400,
+                      color: AppColors.textSecondary(context),
+                      fontFeatures: const [FontFeature.tabularFigures()],
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(width: 12),
+            // Right: (3) Active toggle top-right, (4) Roo sprite bottom-right (no glowing halo)
+            Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.end,
+              children: [
                 SizedBox(
                   height: 48,
                   child: Center(
@@ -1084,7 +975,7 @@ class _HomeDashboardScreenState extends State<HomeDashboardScreen> {
                       key: const Key('dashboard_next_alarm_toggle'),
                       value: alarm.isEnabled,
                       activeThumbColor: Colors.white,
-                      activeTrackColor: AppColors.rooCrimson,
+                      activeTrackColor: rooAccent,
                       onChanged: (val) {
                         HapticFeedback.lightImpact();
                         provider.toggleAlarm(alarm.id, val);
@@ -1092,88 +983,18 @@ class _HomeDashboardScreenState extends State<HomeDashboardScreen> {
                     ),
                   ),
                 ),
-              ],
-            ),
-            const SizedBox(height: 4),
-
-            // Bottom Compact Action Bar: Test Ring pill + Open Alarms link (48dp height)
-            Row(
-              children: [
-                InkWell(
-                  key: const Key('dashboard_alarm_test_btn'),
-                  onTap: () => provider.triggerAlarm(alarm),
-                  borderRadius: BorderRadius.circular(999),
-                  child: ConstrainedBox(
-                    constraints:
-                        const BoxConstraints(minWidth: 48, minHeight: 48),
-                    child: Center(
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 12,
-                          vertical: 6,
-                        ),
-                        decoration: BoxDecoration(
-                          color: AppColors.rooCrimson.withValues(
-                            alpha: isDark ? 0.18 : 0.10,
-                          ),
-                          borderRadius: BorderRadius.circular(999),
-                        ),
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            const Icon(
-                              Icons.play_arrow_rounded,
-                              size: 15,
-                              color: AppColors.rooCrimson,
-                            ),
-                            const SizedBox(width: 4),
-                            Text(
-                              l10n.tr('test_ring'),
-                              style: TextStyle(
-                                fontSize: 12,
-                                fontWeight: FontWeight.w700,
-                                color: AppColors.textPrimary(context),
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
-                  ),
-                ),
-                const Spacer(),
-                InkWell(
-                  key: const Key('dashboard_alarm_open_btn'),
-                  onTap: () => Navigator.of(context).push(
-                    MaterialPageRoute<void>(
-                      builder: (_) => const AlarmsListScreen(),
-                    ),
-                  ),
-                  borderRadius: BorderRadius.circular(999),
-                  child: ConstrainedBox(
-                    constraints:
-                        const BoxConstraints(minWidth: 48, minHeight: 48),
-                    child: Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 6),
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Text(
-                            l10n.tr('dash_open_alarms'),
-                            style: TextStyle(
-                              fontSize: 12.5,
-                              fontWeight: FontWeight.w700,
-                              color: AppColors.textSecondary(context),
-                            ),
-                          ),
-                          const SizedBox(width: 2),
-                          Icon(
-                            Icons.chevron_right_rounded,
-                            size: 18,
-                            color: AppColors.textSecondary(context),
-                          ),
-                        ],
-                      ),
+                const SizedBox(height: 2),
+                SizedBox(
+                  key: const Key('dashboard_hero_roo_sprite'),
+                  width: 58,
+                  height: 58,
+                  child: Image.asset(
+                    'assets/mascots/sprites/roo/alarm.png',
+                    fit: BoxFit.contain,
+                    errorBuilder: (_, _, _) => Icon(
+                      Icons.alarm_on_rounded,
+                      size: 32,
+                      color: rooAccent,
                     ),
                   ),
                 ),
@@ -1242,9 +1063,9 @@ class _HomeDashboardScreenState extends State<HomeDashboardScreen> {
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 style: TextStyle(
-                  fontSize: 15.5,
-                  fontWeight: FontWeight.w800,
-                  letterSpacing: -0.2,
+                  fontSize: 14.5,
+                  fontWeight: FontWeight.w600,
+                  letterSpacing: -0.1,
                   color: AppColors.textPrimary(context),
                 ),
               ),
@@ -1487,25 +1308,51 @@ class _HomeDashboardScreenState extends State<HomeDashboardScreen> {
     TaskItem task,
     TaskProvider taskProvider,
   ) {
+    final primaryColor = AppColors.primaryAdaptive(context);
     return Row(
       key: Key('dashboard_task_row_${task.id}'),
       children: [
-        // Explicit 48x48dp inline checkbox tap target
-        SizedBox(
-          width: 48,
-          height: 48,
-          child: Checkbox(
+        // Soft circular check ring (48x48dp accessible tap target)
+        Semantics(
+          button: true,
+          checked: task.isCompleted,
+          label: task.title,
+          child: InkWell(
             key: Key('dashboard_task_checkbox_${task.id}'),
-            value: task.isCompleted,
-            activeColor: AppColors.catWork,
-            materialTapTargetSize: MaterialTapTargetSize.padded,
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(5),
-            ),
-            onChanged: (_) {
+            borderRadius: BorderRadius.circular(24),
+            onTap: () {
               HapticFeedback.lightImpact();
               taskProvider.toggleTaskCompletion(task.id);
             },
+            child: SizedBox(
+              width: 48,
+              height: 48,
+              child: Center(
+                child: AnimatedContainer(
+                  duration: const Duration(milliseconds: 180),
+                  width: 22,
+                  height: 22,
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    color: task.isCompleted ? primaryColor : Colors.transparent,
+                    border: Border.all(
+                      color: task.isCompleted
+                          ? primaryColor
+                          : AppColors.textSecondary(context)
+                              .withValues(alpha: 0.48),
+                      width: 1.6,
+                    ),
+                  ),
+                  child: task.isCompleted
+                      ? const Icon(
+                          Icons.check_rounded,
+                          size: 14,
+                          color: Colors.white,
+                        )
+                      : null,
+                ),
+              ),
+            ),
           ),
         ),
         Expanded(
@@ -1527,7 +1374,7 @@ class _HomeDashboardScreenState extends State<HomeDashboardScreen> {
                     overflow: TextOverflow.ellipsis,
                     style: TextStyle(
                       fontSize: 13.5,
-                      fontWeight: FontWeight.w600,
+                      fontWeight: FontWeight.w500,
                       decoration:
                           task.isCompleted ? TextDecoration.lineThrough : null,
                       color: task.isCompleted
@@ -1542,7 +1389,7 @@ class _HomeDashboardScreenState extends State<HomeDashboardScreen> {
                         't_length': task.subtasks.length,
                       }),
                       style: TextStyle(
-                        fontSize: 11,
+                        fontSize: 11.5,
                         color: AppColors.textSecondary(context),
                         fontFeatures: const [FontFeature.tabularFigures()],
                       ),
@@ -1620,18 +1467,236 @@ class _HomeDashboardScreenState extends State<HomeDashboardScreen> {
   ) {
     final isDark = AppColors.isDark(context);
     final goalMet = hydration.isGoalMet;
-    final accent = goalMet ? AppColors.success : _serenLavender;
+    final serenColor = AppColors.serenAdaptive(context);
+    final accent = goalMet ? AppColors.primaryAdaptive(context) : serenColor;
+    final glassesLabel = l10n.tr('glasses', {
+      'hydration_glassesConsumed': hydration.glassesConsumed,
+      'hydration_dailyGoalGlasses': hydration.dailyGoalGlasses,
+    });
 
     return InkWell(
       key: const Key('dashboard_quick_hydration_strip'),
       onTap: () => HydrationSettingsSheet.show(context),
       borderRadius: BorderRadius.circular(20),
       child: Container(
-        padding: const EdgeInsets.all(16),
-        decoration: _surfaceCardDecoration(
-          context,
-          darkTint: accent,
+        decoration: _surfaceCardDecoration(context),
+        child: ClipRRect(
+          borderRadius: BorderRadius.circular(20),
+          child: Stack(
+            children: [
+              // Delicate translucent dusty-periwinkle water wave rising along bottom
+              Positioned.fill(
+                child: IgnorePointer(
+                  child: AnimatedBuilder(
+                    animation: _waveController,
+                    builder: (_, _) => CustomPaint(
+                      key: const Key('dashboard_hydration_wave'),
+                      painter: _HydrationWavePainter(
+                        progress: hydration.progressFraction,
+                        phase: _waveController.value * math.pi * 2,
+                        color: serenColor.withValues(alpha: isDark ? 0.16 : 0.14),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+              Padding(
+                padding: const EdgeInsets.all(16),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(
+                          children: [
+                            Icon(
+                              Icons.water_drop_outlined,
+                              size: 15,
+                              color: accent,
+                            ),
+                            const SizedBox(width: 6),
+                            Expanded(
+                              child: Text(
+                                l10n.tr('dash_quick_hydration'),
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.w500,
+                                  color: AppColors.textSecondary(context),
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 8),
+                        Text(
+                          glassesLabel,
+                          key: const Key('dashboard_hydration_counter'),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            fontSize: 16,
+                            fontWeight: FontWeight.w600,
+                            letterSpacing: -0.2,
+                            color: AppColors.textPrimary(context),
+                            fontFeatures: const [FontFeature.tabularFigures()],
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 14),
+                    SizedBox(
+                      width: double.infinity,
+                      child: FilledButton(
+                        key: const Key('dashboard_add_glass_btn'),
+                        onPressed: () async {
+                          HapticFeedback.lightImpact();
+                          if (!(MediaQuery.maybeDisableAnimationsOf(context) ??
+                              false)) {
+                            _waveController.forward(from: 0.0);
+                          }
+                          final goalJustMet = await hydration.addGlass();
+                          if (!context.mounted) return;
+                          tryReadProvider<WearableProvider>(context)
+                              ?.syncHydrationToWearable(
+                                hydration.currentMilliliters,
+                              );
+                          if (goalJustMet) {
+                            MascotMilestoneStampOverlay.showSerenRefreshed(
+                              context,
+                              currentMl: hydration.currentMilliliters,
+                              targetMl: hydration.targetMilliliters,
+                            );
+                          }
+                        },
+                        style: FilledButton.styleFrom(
+                          backgroundColor: serenColor.withValues(
+                            alpha: isDark ? 0.22 : 0.14,
+                          ),
+                          foregroundColor: AppColors.textPrimary(context),
+                          elevation: 0,
+                          minimumSize: const Size(48, 48),
+                          padding: const EdgeInsets.symmetric(horizontal: 10),
+                          shape: const StadiumBorder(),
+                        ),
+                        child: Row(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Container(
+                              width: 6,
+                              height: 6,
+                              decoration: BoxDecoration(
+                                shape: BoxShape.circle,
+                                color: accent,
+                              ),
+                            ),
+                            const SizedBox(width: 6),
+                            Flexible(
+                              child: Text(
+                                l10n.tr('dash_add_glass_btn'),
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.w600,
+                                  color: AppColors.textPrimary(context),
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
         ),
+      ),
+    );
+  }
+
+  Future<void> _logQuickMood(
+    BuildContext context,
+    JournalProvider provider,
+    JournalMood moodEnum,
+    String label,
+  ) async {
+    final l10n = context.l10n;
+    final now = _currentNow;
+    final entry = JournalEntry(
+      id: const Uuid().v4(),
+      title: l10n.tr('mood_check', {'label': label}),
+      content: l10n.tr(
+        'logged_mood_during_everyday_reflection',
+        {'emoji': moodEnum.emoji, 'label': label},
+      ),
+      date: now,
+      mood: moodEnum,
+      tags: [l10n.tr('reflection'), label],
+      createdAt: now,
+      updatedAt: now,
+    );
+    await provider.addJournalEntry(entry);
+    if (!context.mounted) return;
+    ScaffoldMessenger.maybeOf(context)?.showSnackBar(
+      SnackBar(
+        content: Text(
+          l10n.tr('logged_feeling_to_diary', {
+            'emoji': '',
+            'label': label,
+          }).trim(),
+        ),
+        duration: const Duration(seconds: 2),
+        behavior: SnackBarBehavior.floating,
+      ),
+    );
+    if (JournalProvider.isLowOrToughMood(moodEnum)) {
+      await GratitudeJarSheet.show(
+        context,
+        triggeredByMood: moodEnum,
+        autoShake: true,
+      );
+    }
+  }
+
+  String _localizedMoodLabel(AppLocalizations l10n, JournalMood mood) {
+    return switch (mood) {
+      JournalMood.great => l10n.tr('great_2'),
+      JournalMood.good => l10n.tr('good'),
+      JournalMood.neutral => l10n.tr('neutral'),
+      JournalMood.low => l10n.tr('low_2'),
+      JournalMood.tough => l10n.tr('tough'),
+    };
+  }
+
+  Widget _buildMoodCheckInTile(
+    BuildContext context,
+    AppLocalizations l10n,
+    JournalProvider journalProvider,
+    JournalEntry? todayMood,
+  ) {
+    final echoColor = AppColors.echoAdaptive(context);
+    const orderedMoods = [
+      JournalMood.great,
+      JournalMood.good,
+      JournalMood.neutral,
+      JournalMood.low,
+      JournalMood.tough,
+    ];
+
+    return InkWell(
+      key: const Key('dashboard_quick_mood_strip'),
+      onTap: () => _showQuickMoodSheet(context, journalProvider),
+      borderRadius: BorderRadius.circular(20),
+      child: Container(
+        padding: const EdgeInsets.all(16),
+        decoration: _surfaceCardDecoration(context),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -1642,144 +1707,9 @@ class _HomeDashboardScreenState extends State<HomeDashboardScreen> {
                 Row(
                   children: [
                     Icon(
-                      Icons.water_drop_rounded,
-                      size: 16,
-                      color: accent,
-                    ),
-                    const SizedBox(width: 6),
-                    Expanded(
-                      child: Text(
-                        l10n.tr('dash_quick_hydration'),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                          fontSize: 12.5,
-                          fontWeight: FontWeight.w700,
-                          color: AppColors.textSecondary(context),
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 8),
-                Text(
-                  '${hydration.glassesConsumed}/${hydration.dailyGoalGlasses}',
-                  key: const Key('dashboard_hydration_counter'),
-                  style: TextStyle(
-                    fontSize: 22,
-                    fontWeight: FontWeight.w900,
-                    letterSpacing: -0.5,
-                    color: AppColors.textPrimary(context),
-                    fontFeatures: const [FontFeature.tabularFigures()],
-                  ),
-                ),
-                const SizedBox(height: 6),
-                ClipRRect(
-                  borderRadius: BorderRadius.circular(999),
-                  child: LinearProgressIndicator(
-                    value: hydration.progressFraction,
-                    backgroundColor: AppColors.trackSurface(context),
-                    valueColor: AlwaysStoppedAnimation<Color>(accent),
-                    minHeight: 4,
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 12),
-            SizedBox(
-              width: double.infinity,
-              child: FilledButton(
-                key: const Key('dashboard_add_glass_btn'),
-                onPressed: () async {
-                  HapticFeedback.lightImpact();
-                  final goalJustMet = await hydration.addGlass();
-                  if (!context.mounted) return;
-                  tryReadProvider<WearableProvider>(context)
-                      ?.syncHydrationToWearable(hydration.currentMilliliters);
-                  if (goalJustMet) {
-                    MascotMilestoneStampOverlay.showSerenRefreshed(
-                      context,
-                      currentMl: hydration.currentMilliliters,
-                      targetMl: hydration.targetMilliliters,
-                    );
-                  }
-                },
-                style: FilledButton.styleFrom(
-                  backgroundColor: _serenLavender.withValues(
-                    alpha: isDark ? 0.20 : 0.12,
-                  ),
-                  foregroundColor: AppColors.textPrimary(context),
-                  elevation: 0,
-                  minimumSize: const Size(48, 48),
-                  padding: const EdgeInsets.symmetric(horizontal: 10),
-                  shape: const StadiumBorder(),
-                ),
-                child: Row(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Container(
-                      width: 6,
-                      height: 6,
-                      decoration: BoxDecoration(
-                        shape: BoxShape.circle,
-                        color: accent,
-                      ),
-                    ),
-                    const SizedBox(width: 6),
-                    Flexible(
-                      child: Text(
-                        l10n.tr('dash_add_glass_btn'),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                          fontSize: 12.5,
-                          fontWeight: FontWeight.w800,
-                          color: AppColors.textPrimary(context),
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  Widget _buildMoodCheckInTile(
-    BuildContext context,
-    AppLocalizations l10n,
-    JournalProvider journalProvider,
-    JournalEntry? todayMood,
-  ) {
-    final isDark = AppColors.isDark(context);
-
-    return InkWell(
-      key: const Key('dashboard_quick_mood_strip'),
-      onTap: () => _showQuickMoodSheet(context, journalProvider),
-      borderRadius: BorderRadius.circular(20),
-      child: Container(
-        padding: const EdgeInsets.all(16),
-        decoration: _surfaceCardDecoration(
-          context,
-          darkTint: _echoTawny,
-        ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-          children: [
-            Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  children: [
-                    const Icon(
-                      Icons.auto_stories_rounded,
-                      size: 16,
-                      color: _echoTawny,
+                      Icons.auto_stories_outlined,
+                      size: 15,
+                      color: echoColor,
                     ),
                     const SizedBox(width: 6),
                     Expanded(
@@ -1788,21 +1718,21 @@ class _HomeDashboardScreenState extends State<HomeDashboardScreen> {
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: TextStyle(
-                          fontSize: 12.5,
-                          fontWeight: FontWeight.w700,
+                          fontSize: 12,
+                          fontWeight: FontWeight.w500,
                           color: AppColors.textSecondary(context),
                         ),
                       ),
                     ),
                   ],
                 ),
-                const SizedBox(height: 10),
+                const SizedBox(height: 8),
                 if (todayMood != null)
                   _buildStatusPill(
                     context,
                     key: const Key('dashboard_today_mood_pill'),
-                    dotColor: _echoTawny,
-                    label: '${todayMood.mood.emoji} ${todayMood.mood.label}',
+                    dotColor: _PastelMoodFace.accentForMood(todayMood.mood),
+                    label: _localizedMoodLabel(l10n, todayMood.mood),
                   )
                 else
                   Text(
@@ -1810,58 +1740,51 @@ class _HomeDashboardScreenState extends State<HomeDashboardScreen> {
                     maxLines: 2,
                     overflow: TextOverflow.ellipsis,
                     style: TextStyle(
-                      fontSize: 13.5,
+                      fontSize: 13,
                       height: 1.25,
-                      fontWeight: FontWeight.w700,
+                      fontWeight: FontWeight.w500,
                       color: AppColors.textPrimary(context),
                     ),
                   ),
               ],
             ),
             const SizedBox(height: 12),
-            SizedBox(
-              width: double.infinity,
-              child: FilledButton(
-                key: const Key('dashboard_mood_checkin_btn'),
-                onPressed: () => _showQuickMoodSheet(context, journalProvider),
-                style: FilledButton.styleFrom(
-                  backgroundColor: _echoTawny.withValues(
-                    alpha: isDark ? 0.20 : 0.12,
-                  ),
-                  foregroundColor: AppColors.textPrimary(context),
-                  elevation: 0,
-                  minimumSize: const Size(48, 48),
-                  padding: const EdgeInsets.symmetric(horizontal: 10),
-                  shape: const StadiumBorder(),
-                ),
-                child: Row(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Container(
-                      width: 6,
-                      height: 6,
-                      decoration: const BoxDecoration(
-                        shape: BoxShape.circle,
-                        color: _echoTawny,
-                      ),
-                    ),
-                    const SizedBox(width: 6),
-                    Flexible(
-                      child: Text(
-                        l10n.tr('dash_mood_checkin_cta'),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                          fontSize: 12.5,
-                          fontWeight: FontWeight.w800,
-                          color: AppColors.textPrimary(context),
+            // 5 custom flat desaturated pastel circle faces (zero glossy OS emojis)
+            Row(
+              key: const Key('dashboard_mood_checkin_btn'),
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: orderedMoods.map((mood) {
+                final label = _localizedMoodLabel(l10n, mood);
+                final isSelected = todayMood?.mood == mood;
+                return Expanded(
+                  child: Semantics(
+                    button: true,
+                    selected: isSelected,
+                    label: label,
+                    child: Tooltip(
+                      message: label,
+                      child: InkWell(
+                        key: Key('dashboard_mood_face_${mood.name}'),
+                        borderRadius: BorderRadius.circular(24),
+                        onTap: () {
+                          HapticFeedback.lightImpact();
+                          _logQuickMood(context, journalProvider, mood, label);
+                        },
+                        child: SizedBox(
+                          height: 48,
+                          child: Center(
+                            child: _PastelMoodFace(
+                              mood: mood,
+                              size: 26,
+                              isSelected: isSelected,
+                            ),
+                          ),
                         ),
                       ),
                     ),
-                  ],
-                ),
-              ),
+                  ),
+                );
+              }).toList(),
             ),
           ],
         ),
@@ -1874,12 +1797,12 @@ class _HomeDashboardScreenState extends State<HomeDashboardScreen> {
     JournalProvider provider,
   ) {
     final l10n = context.l10n;
-    final moods = [
-      {'emoji': '😊', 'label': l10n.tr('great_2'), 'mood': JournalMood.great},
-      {'emoji': '🙂', 'label': l10n.tr('good'), 'mood': JournalMood.good},
-      {'emoji': '😐', 'label': l10n.tr('neutral'), 'mood': JournalMood.neutral},
-      {'emoji': '😔', 'label': l10n.tr('low_2'), 'mood': JournalMood.low},
-      {'emoji': '😫', 'label': l10n.tr('tough'), 'mood': JournalMood.tough},
+    const moods = [
+      JournalMood.great,
+      JournalMood.good,
+      JournalMood.neutral,
+      JournalMood.low,
+      JournalMood.tough,
     ];
 
     showModalBottomSheet<void>(
@@ -1909,18 +1832,18 @@ class _HomeDashboardScreenState extends State<HomeDashboardScreen> {
                 ),
                 Row(
                   children: [
-                    const Icon(
-                      Icons.auto_stories_rounded,
+                    Icon(
+                      Icons.auto_stories_outlined,
                       size: 20,
-                      color: _echoTawny,
+                      color: AppColors.echoAdaptive(sheetCtx),
                     ),
                     const SizedBox(width: 8),
                     Expanded(
                       child: Text(
                         l10n.tr('how_are_you_feeling_right_now'),
                         style: TextStyle(
-                          fontSize: 16,
-                          fontWeight: FontWeight.w800,
+                          fontSize: 15,
+                          fontWeight: FontWeight.w600,
                           color: AppColors.textPrimary(sheetCtx),
                         ),
                       ),
@@ -1939,10 +1862,8 @@ class _HomeDashboardScreenState extends State<HomeDashboardScreen> {
                 ),
                 const SizedBox(height: 12),
                 Row(
-                  children: moods.map((m) {
-                    final moodEnum = m['mood'] as JournalMood;
-                    final emoji = m['emoji'] as String;
-                    final label = m['label'] as String;
+                  children: moods.map((moodEnum) {
+                    final label = _localizedMoodLabel(l10n, moodEnum);
                     return Expanded(
                       child: Padding(
                         padding: const EdgeInsets.symmetric(horizontal: 3),
@@ -1952,45 +1873,15 @@ class _HomeDashboardScreenState extends State<HomeDashboardScreen> {
                           onTap: () async {
                             HapticFeedback.mediumImpact();
                             Navigator.of(sheetCtx).pop();
-                            final now = _currentNow;
-                            final entry = JournalEntry(
-                              id: const Uuid().v4(),
-                              title: l10n.tr('mood_check', {'label': label}),
-                              content: l10n.tr(
-                                'logged_mood_during_everyday_reflection',
-                                {'emoji': emoji, 'label': label},
-                              ),
-                              date: now,
-                              mood: moodEnum,
-                              tags: [l10n.tr('reflection'), label],
-                              createdAt: now,
-                              updatedAt: now,
+                            await _logQuickMood(
+                              context,
+                              provider,
+                              moodEnum,
+                              label,
                             );
-                            await provider.addJournalEntry(entry);
-                            if (context.mounted) {
-                              ScaffoldMessenger.maybeOf(context)?.showSnackBar(
-                                SnackBar(
-                                  content: Text(
-                                    l10n.tr('logged_feeling_to_diary', {
-                                      'emoji': emoji,
-                                      'label': label,
-                                    }),
-                                  ),
-                                  duration: const Duration(seconds: 2),
-                                  behavior: SnackBarBehavior.floating,
-                                ),
-                              );
-                              if (JournalProvider.isLowOrToughMood(moodEnum)) {
-                                await GratitudeJarSheet.show(
-                                  context,
-                                  triggeredByMood: moodEnum,
-                                  autoShake: true,
-                                );
-                              }
-                            }
                           },
                           child: Container(
-                            constraints: const BoxConstraints(minHeight: 68),
+                            constraints: const BoxConstraints(minHeight: 72),
                             padding: const EdgeInsets.symmetric(
                               horizontal: 4,
                               vertical: 10,
@@ -2002,15 +1893,19 @@ class _HomeDashboardScreenState extends State<HomeDashboardScreen> {
                             child: Column(
                               mainAxisAlignment: MainAxisAlignment.center,
                               children: [
-                                Text(emoji, style: const TextStyle(fontSize: 22)),
-                                const SizedBox(height: 5),
+                                _PastelMoodFace(
+                                  mood: moodEnum,
+                                  size: 30,
+                                  isSelected: false,
+                                ),
+                                const SizedBox(height: 6),
                                 Text(
                                   label,
                                   maxLines: 1,
                                   overflow: TextOverflow.ellipsis,
                                   style: TextStyle(
-                                    fontSize: 10.5,
-                                    fontWeight: FontWeight.w600,
+                                    fontSize: 11,
+                                    fontWeight: FontWeight.w500,
                                     color: AppColors.textPrimary(sheetCtx),
                                   ),
                                 ),
@@ -2399,5 +2294,236 @@ class _HomeDashboardScreenState extends State<HomeDashboardScreen> {
         );
       },
     );
+  }
+}
+
+/// Delicate translucent dusty-periwinkle water wave rising along the bottom of
+/// the neutral Hydration check-in card. Respects reduced-motion via static phase.
+class _HydrationWavePainter extends CustomPainter {
+  final double progress;
+  final double phase;
+  final Color color;
+
+  const _HydrationWavePainter({
+    required this.progress,
+    required this.phase,
+    required this.color,
+  });
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final clamped = progress.clamp(0.0, 1.0);
+    // Keep wave calm and understated (10% baseline up to 48% max fill)
+    final fillRatio = 0.10 + (clamped * 0.38);
+    final baseY = size.height * (1.0 - fillRatio);
+    final amplitude = 3.5;
+
+    final path = Path()..moveTo(0, size.height);
+    for (double x = 0; x <= size.width; x += 6) {
+      final normalizedX = x / size.width;
+      final y = baseY + math.sin((normalizedX * math.pi * 2) + phase) * amplitude;
+      path.lineTo(x, y);
+    }
+    path
+      ..lineTo(size.width, size.height)
+      ..close();
+
+    final paint = Paint()
+      ..color = color
+      ..style = PaintingStyle.fill;
+    canvas.drawPath(path, paint);
+  }
+
+  @override
+  bool shouldRepaint(covariant _HydrationWavePainter oldDelegate) {
+    return oldDelegate.progress != progress ||
+        oldDelegate.phase != phase ||
+        oldDelegate.color != color;
+  }
+}
+
+/// Custom flat, desaturated pastel circle face for Mood check-ins (zero glossy OS emojis).
+class _PastelMoodFace extends StatelessWidget {
+  final JournalMood mood;
+  final double size;
+  final bool isSelected;
+
+  const _PastelMoodFace({
+    required this.mood,
+    required this.size,
+    required this.isSelected,
+  });
+
+  static Color accentForMood(JournalMood mood) {
+    return switch (mood) {
+      JournalMood.great => AppColors.pippin,
+      JournalMood.good => AppColors.primary,
+      JournalMood.neutral => AppColors.twill,
+      JournalMood.low => AppColors.scout,
+      JournalMood.tough => AppColors.roo,
+    };
+  }
+
+  static Color fillForMood(JournalMood mood, {required bool isDark}) {
+    final accent = accentForMood(mood);
+    if (isDark) {
+      return Color.lerp(AppColors.darkCard, accent, 0.28)!;
+    }
+    return switch (mood) {
+      JournalMood.great => AppColors.pippinWash,
+      JournalMood.good => const Color(0xFFE9F0E2),
+      JournalMood.neutral => AppColors.twillWash,
+      JournalMood.low => AppColors.scoutWash,
+      JournalMood.tough => AppColors.rooWash,
+    };
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final isDark = AppColors.isDark(context);
+    final accent = accentForMood(mood);
+    final fill = fillForMood(mood, isDark: isDark);
+    final strokeColor = isDark
+        ? Color.lerp(AppColors.darkTextPrimary, accent, 0.35)!
+        : Color.lerp(AppColors.lightTextPrimary, accent, 0.45)!;
+
+    return AnimatedContainer(
+      duration: const Duration(milliseconds: 160),
+      width: size + (isSelected ? 4 : 0),
+      height: size + (isSelected ? 4 : 0),
+      decoration: BoxDecoration(
+        shape: BoxShape.circle,
+        border: isSelected
+            ? Border.all(color: accent, width: 1.6)
+            : null,
+      ),
+      child: Center(
+        child: CustomPaint(
+          size: Size.square(size),
+          painter: _PastelMoodFacePainter(
+            mood: mood,
+            fillColor: fill,
+            featureColor: strokeColor,
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _PastelMoodFacePainter extends CustomPainter {
+  final JournalMood mood;
+  final Color fillColor;
+  final Color featureColor;
+
+  const _PastelMoodFacePainter({
+    required this.mood,
+    required this.fillColor,
+    required this.featureColor,
+  });
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final center = Offset(size.width / 2, size.height / 2);
+    final radius = size.width / 2;
+
+    final circlePaint = Paint()
+      ..color = fillColor
+      ..style = PaintingStyle.fill;
+    canvas.drawCircle(center, radius, circlePaint);
+
+    final strokeWidth = (size.width * 0.072).clamp(1.3, 2.2);
+    final featurePaint = Paint()
+      ..color = featureColor
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = strokeWidth
+      ..strokeCap = StrokeCap.round;
+
+    final eyeFill = Paint()
+      ..color = featureColor
+      ..style = PaintingStyle.fill;
+
+    final eyeY = size.height * 0.40;
+    final leftEyeX = size.width * 0.35;
+    final rightEyeX = size.width * 0.65;
+    final eyeR = (size.width * 0.055).clamp(1.2, 2.2);
+
+    // Eyes
+    if (mood == JournalMood.great) {
+      // Happy curved arcs
+      final arcR = size.width * 0.085;
+      canvas.drawArc(
+        Rect.fromCircle(center: Offset(leftEyeX, eyeY + 1), radius: arcR),
+        math.pi * 1.15,
+        math.pi * 0.7,
+        false,
+        featurePaint,
+      );
+      canvas.drawArc(
+        Rect.fromCircle(center: Offset(rightEyeX, eyeY + 1), radius: arcR),
+        math.pi * 1.15,
+        math.pi * 0.7,
+        false,
+        featurePaint,
+      );
+    } else {
+      canvas.drawCircle(Offset(leftEyeX, eyeY), eyeR, eyeFill);
+      canvas.drawCircle(Offset(rightEyeX, eyeY), eyeR, eyeFill);
+    }
+
+    // Mouth
+    final mouthY = size.height * 0.60;
+    final mouthHalfW = size.width * 0.17;
+    final path = Path();
+    switch (mood) {
+      case JournalMood.great:
+        path.moveTo(center.dx - mouthHalfW * 1.1, mouthY - 1);
+        path.quadraticBezierTo(
+          center.dx,
+          mouthY + size.height * 0.16,
+          center.dx + mouthHalfW * 1.1,
+          mouthY - 1,
+        );
+        break;
+      case JournalMood.good:
+        path.moveTo(center.dx - mouthHalfW, mouthY);
+        path.quadraticBezierTo(
+          center.dx,
+          mouthY + size.height * 0.11,
+          center.dx + mouthHalfW,
+          mouthY,
+        );
+        break;
+      case JournalMood.neutral:
+        path.moveTo(center.dx - mouthHalfW * 0.9, mouthY + 1);
+        path.lineTo(center.dx + mouthHalfW * 0.9, mouthY + 1);
+        break;
+      case JournalMood.low:
+        path.moveTo(center.dx - mouthHalfW * 0.9, mouthY + 3);
+        path.quadraticBezierTo(
+          center.dx,
+          mouthY - size.height * 0.07,
+          center.dx + mouthHalfW * 0.9,
+          mouthY + 3,
+        );
+        break;
+      case JournalMood.tough:
+        path.moveTo(center.dx - mouthHalfW, mouthY + 4);
+        path.quadraticBezierTo(
+          center.dx,
+          mouthY - size.height * 0.11,
+          center.dx + mouthHalfW,
+          mouthY + 4,
+        );
+        break;
+    }
+    canvas.drawPath(path, featurePaint);
+  }
+
+  @override
+  bool shouldRepaint(covariant _PastelMoodFacePainter oldDelegate) {
+    return oldDelegate.mood != mood ||
+        oldDelegate.fillColor != fillColor ||
+        oldDelegate.featureColor != featureColor;
   }
 }

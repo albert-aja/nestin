@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:math' as math;
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
@@ -19,17 +20,27 @@ import '../../../providers/routine_provider.dart';
 import '../../../providers/seren_relaxation_provider.dart';
 import '../../../providers/settings_provider.dart';
 import '../../../providers/task_provider.dart';
+import '../../../providers/timer_provider.dart';
 import '../../widgets/animated_mascot_sprite.dart';
 import '../../widgets/before_you_go_sheet.dart';
 import '../../widgets/before_you_go_weather_banner.dart';
 import '../../widgets/gratitude_jar_sheet.dart';
+import '../../widgets/hobby_practice_sheet.dart';
+import '../../widgets/location_reminders_sheet.dart';
+import '../../widgets/money/money_editor_dialogs.dart';
 import '../../widgets/nestin_wordmark.dart';
 import '../../widgets/quick_capture_sheet.dart';
 import '../../widgets/reading_tracker_sheet.dart';
+import '../alarms/alarm_edit_screen.dart';
+import '../inspiration/inspiration_screen.dart';
 import '../search/universal_search_screen.dart';
+import '../seren/mental_wellness_screen.dart';
+import '../seren/seren_relaxation_screen.dart';
 import '../settings/settings_screen.dart';
+import '../timers/timers_screen.dart';
 import 'bird_house_shared.dart';
 import 'echo_house_screen.dart';
+import 'flock_bubble_coordinator.dart';
 import 'nest_treehouse_scene_view.dart';
 import 'pippin_house_screen.dart';
 import 'roo_house_screen.dart';
@@ -81,10 +92,27 @@ class _NestTreehouseScreenState extends State<NestTreehouseScreen>
 
   /// Fallback in-memory toggle if [SettingsProvider] is absent in isolated tests.
   NestViewMode _fallbackViewMode = NestViewMode.roomsGrid;
+  bool _fallbackCoachmarkDismissed = false;
 
   /// Remembers the last alarm toggled via Roo long-press so a second long-press
   /// restores that same alarm seamlessly.
   String? _lastToggledAlarmId;
+
+  // Strict 1-bird-at-a-time Ambient Thought & Contextual Speech Bubble state
+  Timer? _bubbleCycleTimer;
+  Timer? _bubbleHideTimer;
+  String? _activeBubbleBirdId;
+  int _bubbleRotationIndex = 0;
+  bool _bubbleShowSpeech = true;
+
+  static final Map<String, BirdPoseSet> _poseSets = {
+    'roo': BirdPoseSet.forBird('roo'),
+    'scout': BirdPoseSet.forBird('scout'),
+    'seren': BirdPoseSet.forBird('seren'),
+    'pippin': BirdPoseSet.forBird('pippin'),
+    'twill': BirdPoseSet.forBird('twill'),
+    'echo': BirdPoseSet.forBird('echo'),
+  };
 
   @override
   void initState() {
@@ -113,6 +141,7 @@ class _NestTreehouseScreenState extends State<NestTreehouseScreen>
         (settings?.nestViewMode ?? _fallbackViewMode) ==
         NestViewMode.treehouseScene;
     _syncGridController();
+    _syncBubbleCoordinator();
   }
 
   @override
@@ -120,6 +149,7 @@ class _NestTreehouseScreenState extends State<NestTreehouseScreen>
     super.didUpdateWidget(oldWidget);
     if (widget.isActive != oldWidget.isActive) {
       _syncGridController();
+      _syncBubbleCoordinator();
     }
   }
 
@@ -129,6 +159,51 @@ class _NestTreehouseScreenState extends State<NestTreehouseScreen>
     if (resumed == _appResumed) return;
     setState(() => _appResumed = resumed);
     _syncGridController();
+    _syncBubbleCoordinator();
+  }
+
+  void _syncBubbleCoordinator() {
+    final shouldRun = widget.isActive && _appResumed && !_disableAnimations;
+    if (!shouldRun) {
+      _bubbleCycleTimer?.cancel();
+      _bubbleCycleTimer = null;
+      _bubbleHideTimer?.cancel();
+      _bubbleHideTimer = null;
+      if (_activeBubbleBirdId != null && mounted) {
+        setState(() => _activeBubbleBirdId = null);
+      }
+      return;
+    }
+
+    if (_bubbleCycleTimer != null) return;
+    // Trigger one bird every 11s (within 10–14s window), visible for 4s
+    _bubbleCycleTimer = Timer.periodic(
+      const Duration(seconds: 11),
+      (_) => _triggerNextFlockBubble(),
+    );
+  }
+
+  void _triggerNextFlockBubble() {
+    if (!mounted || !widget.isActive || !_appResumed || _disableAnimations) {
+      return;
+    }
+    const order = FlockBubbleBuilder.rotationOrder;
+    final birdId = order[_bubbleRotationIndex % order.length];
+    final showSpeech = _bubbleShowSpeech;
+    _bubbleRotationIndex = (_bubbleRotationIndex + 1) % order.length;
+    _bubbleShowSpeech = !_bubbleShowSpeech;
+
+    setState(() {
+      _activeBubbleBirdId = birdId;
+    });
+    _bubbleHideTimer?.cancel();
+    _bubbleHideTimer = Timer(const Duration(seconds: 4), () {
+      if (mounted && _activeBubbleBirdId == birdId) {
+        setState(() => _activeBubbleBirdId = null);
+      }
+    });
+    // Keep showSpeech read explicitly
+    assert(showSpeech || !showSpeech);
   }
 
   void _syncGridController({bool? isSceneMode}) {
@@ -161,6 +236,8 @@ class _NestTreehouseScreenState extends State<NestTreehouseScreen>
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
+    _bubbleCycleTimer?.cancel();
+    _bubbleHideTimer?.cancel();
     _gridAmbientController.dispose();
     final service = _weatherService;
     if (service is LocalWeatherService) {
@@ -182,6 +259,22 @@ class _NestTreehouseScreenState extends State<NestTreehouseScreen>
     }
   }
 
+  void _dismissCoachmark(
+    SettingsProvider? settings, {
+    bool withHaptic = true,
+  }) {
+    if (withHaptic) {
+      HapticFeedback.lightImpact();
+    }
+    if (settings != null) {
+      if (!settings.hasDismissedTreehouseMicroActionCoachmark) {
+        settings.dismissTreehouseMicroActionCoachmark();
+      }
+    } else if (!_fallbackCoachmarkDismissed && mounted) {
+      setState(() => _fallbackCoachmarkDismissed = true);
+    }
+  }
+
   Future<void> _microActionSerenAddGlass(
     HydrationProvider? hydrationProvider,
     AppLocalizations l10n,
@@ -200,6 +293,28 @@ class _NestTreehouseScreenState extends State<NestTreehouseScreen>
           });
     _showMicroActionToast(message);
     await future;
+  }
+
+  Future<void> _microActionSerenPlayRain30m(
+    SerenRelaxationProvider? serenProvider,
+    AppLocalizations l10n,
+  ) async {
+    if (serenProvider == null) {
+      Navigator.of(context).push(
+        MaterialPageRoute<void>(
+          builder: (_) => const SerenRelaxationScreen(),
+        ),
+      );
+      return;
+    }
+    if (serenProvider.isMixerPlaying && serenProvider.isSoundInMix('rain')) {
+      _showMicroActionToast(l10n.tr('nest_micro_seren_rain_paused'));
+      await serenProvider.pauseMixerPlayback();
+      return;
+    }
+    _showMicroActionToast(l10n.tr('nest_micro_seren_rain_started'));
+    await serenProvider.playSingleSound('rain');
+    await serenProvider.startPlaybackTimer(30);
   }
 
   Future<void> _microActionRooToggleNextAlarm(
@@ -238,11 +353,150 @@ class _NestTreehouseScreenState extends State<NestTreehouseScreen>
     await alarmProvider.toggleAlarm(target.id, true);
   }
 
+  Future<void> _microActionRooStartPomodoro25(AppLocalizations l10n) async {
+    final timerProvider = tryReadProvider<TimerProvider>(context);
+    if (timerProvider == null) {
+      Navigator.of(context).push(
+        MaterialPageRoute<void>(
+          builder: (_) => const TimersScreen(initialSubTabIndex: 1),
+        ),
+      );
+      return;
+    }
+
+    if (timerProvider.isPomodoroRunning && !timerProvider.isPomodoroPaused) {
+      _showMicroActionToast(
+        l10n.tr('nest_micro_roo_pomodoro_paused', {
+          'remaining': timerProvider.formattedPomodoroRemaining(),
+        }),
+      );
+      await timerProvider.pausePomodoro();
+      return;
+    }
+
+    _showMicroActionToast(l10n.tr('nest_micro_roo_pomodoro_started'));
+    await timerProvider.setCustomPomodoroDurations(workMinutes: 25);
+    await timerProvider.resetPomodoro();
+    await timerProvider.startPomodoro();
+  }
+
+  Future<void> _microActionScoutMarkAllReady(
+    BeforeYouGoProvider? bygProvider,
+    AppLocalizations l10n,
+  ) async {
+    if (bygProvider == null || bygProvider.activePreset.items.isEmpty) {
+      BeforeYouGoSheet.show(context);
+      return;
+    }
+    final preset = bygProvider.activePreset;
+    _showMicroActionToast(
+      l10n.tr('nest_micro_scout_all_ready', {'preset': preset.name}),
+    );
+    await bygProvider.markPresetAllReady(preset.id);
+  }
+
+  Future<void> _microActionPippinLogPages10(
+    ReadingProvider? readingProvider,
+    AppLocalizations l10n,
+  ) async {
+    final book = readingProvider?.primaryActiveBook;
+    if (readingProvider == null || book == null) {
+      ReadingTrackerSheet.show(context);
+      return;
+    }
+    await readingProvider.incrementPages(book.id, 10);
+    final updated = readingProvider.findById(book.id) ?? book;
+    _showMicroActionToast(
+      l10n.tr('nest_micro_pippin_pages_logged', {
+        'page': updated.safeCurrentPage,
+        'total': updated.totalPages,
+      }),
+    );
+  }
+
+  void _executeBirdLongPress({
+    required TreehouseBirdRoom bird,
+    required SettingsProvider? settings,
+    required bool isSceneMode,
+    required AppLocalizations l10n,
+    required AlarmProvider? alarmProvider,
+    required bool use24Hour,
+    required VoidCallback openRoo,
+    required BeforeYouGoProvider? bygProvider,
+    required HydrationProvider? hydrationProvider,
+    required SerenRelaxationProvider? serenProvider,
+    required ReadingProvider? readingProvider,
+  }) {
+    if (isSceneMode) {
+      _dismissCoachmark(settings, withHaptic: false);
+    }
+
+    final action = settings?.treehouseLongPressActionFor(bird) ??
+        bird.defaultAction;
+    switch (action) {
+      // Roo
+      case TreehouseLongPressAction.rooToggleNextAlarm:
+        _microActionRooToggleNextAlarm(alarmProvider, use24Hour, l10n, openRoo);
+      case TreehouseLongPressAction.rooStartPomodoro25:
+        _microActionRooStartPomodoro25(l10n);
+      case TreehouseLongPressAction.rooNewAlarm:
+        Navigator.of(context).push(
+          MaterialPageRoute<void>(builder: (_) => const AlarmEditScreen()),
+        );
+
+      // Scout
+      case TreehouseLongPressAction.scoutBeforeYouGo:
+        BeforeYouGoSheet.show(context);
+      case TreehouseLongPressAction.scoutMarkAllReady:
+        _microActionScoutMarkAllReady(bygProvider, l10n);
+      case TreehouseLongPressAction.scoutLocationReminders:
+        LocationRemindersSheet.show(context);
+
+      // Seren
+      case TreehouseLongPressAction.serenAddGlass:
+        _microActionSerenAddGlass(hydrationProvider, l10n);
+      case TreehouseLongPressAction.serenPlayRain30m:
+        _microActionSerenPlayRain30m(serenProvider, l10n);
+      case TreehouseLongPressAction.serenMentalAid:
+        Navigator.of(context).push(
+          MaterialPageRoute<void>(
+            builder: (_) => const MentalWellnessScreen(initialLayer: 1),
+          ),
+        );
+
+      // Pippin
+      case TreehouseLongPressAction.pippinReadingTracker:
+        ReadingTrackerSheet.show(context);
+      case TreehouseLongPressAction.pippinLogPages10:
+        _microActionPippinLogPages10(readingProvider, l10n);
+      case TreehouseLongPressAction.pippinHobbyPractice:
+        HobbyPracticeSheet.show(context);
+
+      // Twill (offline personal money & notes — never banking)
+      case TreehouseLongPressAction.twillQuickNote:
+        QuickCaptureSheet.show(context, initialType: CaptureType.note);
+      case TreehouseLongPressAction.twillLogExpense:
+        showMoneyTransactionSheet(context);
+      case TreehouseLongPressAction.twillQuickWishlist:
+        QuickCaptureSheet.show(context, initialType: CaptureType.wishlist);
+
+      // Echo
+      case TreehouseLongPressAction.echoShakeGratitudeJar:
+        GratitudeJarSheet.show(context, autoShake: true);
+      case TreehouseLongPressAction.echoQuickDiary:
+        QuickCaptureSheet.show(context, initialType: CaptureType.journal);
+      case TreehouseLongPressAction.echoDailyInspiration:
+        Navigator.of(context).push(
+          MaterialPageRoute<void>(builder: (_) => const InspirationScreen()),
+        );
+    }
+  }
+
   void _showMicroActionToast(String message) {
     final messenger = ScaffoldMessenger.maybeOf(context);
     if (messenger == null) return;
     messenger
-      ..hideCurrentSnackBar()
+      ..clearSnackBars()
       ..showSnackBar(
         SnackBar(
           content: Text(message),
@@ -333,19 +587,73 @@ class _NestTreehouseScreenState extends State<NestTreehouseScreen>
           MaterialPageRoute<void>(builder: (_) => const EchoHouseScreen()),
         );
 
-    void longPressRoo() => _microActionRooToggleNextAlarm(
-          alarmProvider,
-          use24Hour,
-          l10n,
-          openRoo,
+    void dispatchLongPress(TreehouseBirdRoom bird) => _executeBirdLongPress(
+          bird: bird,
+          settings: settings,
+          isSceneMode: isSceneMode,
+          l10n: l10n,
+          alarmProvider: alarmProvider,
+          use24Hour: use24Hour,
+          openRoo: openRoo,
+          bygProvider: bygProvider,
+          hydrationProvider: hydrationProvider,
+          serenProvider: serenProvider,
+          readingProvider: readingProvider,
         );
-    void longPressScout() => BeforeYouGoSheet.show(context);
-    void longPressSeren() =>
-        _microActionSerenAddGlass(hydrationProvider, l10n);
-    void longPressPippin() => ReadingTrackerSheet.show(context);
-    void longPressTwill() =>
-        QuickCaptureSheet.show(context, initialType: CaptureType.note);
-    void longPressEcho() => GratitudeJarSheet.show(context, autoShake: true);
+
+    void longPressRoo() => dispatchLongPress(TreehouseBirdRoom.roo);
+    void longPressScout() => dispatchLongPress(TreehouseBirdRoom.scout);
+    void longPressSeren() => dispatchLongPress(TreehouseBirdRoom.seren);
+    void longPressPippin() => dispatchLongPress(TreehouseBirdRoom.pippin);
+    void longPressTwill() => dispatchLongPress(TreehouseBirdRoom.twill);
+    void longPressEcho() => dispatchLongPress(TreehouseBirdRoom.echo);
+
+    final phaseOverride = settings?.treehousePhaseOverride;
+    final sleepState = <String, bool>{
+      for (final id in FlockBubbleBuilder.rotationOrder)
+        id: CircadianSleepResolver.isSleeping(
+          birdId: id,
+          now: now,
+          phaseOverride: phaseOverride,
+        ),
+    };
+
+    FlockBubbleData? bubbleForBird(
+      String birdId,
+      Color accentColor,
+      VoidCallback onTap,
+    ) {
+      if (_activeBubbleBirdId != birdId) return null;
+      final sleeping = sleepState[birdId] ?? false;
+      final text = FlockBubbleBuilder.contextualTextForBird(
+        birdId: birdId,
+        l10n: l10n,
+        isSleeping: sleeping,
+        now: now,
+        nextAlarmTime: nextAlarmTime,
+        todayTasksCount: todayTasksCount,
+        routineProvider: routineProvider,
+        weather: weather,
+        hydrationProvider: hydrationProvider,
+        isSerenPlaying: isSerenPlaying,
+        readingProvider: readingProvider,
+        moneyProvider: moneyProvider,
+        notesCount: notesCount,
+        pebblesCount: pebblesCount,
+        hasLoggedTodayReflection: hasLoggedTodayReflection,
+      );
+      return FlockBubbleData(
+        birdId: birdId,
+        ambientIcon: FlockBubbleBuilder.ambientIconForBird(
+          birdId,
+          isSleeping: sleeping,
+        ),
+        contextualText: text,
+        showSpeechText: !_bubbleShowSpeech && !sleeping,
+        accentColor: accentColor,
+        onTap: onTap,
+      );
+    }
 
     final Widget bodyContent;
     if (isSceneMode) {
@@ -358,6 +666,9 @@ class _NestTreehouseScreenState extends State<NestTreehouseScreen>
           compactMetric: _echoCompactMetric(l10n, pebblesCount),
           accentColor: EchoHouseScreen.echoColor,
           spriteAsset: echoSprite,
+          poseSet: _poseSets['echo'],
+          isSleeping: sleepState['echo'] ?? false,
+          activeBubble: bubbleForBird('echo', EchoHouseScreen.echoColor, openEcho),
           blinkFrames: TreehouseMascotFrameSheets.echoBlinkFrames,
           flutterFrames: TreehouseMascotFrameSheets.echoFlutterFrames,
           fallbackIcon: Icons.auto_stories_rounded,
@@ -378,6 +689,9 @@ class _NestTreehouseScreenState extends State<NestTreehouseScreen>
           compactMetric: _rooCompactMetric(l10n, nextAlarmTime, todayTasksCount),
           accentColor: RooHouseScreen.rooColor,
           spriteAsset: rooSprite,
+          poseSet: _poseSets['roo'],
+          isSleeping: sleepState['roo'] ?? false,
+          activeBubble: bubbleForBird('roo', RooHouseScreen.rooColor, openRoo),
           blinkFrames: TreehouseMascotFrameSheets.rooBlinkFrames,
           flutterFrames: TreehouseMascotFrameSheets.rooFlutterFrames,
           fallbackIcon: Icons.alarm_on_rounded,
@@ -398,6 +712,9 @@ class _NestTreehouseScreenState extends State<NestTreehouseScreen>
           compactMetric: _scoutCompactMetric(l10n, weather, bygProvider),
           accentColor: ScoutHouseScreen.scoutColor,
           spriteAsset: scoutSprite,
+          poseSet: _poseSets['scout'],
+          isSleeping: sleepState['scout'] ?? false,
+          activeBubble: bubbleForBird('scout', ScoutHouseScreen.scoutColor, openScout),
           blinkFrames: TreehouseMascotFrameSheets.scoutBlinkFrames,
           flutterFrames: TreehouseMascotFrameSheets.scoutFlutterFrames,
           fallbackIcon: Icons.explore_rounded,
@@ -421,6 +738,9 @@ class _NestTreehouseScreenState extends State<NestTreehouseScreen>
           }),
           accentColor: SerenHouseScreen.serenColor,
           spriteAsset: serenSprite,
+          poseSet: _poseSets['seren'],
+          isSleeping: sleepState['seren'] ?? false,
+          activeBubble: bubbleForBird('seren', SerenHouseScreen.serenColor, openSeren),
           blinkFrames: TreehouseMascotFrameSheets.serenBlinkFrames,
           flutterFrames: TreehouseMascotFrameSheets.serenFlutterFrames,
           fallbackIcon: Icons.spa_rounded,
@@ -445,6 +765,9 @@ class _NestTreehouseScreenState extends State<NestTreehouseScreen>
           ),
           accentColor: PippinHouseScreen.pippinColor,
           spriteAsset: pippinSprite,
+          poseSet: _poseSets['pippin'],
+          isSleeping: sleepState['pippin'] ?? false,
+          activeBubble: bubbleForBird('pippin', PippinHouseScreen.pippinColor, openPippin),
           blinkFrames: TreehouseMascotFrameSheets.pippinBlinkFrames,
           flutterFrames: TreehouseMascotFrameSheets.pippinFlutterFrames,
           fallbackIcon: Icons.menu_book_rounded,
@@ -465,6 +788,9 @@ class _NestTreehouseScreenState extends State<NestTreehouseScreen>
           compactMetric: _twillCompactMetric(l10n, notesCount),
           accentColor: TwillHouseScreen.twillColor,
           spriteAsset: twillSprite,
+          poseSet: _poseSets['twill'],
+          isSleeping: sleepState['twill'] ?? false,
+          activeBubble: bubbleForBird('twill', TwillHouseScreen.twillColor, openTwill),
           blinkFrames: TreehouseMascotFrameSheets.twillBlinkFrames,
           flutterFrames: TreehouseMascotFrameSheets.twillFlutterFrames,
           fallbackIcon: Icons.edit_note_rounded,
@@ -479,12 +805,29 @@ class _NestTreehouseScreenState extends State<NestTreehouseScreen>
         ),
       ];
 
+      final showCoachmark = !(settings
+              ?.hasDismissedTreehouseMicroActionCoachmark ??
+          _fallbackCoachmarkDismissed);
+      final serenHoldLabel =
+          (settings?.treehouseLongPressActionFor(TreehouseBirdRoom.seren) ??
+                  TreehouseBirdRoom.seren.defaultAction)
+              .localizedLabel(l10n);
+      final rooHoldLabel =
+          (settings?.treehouseLongPressActionFor(TreehouseBirdRoom.roo) ??
+                  TreehouseBirdRoom.roo.defaultAction)
+              .localizedLabel(l10n);
+      final coachmarkText = l10n.tr('nest_scene_coachmark_dynamic', {
+        'seren': serenHoldLabel,
+        'roo': rooHoldLabel,
+      });
+
       bodyContent = NestTreehouseSceneView(
         key: const ValueKey('nest_mode_scene'),
         phase: settings?.treehousePhaseOverride,
         onSelectPhaseOverride: settings != null
             ? (nextPhase) => settings.setTreehousePhaseOverride(nextPhase)
             : null,
+        enableParallax: settings?.treehouseParallaxEnabled ?? true,
         clockOverride: widget.clockOverride,
         isActive: widget.isActive,
         bottomOverlayClearance: widget.bottomOverlayClearance,
@@ -495,6 +838,9 @@ class _NestTreehouseScreenState extends State<NestTreehouseScreen>
         birds: sceneBirds,
         onOpenRooHouse: openRoo,
         onOpenScoutHouse: openScout,
+        showMicroActionCoachmark: showCoachmark,
+        microActionCoachmarkText: coachmarkText,
+        onDismissMicroActionCoachmark: () => _dismissCoachmark(settings),
       );
     } else {
       // Rooms Grid View (Default)
@@ -526,6 +872,9 @@ class _NestTreehouseScreenState extends State<NestTreehouseScreen>
           statusPill: rooStatus,
           accentColor: RooHouseScreen.rooColor,
           spriteAsset: rooSprite,
+          poseSet: _poseSets['roo']!,
+          isSleeping: sleepState['roo'] ?? false,
+          activeBubble: bubbleForBird('roo', RooHouseScreen.rooColor, openRoo),
           blinkFrames: TreehouseMascotFrameSheets.rooBlinkFrames,
           flutterFrames: TreehouseMascotFrameSheets.rooFlutterFrames,
           ambientAnimation: _gridAmbientController,
@@ -545,6 +894,9 @@ class _NestTreehouseScreenState extends State<NestTreehouseScreen>
           statusPill: scoutStatus,
           accentColor: ScoutHouseScreen.scoutColor,
           spriteAsset: scoutSprite,
+          poseSet: _poseSets['scout']!,
+          isSleeping: sleepState['scout'] ?? false,
+          activeBubble: bubbleForBird('scout', ScoutHouseScreen.scoutColor, openScout),
           blinkFrames: TreehouseMascotFrameSheets.scoutBlinkFrames,
           flutterFrames: TreehouseMascotFrameSheets.scoutFlutterFrames,
           ambientAnimation: _gridAmbientController,
@@ -564,6 +916,9 @@ class _NestTreehouseScreenState extends State<NestTreehouseScreen>
           statusPill: serenStatus,
           accentColor: SerenHouseScreen.serenColor,
           spriteAsset: serenSprite,
+          poseSet: _poseSets['seren']!,
+          isSleeping: sleepState['seren'] ?? false,
+          activeBubble: bubbleForBird('seren', SerenHouseScreen.serenColor, openSeren),
           blinkFrames: TreehouseMascotFrameSheets.serenBlinkFrames,
           flutterFrames: TreehouseMascotFrameSheets.serenFlutterFrames,
           ambientAnimation: _gridAmbientController,
@@ -583,6 +938,9 @@ class _NestTreehouseScreenState extends State<NestTreehouseScreen>
           statusPill: pippinStatus,
           accentColor: PippinHouseScreen.pippinColor,
           spriteAsset: pippinSprite,
+          poseSet: _poseSets['pippin']!,
+          isSleeping: sleepState['pippin'] ?? false,
+          activeBubble: bubbleForBird('pippin', PippinHouseScreen.pippinColor, openPippin),
           blinkFrames: TreehouseMascotFrameSheets.pippinBlinkFrames,
           flutterFrames: TreehouseMascotFrameSheets.pippinFlutterFrames,
           ambientAnimation: _gridAmbientController,
@@ -602,6 +960,9 @@ class _NestTreehouseScreenState extends State<NestTreehouseScreen>
           statusPill: twillStatus,
           accentColor: TwillHouseScreen.twillColor,
           spriteAsset: twillSprite,
+          poseSet: _poseSets['twill']!,
+          isSleeping: sleepState['twill'] ?? false,
+          activeBubble: bubbleForBird('twill', TwillHouseScreen.twillColor, openTwill),
           blinkFrames: TreehouseMascotFrameSheets.twillBlinkFrames,
           flutterFrames: TreehouseMascotFrameSheets.twillFlutterFrames,
           ambientAnimation: _gridAmbientController,
@@ -621,6 +982,9 @@ class _NestTreehouseScreenState extends State<NestTreehouseScreen>
           statusPill: echoStatus,
           accentColor: EchoHouseScreen.echoColor,
           spriteAsset: echoSprite,
+          poseSet: _poseSets['echo']!,
+          isSleeping: sleepState['echo'] ?? false,
+          activeBubble: bubbleForBird('echo', EchoHouseScreen.echoColor, openEcho),
           blinkFrames: TreehouseMascotFrameSheets.echoBlinkFrames,
           flutterFrames: TreehouseMascotFrameSheets.echoFlutterFrames,
           ambientAnimation: _gridAmbientController,
@@ -641,7 +1005,7 @@ class _NestTreehouseScreenState extends State<NestTreehouseScreen>
             16,
             6,
             16,
-            20 + widget.bottomOverlayClearance,
+            math.max(100.0, 20 + widget.bottomOverlayClearance),
           ),
           children: [
             // Time-of-day header card (#FFFFFF 18dp card in Light Mode; atmospheric gradient in Dark Mode)
@@ -799,53 +1163,27 @@ class _NestTreehouseScreenState extends State<NestTreehouseScreen>
         ? l10n.tr('nest_pill_next_alarm', {'time': nextAlarmTime})
         : l10n.tr('nest_status_no_alarm');
 
-    final (gradientColors, phaseAccent) = switch (phase) {
-      TreehouseDayPhase.dawn => (
-          isDark
-              ? const [Color(0xFF28202B), Color(0xFF1A1B24)]
-              : const [AppColors.peachSoft, Color(0xFFF3ECF8)],
-          isDark ? const Color(0xFFFDBA74) : AppColors.echo,
-        ),
-      TreehouseDayPhase.day => (
-          isDark
-              ? const [Color(0xFF1A2431), Color(0xFF171A23)]
-              : const [Color(0xFFE7F4FD), Color(0xFFF4F8FC)],
-          isDark ? AppColors.scoutLight : const Color(0xFF2563EB),
-        ),
-      TreehouseDayPhase.sunset => (
-          isDark
-              ? const [Color(0xFF2B201E), Color(0xFF1D1A26)]
-              : const [Color(0xFFFFF0E2), Color(0xFFFCE8EC)],
-          isDark ? AppColors.orangeLight : AppColors.orangeDark,
-        ),
-      TreehouseDayPhase.night => (
-          isDark
-              ? const [Color(0xFF1A1E2E), Color(0xFF141620)]
-              : const [Color(0xFFEAEEF8), Color(0xFFF2EFFA)],
-          isDark ? AppColors.serenLight : AppColors.serenDark,
-        ),
+    final phaseAccent = switch (phase) {
+      TreehouseDayPhase.dawn => AppColors.echoAdaptive(context),
+      TreehouseDayPhase.day => AppColors.scoutAdaptive(context),
+      TreehouseDayPhase.sunset => AppColors.twillAdaptive(context),
+      TreehouseDayPhase.night => AppColors.serenAdaptive(context),
     };
 
     return Container(
       key: const Key('nest_time_banner'),
-      padding: const EdgeInsets.fromLTRB(16, 14, 16, 4),
+      padding: const EdgeInsets.fromLTRB(18, 16, 18, 6),
       decoration: isDark
           ? BoxDecoration(
-              gradient: LinearGradient(
-                begin: Alignment.topLeft,
-                end: Alignment.bottomRight,
-                colors: gradientColors,
-              ),
-              borderRadius: BorderRadius.circular(18),
+              color: AppColors.darkCard,
+              borderRadius: BorderRadius.circular(20),
             )
           : BoxDecoration(
-              // Pure #FFFFFF card matching the exact 18dp radius & soft shadow
-              // of the 6 bird room cards below so it separates crisply from #F4F6F9
               color: AppColors.lightCard,
-              borderRadius: BorderRadius.circular(18),
+              borderRadius: BorderRadius.circular(20),
               boxShadow: [
                 BoxShadow(
-                  color: Colors.black.withValues(alpha: 0.05),
+                  color: Colors.black.withValues(alpha: 0.04),
                   blurRadius: 12,
                   offset: const Offset(0, 4),
                 ),
@@ -865,9 +1203,9 @@ class _NestTreehouseScreenState extends State<NestTreehouseScreen>
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(
-                    fontSize: 19,
-                    fontWeight: FontWeight.w800,
-                    letterSpacing: -0.4,
+                    fontSize: 20,
+                    fontWeight: FontWeight.w600,
+                    letterSpacing: -0.3,
                     color: AppColors.textPrimary(context),
                   ),
                 ),
@@ -881,7 +1219,7 @@ class _NestTreehouseScreenState extends State<NestTreehouseScreen>
             overflow: TextOverflow.ellipsis,
             style: TextStyle(
               fontSize: 12.5,
-              fontWeight: FontWeight.w500,
+              fontWeight: FontWeight.w400,
               color: AppColors.textSecondary(context),
             ),
           ),
@@ -901,10 +1239,10 @@ class _NestTreehouseScreenState extends State<NestTreehouseScreen>
                     child: Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        const Icon(
+                        Icon(
                           Icons.alarm_rounded,
                           size: 15,
-                          color: RooHouseScreen.rooColor,
+                          color: AppColors.rooAdaptive(context),
                         ),
                         const SizedBox(width: 6),
                         Flexible(
@@ -914,8 +1252,9 @@ class _NestTreehouseScreenState extends State<NestTreehouseScreen>
                             overflow: TextOverflow.ellipsis,
                             style: TextStyle(
                               fontSize: 12.5,
-                              fontWeight: FontWeight.w700,
+                              fontWeight: FontWeight.w500,
                               color: AppColors.textPrimary(context),
+                              fontFeatures: const [FontFeature.tabularFigures()],
                             ),
                           ),
                         ),
@@ -1247,6 +1586,9 @@ class _TreehouseRoomCard extends StatelessWidget {
   final String statusPill;
   final Color accentColor;
   final String spriteAsset;
+  final BirdPoseSet poseSet;
+  final bool isSleeping;
+  final FlockBubbleData? activeBubble;
   final List<String> blinkFrames;
   final List<String> flutterFrames;
   final Animation<double> ambientAnimation;
@@ -1266,6 +1608,9 @@ class _TreehouseRoomCard extends StatelessWidget {
     required this.statusPill,
     required this.accentColor,
     required this.spriteAsset,
+    required this.poseSet,
+    this.isSleeping = false,
+    this.activeBubble,
     required this.blinkFrames,
     required this.flutterFrames,
     required this.ambientAnimation,
@@ -1276,337 +1621,167 @@ class _TreehouseRoomCard extends StatelessWidget {
     this.onLongPress,
   });
 
-  static const double _cardRadius = 18.0;
+  static const double _cardRadius = 20.0;
 
   @override
   Widget build(BuildContext context) {
     final isDark = AppColors.isDark(context);
-    final disableAnimations =
-        MediaQuery.maybeDisableAnimationsOf(context) ?? false;
     final surface = AppColors.cardSurface(context);
     final screenWidth = MediaQuery.sizeOf(context).width;
     final isNarrow = screenWidth < 390;
     final cardWidth = ((screenWidth - 32 - 12) / 2).clamp(136.0, 220.0);
-    // ~25% larger bird sprites (78dp on 360dp, 86–90dp on 390dp+)
-    final spriteSize = (cardWidth * 0.495).clamp(76.0, 90.0);
-    final haloSize = spriteSize + 14.0;
+    final spriteSize = (cardWidth * 0.48).clamp(72.0, 86.0);
     final minCardHeight = isNarrow ? 118.0 : 126.0;
 
     return RepaintBoundary(
-      child: CustomPaint(
-        key: glowBorderKey,
-        foregroundPainter: _AnimatedGlowBorderPainter(
-          animation: ambientAnimation,
-          accentColor: accentColor,
-          phaseOffset: phaseOffset,
-          borderRadius: _cardRadius,
-          isDark: isDark,
-          disableAnimations: disableAnimations,
-        ),
-        child: InkWell(
-          key: cardKey,
-          onTap: onTap,
-          onLongPress: onLongPress != null
-              ? () {
-                  HapticFeedback.mediumImpact();
-                  onLongPress!();
-                }
-              : null,
-          borderRadius: BorderRadius.circular(_cardRadius),
-          child: Container(
-            constraints: BoxConstraints(minHeight: minCardHeight),
-            clipBehavior: Clip.antiAlias,
-            padding: const EdgeInsets.fromLTRB(11, 10, 8, 10),
-            decoration: isDark
-                ? BoxDecoration(
-                    gradient: LinearGradient(
-                      begin: Alignment.topLeft,
-                      end: Alignment.bottomRight,
-                      colors: [
-                        Color.lerp(surface, accentColor, 0.05)!,
-                        surface,
+      key: glowBorderKey,
+      child: InkWell(
+        key: cardKey,
+        onTap: onTap,
+        onLongPress: onLongPress != null
+            ? () {
+                HapticFeedback.mediumImpact();
+                onLongPress!();
+              }
+            : null,
+        borderRadius: BorderRadius.circular(_cardRadius),
+        child: Container(
+          constraints: BoxConstraints(minHeight: minCardHeight),
+          clipBehavior: Clip.antiAlias,
+          padding: const EdgeInsets.fromLTRB(14, 12, 10, 12),
+          decoration: BoxDecoration(
+            color: surface,
+            borderRadius: BorderRadius.circular(_cardRadius),
+            boxShadow: isDark
+                ? null
+                : [
+                    BoxShadow(
+                      color: Colors.black.withValues(alpha: 0.04),
+                      blurRadius: 12,
+                      offset: const Offset(0, 4),
+                    ),
+                  ],
+          ),
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              // Top Row: Left-aligned Name + 2-line Subtitle, Right-side Living Sprite (no glow halo)
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          name,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            fontSize: isNarrow ? 14.5 : 15.0,
+                            fontWeight: FontWeight.w600,
+                            letterSpacing: -0.2,
+                            color: AppColors.textPrimary(context),
+                          ),
+                        ),
+                        const SizedBox(height: 2),
+                        Text(
+                          subtitle,
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            fontSize: 11.5,
+                            height: 1.25,
+                            fontWeight: FontWeight.w400,
+                            color: AppColors.textSecondary(context),
+                          ),
+                        ),
                       ],
                     ),
-                    borderRadius: BorderRadius.circular(_cardRadius),
-                    border: Border.all(
-                      color: accentColor.withValues(alpha: 0.42),
-                      width: 1.0,
-                    ),
-                    boxShadow: [
-                      BoxShadow(
-                        color: accentColor.withValues(alpha: 0.14),
-                        blurRadius: 14,
-                        spreadRadius: 0,
-                        offset: Offset.zero,
-                      ),
-                    ],
-                  )
-                : BoxDecoration(
-                    color: AppColors.lightCard, // pure #FFFFFF on #F4F6F9 scaffold
-                    borderRadius: BorderRadius.circular(_cardRadius),
-                    boxShadow: [
-                      BoxShadow(
-                        color: Colors.black.withValues(alpha: 0.05),
-                        blurRadius: 12,
-                        offset: const Offset(0, 4),
-                      ),
-                    ],
                   ),
-            child: Column(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                // Top Row: Left-aligned Name + 2-line Subtitle, Right-side Halo + Living Animated Sprite
-                Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
+                  const SizedBox(width: 2),
+                  SizedBox(
+                    key: haloKey,
+                    width: spriteSize,
+                    height: spriteSize,
+                    child: Stack(
+                      alignment: Alignment.center,
+                      clipBehavior: Clip.none,
+                      children: [
+                        AnimatedMascotSprite(
+                          spriteAsset: spriteAsset,
+                          size: spriteSize,
+                          accentColor: accentColor,
+                          fallbackIcon: fallbackIcon,
+                          ambientAnimation: ambientAnimation,
+                          phaseOffset: phaseOffset,
+                          poseSwitchInterval: poseSwitchInterval,
+                          poseSet: poseSet,
+                          isSleeping: isSleeping,
+                          blinkFrames: blinkFrames,
+                          flutterFrames: flutterFrames,
+                          enableRoomPacing: false,
+                          showSubtleHalo: false,
+                        ),
+                        if (activeBubble != null)
+                          Positioned(
+                            top: -12,
+                            right: -2,
+                            child: FlockBubblePill(
+                              bubble: activeBubble,
+                              maxWidth: cardWidth * 0.85,
+                            ),
+                          ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 8),
+
+              // Bottom Row: Borderless full-pill status chip with 6dp accent dot & crisp textPrimary
+              Container(
+                key: pillKey,
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 10,
+                  vertical: 5,
+                ),
+                decoration: BoxDecoration(
+                  color: accentColor.withValues(alpha: isDark ? 0.15 : 0.10),
+                  borderRadius: BorderRadius.circular(999),
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
                   children: [
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            name,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: TextStyle(
-                              fontSize: isNarrow ? 17 : 18.5,
-                              fontWeight: FontWeight.w800,
-                              letterSpacing: -0.35,
-                              color: AppColors.textPrimary(context),
-                            ),
-                          ),
-                          const SizedBox(height: 2),
-                          Text(
-                            subtitle,
-                            maxLines: 2,
-                            overflow: TextOverflow.ellipsis,
-                            style: TextStyle(
-                              fontSize: isNarrow ? 11.5 : 12.2,
-                              height: 1.22,
-                              fontWeight: FontWeight.w500,
-                              color: AppColors.textSecondary(context),
-                            ),
-                          ),
-                        ],
+                    Container(
+                      width: 6,
+                      height: 6,
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        color: accentColor,
                       ),
                     ),
-                    const SizedBox(width: 2),
-                    SizedBox(
-                      width: spriteSize,
-                      height: spriteSize,
-                      child: Stack(
-                        alignment: Alignment.center,
-                        clipBehavior: Clip.none,
-                        children: [
-                          // Soft radial gradient halo (13–16% opacity) preventing dark feathers from blending
-                          OverflowBox(
-                            maxWidth: haloSize,
-                            maxHeight: haloSize,
-                            child: DecoratedBox(
-                              key: haloKey,
-                              decoration: BoxDecoration(
-                                shape: BoxShape.circle,
-                                gradient: RadialGradient(
-                                  colors: [
-                                    accentColor.withValues(
-                                      alpha: isDark ? 0.16 : 0.13,
-                                    ),
-                                    accentColor.withValues(
-                                      alpha: isDark ? 0.06 : 0.04,
-                                    ),
-                                    Colors.transparent,
-                                  ],
-                                  stops: const [0.0, 0.58, 1.0],
-                                ),
-                              ),
-                              child: SizedBox(width: haloSize, height: haloSize),
-                            ),
-                          ),
-                          AnimatedMascotSprite(
-                            spriteAsset: spriteAsset,
-                            size: spriteSize,
-                            accentColor: accentColor,
-                            fallbackIcon: fallbackIcon,
-                            ambientAnimation: ambientAnimation,
-                            phaseOffset: phaseOffset,
-                            poseSwitchInterval: poseSwitchInterval,
-                            blinkFrames: blinkFrames,
-                            flutterFrames: flutterFrames,
-                            enableRoomPacing: false,
-                            showSubtleHalo: false,
-                          ),
-                        ],
+                    const SizedBox(width: 6),
+                    Flexible(
+                      child: Text(
+                        statusPill,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontSize: 11.5,
+                          fontWeight: FontWeight.w500,
+                          color: AppColors.textPrimary(context),
+                        ),
                       ),
                     ),
                   ],
                 ),
-                const SizedBox(height: 8),
-
-                // Bottom Row: Borderless full-pill status chip with 6dp accent dot & crisp textPrimary
-                Container(
-                  key: pillKey,
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 10,
-                    vertical: 5,
-                  ),
-                  decoration: BoxDecoration(
-                    color: accentColor.withValues(alpha: isDark ? 0.15 : 0.10),
-                    borderRadius: BorderRadius.circular(999),
-                  ),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Container(
-                        width: 6,
-                        height: 6,
-                        decoration: BoxDecoration(
-                          shape: BoxShape.circle,
-                          color: accentColor,
-                        ),
-                      ),
-                      const SizedBox(width: 6),
-                      Flexible(
-                        child: Text(
-                          statusPill,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(
-                            fontSize: 11.5,
-                            fontWeight: FontWeight.w700,
-                            color: AppColors.textPrimary(context),
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ],
-            ),
+              ),
+            ],
           ),
         ),
       ),
     );
-  }
-}
-
-/// Smooth rotating `SweepGradient` moving glow border painted around each 2×3
-/// bird room card, tinted with the companion's domain accent and staggered via
-/// [phaseOffset].
-///
-/// - **Light Mode:** Crisp, restrained sheen gliding over a whisper hairline.
-/// - **Dark Mode:** Softly luminous moving edge highlight with gentle outer bloom.
-/// - **Reduced Motion / Off-Tab:** Pauses automatically via parent `TickerMode`
-///   and paints a calm static rim when [disableAnimations] is enabled.
-class _AnimatedGlowBorderPainter extends CustomPainter {
-  final Animation<double> animation;
-  final Color accentColor;
-  final double phaseOffset;
-  final double borderRadius;
-  final bool isDark;
-  final bool disableAnimations;
-
-  const _AnimatedGlowBorderPainter({
-    required this.animation,
-    required this.accentColor,
-    required this.phaseOffset,
-    required this.borderRadius,
-    required this.isDark,
-    required this.disableAnimations,
-  }) : super(repaint: animation);
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    if (size.isEmpty) return;
-    final rect = Offset.zero & size;
-    final strokeWidth = isDark ? 1.5 : 1.35;
-    final rrect = RRect.fromRectAndRadius(
-      rect.deflate(strokeWidth / 2),
-      Radius.circular(math.max(0.0, borderRadius - strokeWidth / 2)),
-    );
-
-    if (disableAnimations) {
-      // Static calm border fallback for reduced motion accessibility
-      canvas.drawRRect(
-        rrect,
-        Paint()
-          ..style = PaintingStyle.stroke
-          ..strokeWidth = 1.0
-          ..color = accentColor.withValues(alpha: isDark ? 0.32 : 0.14),
-      );
-      return;
-    }
-
-    final angle = animation.value * 2 * math.pi + phaseOffset;
-    final highlightColor = Color.lerp(
-      accentColor,
-      Colors.white,
-      isDark ? 0.35 : 0.22,
-    )!;
-
-    if (isDark) {
-      // Soft luminous outer bloom pass in Dark Mode
-      final bloomGradient = SweepGradient(
-        center: Alignment.center,
-        transform: GradientRotation(angle),
-        colors: [
-          Colors.transparent,
-          accentColor.withValues(alpha: 0.08),
-          accentColor.withValues(alpha: 0.34),
-          highlightColor.withValues(alpha: 0.40),
-          accentColor.withValues(alpha: 0.14),
-          Colors.transparent,
-        ],
-        stops: const [0.0, 0.56, 0.78, 0.88, 0.96, 1.0],
-      );
-      canvas.drawRRect(
-        rrect,
-        Paint()
-          ..style = PaintingStyle.stroke
-          ..strokeWidth = 3.2
-          ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 4.0)
-          ..shader = bloomGradient.createShader(rect),
-      );
-    }
-
-    // Crisp moving gradient rim pass
-    final sweepGradient = SweepGradient(
-      center: Alignment.center,
-      transform: GradientRotation(angle),
-      colors: isDark
-          ? [
-              accentColor.withValues(alpha: 0.14),
-              accentColor.withValues(alpha: 0.14),
-              accentColor.withValues(alpha: 0.52),
-              highlightColor.withValues(alpha: 0.86),
-              accentColor.withValues(alpha: 0.42),
-              accentColor.withValues(alpha: 0.14),
-            ]
-          : [
-              accentColor.withValues(alpha: 0.06),
-              accentColor.withValues(alpha: 0.06),
-              accentColor.withValues(alpha: 0.30),
-              highlightColor.withValues(alpha: 0.58),
-              accentColor.withValues(alpha: 0.24),
-              accentColor.withValues(alpha: 0.06),
-            ],
-      stops: const [0.0, 0.55, 0.76, 0.87, 0.95, 1.0],
-    );
-
-    canvas.drawRRect(
-      rrect,
-      Paint()
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = strokeWidth
-        ..shader = sweepGradient.createShader(rect),
-    );
-  }
-
-  @override
-  bool shouldRepaint(covariant _AnimatedGlowBorderPainter oldDelegate) {
-    return oldDelegate.accentColor != accentColor ||
-        oldDelegate.phaseOffset != phaseOffset ||
-        oldDelegate.borderRadius != borderRadius ||
-        oldDelegate.isDark != isDark ||
-        oldDelegate.disableAnimations != disableAnimations;
   }
 }

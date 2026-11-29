@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
+import '../../core/l10n/app_localizations.dart';
 import '../../core/theme/app_colors.dart';
 
 /// Visual configuration for a directional swipe action background.
@@ -38,7 +39,7 @@ class SwipeActionCard extends StatelessWidget {
     required this.swipeLeftStyle,
     required this.onSwipeRight,
     required this.onSwipeLeft,
-    this.borderRadius = 18,
+    this.borderRadius = 20,
   });
 
   @override
@@ -95,19 +96,20 @@ class _SwipeBackground extends StatelessWidget {
   Widget build(BuildContext context) {
     final isLight = Theme.of(context).brightness == Brightness.light;
     final foreground = isLight
-        ? Color.lerp(style.color, Colors.black, 0.25) ?? style.color
-        : style.color;
+        ? Color.lerp(style.color, AppColors.lightTextPrimary, 0.32) ??
+            style.color
+        : Color.lerp(style.color, AppColors.darkTextPrimary, 0.22) ??
+            style.color;
 
     final children = <Widget>[
-      Icon(style.icon, color: foreground, size: 22),
+      Icon(style.icon, color: foreground, size: 20),
       const SizedBox(width: 8),
       Text(
         style.label,
         style: TextStyle(
-          fontSize: 13,
-          fontWeight: FontWeight.w800,
+          fontSize: 12.5,
+          fontWeight: FontWeight.w600,
           color: foreground,
-          letterSpacing: 0.2,
         ),
       ),
     ];
@@ -116,9 +118,6 @@ class _SwipeBackground extends StatelessWidget {
       decoration: BoxDecoration(
         color: style.color.withValues(alpha: isLight ? 0.14 : 0.18),
         borderRadius: BorderRadius.circular(borderRadius),
-        border: Border.all(
-          color: style.color.withValues(alpha: 0.45),
-        ),
       ),
       padding: const EdgeInsets.symmetric(horizontal: 20),
       alignment: isLeading ? Alignment.centerLeft : Alignment.centerRight,
@@ -138,11 +137,12 @@ void showUndoSnackBar({
   required BuildContext context,
   required String message,
   required FutureOr<void> Function() onUndo,
-  Color color = AppColors.accent,
+  Color color = AppColors.primaryLight,
   IconData icon = Icons.check_circle_outline_rounded,
 }) {
   final messenger = ScaffoldMessenger.maybeOf(context);
   if (messenger == null) return;
+  final undoLabel = context.l10n.tr('undo');
 
   messenger
     ..hideCurrentSnackBar()
@@ -153,12 +153,11 @@ void showUndoSnackBar({
         behavior: SnackBarBehavior.floating,
         backgroundColor: AppColors.adaptive(
           context,
-          dark: const Color(0xFF1F222B),
+          dark: AppColors.darkDock,
           light: AppColors.lightTextPrimary,
         ),
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(14),
-          side: BorderSide(color: color.withValues(alpha: 0.4)),
+          borderRadius: BorderRadius.circular(16),
         ),
         content: Row(
           children: [
@@ -171,15 +170,15 @@ void showUndoSnackBar({
                 overflow: TextOverflow.ellipsis,
                 style: const TextStyle(
                   fontSize: 13,
-                  fontWeight: FontWeight.w600,
-                  color: Colors.white,
+                  fontWeight: FontWeight.w500,
+                  color: AppColors.darkTextPrimary,
                 ),
               ),
             ),
           ],
         ),
         action: SnackBarAction(
-          label: 'Undo',
+          label: undoLabel,
           textColor: color,
           onPressed: () {
             HapticFeedback.selectionClick();

@@ -634,6 +634,14 @@ class _DailyWallpaperSheetState extends State<DailyWallpaperSheet> {
           label: l10n.tr('daily_wp_backdrop_personal_photo'),
           filePath: settings.customSplashPhotoPath,
         ),
+      // Purpose-built Safe-Zone Lock-Screen Affirmation Wallpapers FIRST
+      for (final pack in RemoteHolidayWallpaperCatalog.lockScreenPacks)
+        _BackdropOption(
+          id: 'pack:${pack.slug}',
+          label: l10n.tr(pack.titleKey),
+          assetPath: pack.bundledPreviewAsset,
+          filePath: settings?.installedRemoteSplashPackPaths[pack.slug],
+        ),
       // Everyday (Non-Seasonal) built-in wallpapers
       for (final theme in SeasonalSplashTheme.values.where((t) => t.isEveryday))
         _BackdropOption(
@@ -644,10 +652,14 @@ class _DailyWallpaperSheetState extends State<DailyWallpaperSheet> {
       // Curated downloadable Everyday & Seasonal packs (installed first)
       for (final pack in [
         ...RemoteHolidayWallpaperCatalog.packs.where(
-          (p) => settings?.isRemoteSplashPackInstalled(p.slug) ?? false,
+          (p) =>
+              !p.isLockScreen &&
+              (settings?.isRemoteSplashPackInstalled(p.slug) ?? false),
         ),
         ...RemoteHolidayWallpaperCatalog.packs.where(
-          (p) => !(settings?.isRemoteSplashPackInstalled(p.slug) ?? false),
+          (p) =>
+              !p.isLockScreen &&
+              !(settings?.isRemoteSplashPackInstalled(p.slug) ?? false),
         ),
       ])
         _BackdropOption(

@@ -34,6 +34,7 @@ import '../../widgets/location_reminders_sheet.dart';
 import '../../widgets/money/money_editor_dialogs.dart';
 import '../../widgets/nestin_brand_header.dart';
 import '../../widgets/security_pin_gate_sheet.dart';
+import '../../widgets/treehouse_long_press_picker_sheet.dart';
 import '../nest/treehouse_painters.dart';
 import '../splash/seasonal_loading_theme.dart';
 import '../../widgets/nestin_account_sheet.dart';
@@ -798,6 +799,40 @@ class SettingsScreen extends StatelessWidget {
                 ),
                 const Divider(height: 1),
                 SwitchListTile(
+                  key: const Key('settings_treehouse_parallax_switch'),
+                  secondary: const Icon(Icons.layers_rounded),
+                  title: Text(
+                    l10n.tr('treehouse_parallax_setting_title'),
+                  ),
+                  subtitle: Text(
+                    l10n.tr('treehouse_parallax_setting_desc'),
+                  ),
+                  value: prefs.treehouseParallaxEnabled,
+                  onChanged: (val) =>
+                      provider.setTreehouseParallaxEnabled(val),
+                ),
+                const Divider(height: 1),
+                ListTile(
+                  key: const Key('settings_treehouse_long_press_tile'),
+                  leading: const Icon(Icons.touch_app_rounded),
+                  title: Text(
+                    l10n.tr('treehouse_lp_setting_title'),
+                  ),
+                  subtitle: Text(
+                    l10n.tr('treehouse_lp_setting_summary', {
+                      'roo': prefs
+                          .longPressActionFor(TreehouseBirdRoom.roo)
+                          .localizedLabel(l10n),
+                      'seren': prefs
+                          .longPressActionFor(TreehouseBirdRoom.seren)
+                          .localizedLabel(l10n),
+                    }),
+                  ),
+                  trailing: const Icon(Icons.chevron_right_rounded),
+                  onTap: () => TreehouseLongPressPickerSheet.show(context),
+                ),
+                const Divider(height: 1),
+                SwitchListTile(
                   secondary: const Icon(Icons.widgets_rounded),
                   title: Text(
                     l10n.tr('glance_widget_mascots'),
@@ -935,10 +970,15 @@ class SettingsScreen extends StatelessWidget {
                   Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
-                      Text(
-                        l10n.tr('default_alarm_volume'),
-                        style: const TextStyle(fontWeight: FontWeight.w600),
+                      Expanded(
+                        child: Text(
+                          l10n.tr('default_alarm_volume'),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(fontWeight: FontWeight.w600),
+                        ),
                       ),
+                      const SizedBox(width: 8),
                       Text(
                         '${(prefs.defaultVolume * 100).round()}%',
                         style: const TextStyle(fontWeight: FontWeight.w700),

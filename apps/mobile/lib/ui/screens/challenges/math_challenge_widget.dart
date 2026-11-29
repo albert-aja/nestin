@@ -1,4 +1,6 @@
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
+import '../../../core/l10n/app_localizations.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../data/models/challenge_profile.dart';
 import '../../../domain/challenge/challenge_engine.dart';
@@ -23,7 +25,7 @@ class _MathChallengeWidgetState extends State<MathChallengeWidget> {
   int _currentQuestionIndex = 0;
   late MathQuestion _currentQuestion;
   String _inputBuffer = '';
-  String? _errorMessage;
+  bool _hasError = false;
 
   @override
   void initState() {
@@ -33,25 +35,28 @@ class _MathChallengeWidgetState extends State<MathChallengeWidget> {
 
   void _loadNextQuestion() {
     setState(() {
-      _currentQuestion = ChallengeEngine.generateMathQuestion(widget.difficulty);
+      _currentQuestion =
+          ChallengeEngine.generateMathQuestion(widget.difficulty);
       _inputBuffer = '';
-      _errorMessage = null;
+      _hasError = false;
     });
   }
 
   void _appendDigit(String digit) {
     if (_inputBuffer.length >= 6) return;
+    HapticFeedback.selectionClick();
     setState(() {
       _inputBuffer += digit;
-      _errorMessage = null;
+      _hasError = false;
     });
   }
 
   void _deleteDigit() {
     if (_inputBuffer.isNotEmpty) {
+      HapticFeedback.selectionClick();
       setState(() {
         _inputBuffer = _inputBuffer.substring(0, _inputBuffer.length - 1);
-        _errorMessage = null;
+        _hasError = false;
       });
     }
   }
@@ -60,6 +65,7 @@ class _MathChallengeWidgetState extends State<MathChallengeWidget> {
     if (_inputBuffer.isEmpty) return;
     final parsed = int.tryParse(_inputBuffer);
     if (parsed == _currentQuestion.correctAnswer) {
+      HapticFeedback.lightImpact();
       if (_currentQuestionIndex + 1 >= widget.totalQuestions) {
         widget.onCompleted();
       } else {
@@ -69,8 +75,9 @@ class _MathChallengeWidgetState extends State<MathChallengeWidget> {
         _loadNextQuestion();
       }
     } else {
+      HapticFeedback.mediumImpact();
       setState(() {
-        _errorMessage = 'Incorrect answer! Try again.';
+        _hasError = true;
         _inputBuffer = '';
       });
     }
@@ -78,169 +85,195 @@ class _MathChallengeWidgetState extends State<MathChallengeWidget> {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = context.l10n;
+    final rooAccent = AppColors.rooAdaptive(context);
+
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: [
-        // Progress Indicator
         Row(
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
-            Text(
-              'Question ${_currentQuestionIndex + 1} of ${widget.totalQuestions}',
-              style: TextStyle(
-                fontSize: 13,
-                fontWeight: FontWeight.w600,
-                color: AppColors.adaptive(
-                  context,
-                  dark: AppColors.accent,
-                  light: AppColors.twillDark,
+            Flexible(
+              child: Text(
+                l10n.tr('roo_p5_math_question_of', {
+                  'current': _currentQuestionIndex + 1,
+                  'total': widget.totalQuestions,
+                }),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  fontSize: 12.5,
+                  fontWeight: FontWeight.w500,
+                  color: rooAccent,
+                  fontFeatures: const [FontFeature.tabularFigures()],
                 ),
               ),
             ),
+            const SizedBox(width: 8),
             Text(
               widget.difficulty.name.toUpperCase(),
               style: TextStyle(
                 fontSize: 11,
-                fontWeight: FontWeight.w700,
+                fontWeight: FontWeight.w600,
                 color: AppColors.textSecondary(context),
-                letterSpacing: 1,
+                letterSpacing: 0.6,
               ),
             ),
           ],
         ),
         const SizedBox(height: 8),
         ClipRRect(
-          borderRadius: BorderRadius.circular(4),
+          borderRadius: BorderRadius.circular(999),
           child: LinearProgressIndicator(
             value: (_currentQuestionIndex + 1) / widget.totalQuestions,
             backgroundColor: AppColors.trackSurface(context),
-            valueColor: const AlwaysStoppedAnimation<Color>(AppColors.accent),
-            minHeight: 6,
+            valueColor: AlwaysStoppedAnimation<Color>(rooAccent),
+            minHeight: 5,
           ),
         ),
-        const SizedBox(height: 24),
+        const SizedBox(height: 16),
 
-        // Problem Card
+        // Borderless Problem Display Card
         Container(
-          padding: const EdgeInsets.symmetric(vertical: 20, horizontal: 24),
+          width: double.infinity,
+          padding: const EdgeInsets.symmetric(vertical: 18, horizontal: 20),
           decoration: BoxDecoration(
-            color: AppColors.cardSurface(context),
-            borderRadius: BorderRadius.circular(16),
-            border: Border.all(color: AppColors.border(context)),
+            color: AppColors.recessedSurface(context),
+            borderRadius: BorderRadius.circular(20),
           ),
           child: Column(
             children: [
               Text(
                 _currentQuestion.questionText,
-                style: const TextStyle(
-                  fontSize: 32,
-                  fontWeight: FontWeight.w800,
-                  letterSpacing: 1,
+                style: TextStyle(
+                  fontSize: 28,
+                  fontWeight: FontWeight.w600,
+                  letterSpacing: 0.5,
+                  color: AppColors.textPrimary(context),
+                  fontFeatures: const [FontFeature.tabularFigures()],
                 ),
               ),
               const SizedBox(height: 12),
               Container(
-                height: 48,
+                height: 46,
                 padding: const EdgeInsets.symmetric(horizontal: 16),
                 decoration: BoxDecoration(
-                  color: AppColors.recessedSurface(context),
-                  borderRadius: BorderRadius.circular(12),
-                  border: Border.all(
-                    color: _errorMessage != null
-                        ? AppColors.error
-                        : AppColors.accent.withValues(alpha: 0.5),
-                  ),
+                  color: _hasError
+                      ? AppColors.rooAdaptive(context).withValues(alpha: 0.14)
+                      : AppColors.cardSurface(context),
+                  borderRadius: BorderRadius.circular(14),
                 ),
                 alignment: Alignment.center,
                 child: Text(
-                  _inputBuffer.isEmpty ? 'Tap digits below' : _inputBuffer,
+                  _inputBuffer.isEmpty
+                      ? l10n.tr('roo_p5_math_tap_digits')
+                      : _inputBuffer,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
                   style: TextStyle(
-                    fontSize: 22,
-                    fontWeight: FontWeight.w700,
+                    fontSize: _inputBuffer.isEmpty ? 13 : 21,
+                    fontWeight: _inputBuffer.isEmpty
+                        ? FontWeight.w400
+                        : FontWeight.w600,
                     color: _inputBuffer.isEmpty
                         ? AppColors.textMuted(context)
                         : AppColors.textPrimary(context),
+                    fontFeatures: const [FontFeature.tabularFigures()],
                   ),
                 ),
               ),
-              if (_errorMessage != null) ...[
+              if (_hasError) ...[
                 const SizedBox(height: 8),
                 Text(
-                  _errorMessage!,
-                  style: const TextStyle(
+                  l10n.tr('roo_p5_math_wrong'),
+                  textAlign: TextAlign.center,
+                  style: TextStyle(
                     fontSize: 12,
-                    color: AppColors.error,
-                    fontWeight: FontWeight.w600,
+                    color: rooAccent,
+                    fontWeight: FontWeight.w500,
                   ),
                 ),
               ],
             ],
           ),
         ),
-        const SizedBox(height: 20),
+        const SizedBox(height: 16),
 
-        // Custom Numeric Keypad
-        _buildKeypad(),
+        // Borderless Numeric Keypad
+        _buildKeypad(context, rooAccent),
       ],
     );
   }
 
-  Widget _buildKeypad() {
-    return Builder(
-      builder: (context) => Column(
-        children: [
-          for (var row in [
-            ['1', '2', '3'],
-            ['4', '5', '6'],
-            ['7', '8', '9'],
-            ['DEL', '0', 'GO'],
-          ])
-            Padding(
-              padding: const EdgeInsets.only(bottom: 8),
-              child: Row(
-                children: row.map((key) {
-                  return Expanded(
-                    child: Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 4),
+  Widget _buildKeypad(BuildContext context, Color rooAccent) {
+    const rows = [
+      ['1', '2', '3'],
+      ['4', '5', '6'],
+      ['7', '8', '9'],
+      ['DEL', '0', 'GO'],
+    ];
+
+    return Column(
+      children: [
+        for (final row in rows)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 8),
+            child: Row(
+              children: row.map((key) {
+                final isGo = key == 'GO';
+                final isDel = key == 'DEL';
+                final bg = isGo
+                    ? rooAccent
+                    : (isDel
+                        ? AppColors.recessedSurface(context)
+                        : AppColors.elevatedSurface(context));
+
+                return Expanded(
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 4),
+                    child: Material(
+                      color: bg,
+                      borderRadius: BorderRadius.circular(14),
                       child: InkWell(
                         onTap: () {
-                          if (key == 'DEL') {
+                          if (isDel) {
                             _deleteDigit();
-                          } else if (key == 'GO') {
+                          } else if (isGo) {
                             _submitAnswer();
                           } else {
                             _appendDigit(key);
                           }
                         },
-                        borderRadius: BorderRadius.circular(12),
-                        child: Container(
-                          height: 52,
-                          decoration: BoxDecoration(
-                            color: key == 'GO'
-                                ? AppColors.primary
-                                : (key == 'DEL'
-                                    ? AppColors.elevatedSurface(context)
-                                    : AppColors.cardSurface(context)),
-                            borderRadius: BorderRadius.circular(12),
-                            border: Border.all(
-                              color: key == 'GO'
-                                  ? AppColors.primaryLight
-                                  : AppColors.border(context),
-                            ),
+                        borderRadius: BorderRadius.circular(14),
+                        child: SizedBox(
+                          height: 50,
+                          child: Center(
+                            child: isDel
+                                ? Icon(
+                                    Icons.backspace_outlined,
+                                    size: 19,
+                                    color: AppColors.textPrimary(context),
+                                  )
+                                : (isGo
+                                    ? const Icon(
+                                        Icons.check_rounded,
+                                        size: 24,
+                                        color: Colors.white,
+                                      )
+                                    : Text(
+                                        key,
+                                        style: TextStyle(
+                                          fontSize: 19,
+                                          fontWeight: FontWeight.w600,
+                                          color: AppColors.textPrimary(context),
+                                          fontFeatures: const [
+                                            FontFeature.tabularFigures(),
+                                          ],
+                                        ),
+                                      )),
                           ),
-                        alignment: Alignment.center,
-                        child: key == 'DEL'
-                            ? const Icon(Icons.backspace_outlined, size: 20)
-                            : (key == 'GO'
-                                ? const Icon(Icons.check_rounded,
-                                    size: 26, color: Colors.white)
-                                : Text(
-                                    key,
-                                    style: const TextStyle(
-                                      fontSize: 20,
-                                      fontWeight: FontWeight.w700,
-                                    ),
-                                  )),
+                        ),
                       ),
                     ),
                   ),
@@ -248,9 +281,7 @@ class _MathChallengeWidgetState extends State<MathChallengeWidget> {
               }).toList(),
             ),
           ),
-        ],
-      ),
+      ],
     );
   }
 }
-

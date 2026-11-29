@@ -315,8 +315,8 @@ void main() {
 
       await tester.pumpWidget(env.wrap(const MainNavigationScreen()));
       await tester.pumpAndSettle();
-      expect(find.text('Beranda'), findsAtLeastNWidgets(1));
-      expect(find.text('Sarang'), findsAtLeastNWidgets(1));
+      expect(find.byTooltip('Beranda'), findsAtLeastNWidgets(1));
+      expect(find.byTooltip('Sarang'), findsAtLeastNWidgets(1));
 
       await tester.pumpWidget(env.wrap(HomeDashboardScreen(onNavigateTab: (_, [_]) {})));
       await tester.pump(const Duration(milliseconds: 100));

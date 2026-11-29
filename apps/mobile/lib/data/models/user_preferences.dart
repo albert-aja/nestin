@@ -135,6 +135,212 @@ extension NestViewModeExt on NestViewMode {
   }
 }
 
+/// Companion rooms supporting customizable long-press micro-actions on
+/// [NestTreehouseScreen] (both 2×3 Grid cards and Cutaway Treehouse rooms).
+enum TreehouseBirdRoom {
+  roo,
+  scout,
+  seren,
+  pippin,
+  twill,
+  echo,
+}
+
+/// Selectable per-bird long-press micro-actions on [NestTreehouseScreen].
+enum TreehouseLongPressAction {
+  // Roo (Time, Alarms & Focus)
+  rooToggleNextAlarm,
+  rooStartPomodoro25,
+  rooNewAlarm,
+
+  // Scout (Everyday Guide)
+  scoutBeforeYouGo,
+  scoutMarkAllReady,
+  scoutLocationReminders,
+
+  // Seren (Calm & Wellness)
+  serenAddGlass,
+  serenPlayRain30m,
+  serenMentalAid,
+
+  // Pippin (Reading & Hobbies)
+  pippinReadingTracker,
+  pippinLogPages10,
+  pippinHobbyPractice,
+
+  // Twill (Notes, Wishlists & Offline Personal Money)
+  twillQuickNote,
+  twillLogExpense,
+  twillQuickWishlist,
+
+  // Echo (Journal, Gratitude & Inspiration)
+  echoShakeGratitudeJar,
+  echoQuickDiary,
+  echoDailyInspiration,
+}
+
+extension TreehouseBirdRoomExt on TreehouseBirdRoom {
+  String get id => name;
+
+  String get displayName => switch (this) {
+        TreehouseBirdRoom.roo => 'Roo',
+        TreehouseBirdRoom.scout => 'Scout',
+        TreehouseBirdRoom.seren => 'Seren',
+        TreehouseBirdRoom.pippin => 'Pippin',
+        TreehouseBirdRoom.twill => 'Twill',
+        TreehouseBirdRoom.echo => 'Echo',
+      };
+
+  String get subtitleKey => switch (this) {
+        TreehouseBirdRoom.roo => 'nest_roo_subtitle',
+        TreehouseBirdRoom.scout => 'nest_scout_subtitle',
+        TreehouseBirdRoom.seren => 'nest_seren_subtitle',
+        TreehouseBirdRoom.pippin => 'nest_pippin_subtitle',
+        TreehouseBirdRoom.twill => 'nest_twill_subtitle',
+        TreehouseBirdRoom.echo => 'nest_echo_subtitle',
+      };
+
+  String get avatarSpriteAsset => switch (this) {
+        TreehouseBirdRoom.roo => 'assets/mascots/sprites/roo/welcome.png',
+        TreehouseBirdRoom.scout => 'assets/mascots/sprites/scout/briefing.png',
+        TreehouseBirdRoom.seren => 'assets/mascots/sprites/seren/hello.png',
+        TreehouseBirdRoom.pippin => 'assets/mascots/sprites/pippin/discover.png',
+        TreehouseBirdRoom.twill => 'assets/mascots/sprites/twill/noted.png',
+        TreehouseBirdRoom.echo => 'assets/mascots/sprites/echo/reflect.png',
+      };
+
+  TreehouseLongPressAction get defaultAction => switch (this) {
+        TreehouseBirdRoom.roo => TreehouseLongPressAction.rooToggleNextAlarm,
+        TreehouseBirdRoom.scout => TreehouseLongPressAction.scoutBeforeYouGo,
+        TreehouseBirdRoom.seren => TreehouseLongPressAction.serenAddGlass,
+        TreehouseBirdRoom.pippin =>
+          TreehouseLongPressAction.pippinReadingTracker,
+        TreehouseBirdRoom.twill => TreehouseLongPressAction.twillQuickNote,
+        TreehouseBirdRoom.echo =>
+          TreehouseLongPressAction.echoShakeGratitudeJar,
+      };
+
+  List<TreehouseLongPressAction> get availableActions => switch (this) {
+        TreehouseBirdRoom.roo => const [
+            TreehouseLongPressAction.rooToggleNextAlarm,
+            TreehouseLongPressAction.rooStartPomodoro25,
+            TreehouseLongPressAction.rooNewAlarm,
+          ],
+        TreehouseBirdRoom.scout => const [
+            TreehouseLongPressAction.scoutBeforeYouGo,
+            TreehouseLongPressAction.scoutMarkAllReady,
+            TreehouseLongPressAction.scoutLocationReminders,
+          ],
+        TreehouseBirdRoom.seren => const [
+            TreehouseLongPressAction.serenAddGlass,
+            TreehouseLongPressAction.serenPlayRain30m,
+            TreehouseLongPressAction.serenMentalAid,
+          ],
+        TreehouseBirdRoom.pippin => const [
+            TreehouseLongPressAction.pippinReadingTracker,
+            TreehouseLongPressAction.pippinLogPages10,
+            TreehouseLongPressAction.pippinHobbyPractice,
+          ],
+        TreehouseBirdRoom.twill => const [
+            TreehouseLongPressAction.twillQuickNote,
+            TreehouseLongPressAction.twillLogExpense,
+            TreehouseLongPressAction.twillQuickWishlist,
+          ],
+        TreehouseBirdRoom.echo => const [
+            TreehouseLongPressAction.echoShakeGratitudeJar,
+            TreehouseLongPressAction.echoQuickDiary,
+            TreehouseLongPressAction.echoDailyInspiration,
+          ],
+      };
+
+  static TreehouseBirdRoom? fromIdOrNull(String? raw) {
+    if (raw == null || raw.isEmpty) return null;
+    for (final b in TreehouseBirdRoom.values) {
+      if (b.id == raw) return b;
+    }
+    return null;
+  }
+}
+
+extension TreehouseLongPressActionExt on TreehouseLongPressAction {
+  String get labelKey => switch (this) {
+        TreehouseLongPressAction.rooToggleNextAlarm =>
+          'treehouse_lp_roo_toggle_alarm',
+        TreehouseLongPressAction.rooStartPomodoro25 =>
+          'treehouse_lp_roo_pomodoro_25',
+        TreehouseLongPressAction.rooNewAlarm => 'treehouse_lp_roo_new_alarm',
+        TreehouseLongPressAction.scoutBeforeYouGo =>
+          'treehouse_lp_scout_before_you_go',
+        TreehouseLongPressAction.scoutMarkAllReady =>
+          'treehouse_lp_scout_mark_ready',
+        TreehouseLongPressAction.scoutLocationReminders =>
+          'treehouse_lp_scout_location_reminders',
+        TreehouseLongPressAction.serenAddGlass => 'treehouse_lp_seren_add_glass',
+        TreehouseLongPressAction.serenPlayRain30m =>
+          'treehouse_lp_seren_rain_30',
+        TreehouseLongPressAction.serenMentalAid =>
+          'treehouse_lp_seren_mental_aid',
+        TreehouseLongPressAction.pippinReadingTracker =>
+          'treehouse_lp_pippin_reading_tracker',
+        TreehouseLongPressAction.pippinLogPages10 =>
+          'treehouse_lp_pippin_log_10_pages',
+        TreehouseLongPressAction.pippinHobbyPractice =>
+          'treehouse_lp_pippin_hobby_practice',
+        TreehouseLongPressAction.twillQuickNote =>
+          'treehouse_lp_twill_quick_note',
+        TreehouseLongPressAction.twillLogExpense =>
+          'treehouse_lp_twill_log_expense',
+        TreehouseLongPressAction.twillQuickWishlist =>
+          'treehouse_lp_twill_quick_wishlist',
+        TreehouseLongPressAction.echoShakeGratitudeJar =>
+          'treehouse_lp_echo_shake_jar',
+        TreehouseLongPressAction.echoQuickDiary =>
+          'treehouse_lp_echo_quick_diary',
+        TreehouseLongPressAction.echoDailyInspiration =>
+          'treehouse_lp_echo_daily_inspiration',
+      };
+
+  IconData get icon => switch (this) {
+        TreehouseLongPressAction.rooToggleNextAlarm => Icons.alarm_on_rounded,
+        TreehouseLongPressAction.rooStartPomodoro25 => Icons.timer_outlined,
+        TreehouseLongPressAction.rooNewAlarm => Icons.add_alarm_rounded,
+        TreehouseLongPressAction.scoutBeforeYouGo => Icons.checklist_rtl_rounded,
+        TreehouseLongPressAction.scoutMarkAllReady =>
+          Icons.task_alt_rounded,
+        TreehouseLongPressAction.scoutLocationReminders =>
+          Icons.place_outlined,
+        TreehouseLongPressAction.serenAddGlass => Icons.water_drop_outlined,
+        TreehouseLongPressAction.serenPlayRain30m => Icons.grain_rounded,
+        TreehouseLongPressAction.serenMentalAid => Icons.spa_outlined,
+        TreehouseLongPressAction.pippinReadingTracker =>
+          Icons.menu_book_rounded,
+        TreehouseLongPressAction.pippinLogPages10 =>
+          Icons.bookmark_added_outlined,
+        TreehouseLongPressAction.pippinHobbyPractice =>
+          Icons.palette_outlined,
+        TreehouseLongPressAction.twillQuickNote => Icons.edit_note_rounded,
+        TreehouseLongPressAction.twillLogExpense =>
+          Icons.account_balance_wallet_outlined,
+        TreehouseLongPressAction.twillQuickWishlist =>
+          Icons.card_giftcard_rounded,
+        TreehouseLongPressAction.echoShakeGratitudeJar =>
+          Icons.auto_awesome_outlined,
+        TreehouseLongPressAction.echoQuickDiary => Icons.book_outlined,
+        TreehouseLongPressAction.echoDailyInspiration =>
+          Icons.lightbulb_outline_rounded,
+      };
+
+  String localizedLabel(AppLocalizations l10n) => l10n.tr(labelKey);
+
+  static TreehouseLongPressAction? fromNameOrNull(String? raw) {
+    if (raw == null || raw.isEmpty) return null;
+    for (final a in TreehouseLongPressAction.values) {
+      if (a.name == raw) return a;
+    }
+    return null;
+  }
+}
+
 class UserPreferences {
   final ThemeMode themeMode;
   final AppLanguage language;
@@ -165,6 +371,9 @@ class UserPreferences {
   final Map<String, String> installedRemoteSplashPackPaths;
   final NestViewMode nestViewMode;
   final TreehouseDayPhase? treehousePhaseOverride;
+  final bool treehouseParallaxEnabled;
+  final Map<String, TreehouseLongPressAction> treehouseLongPressActions;
+  final bool hasDismissedTreehouseMicroActionCoachmark;
 
   const UserPreferences({
     this.themeMode = ThemeMode.dark,
@@ -196,7 +405,20 @@ class UserPreferences {
     this.installedRemoteSplashPackPaths = const {},
     this.nestViewMode = NestViewMode.roomsGrid,
     this.treehousePhaseOverride,
+    this.treehouseParallaxEnabled = true,
+    this.treehouseLongPressActions = const {},
+    this.hasDismissedTreehouseMicroActionCoachmark = false,
   });
+
+  /// Resolves the configured long-press micro-action for [bird], falling back
+  /// safely to [TreehouseBirdRoomExt.defaultAction] when unset or invalid.
+  TreehouseLongPressAction longPressActionFor(TreehouseBirdRoom bird) {
+    final chosen = treehouseLongPressActions[bird.id];
+    if (chosen != null && bird.availableActions.contains(chosen)) {
+      return chosen;
+    }
+    return bird.defaultAction;
+  }
 
   factory UserPreferences.defaults() {
     return UserPreferences(
@@ -240,6 +462,9 @@ class UserPreferences {
     NestViewMode? nestViewMode,
     TreehouseDayPhase? treehousePhaseOverride,
     bool clearTreehousePhaseOverride = false,
+    bool? treehouseParallaxEnabled,
+    Map<String, TreehouseLongPressAction>? treehouseLongPressActions,
+    bool? hasDismissedTreehouseMicroActionCoachmark,
   }) {
     return UserPreferences(
       themeMode: themeMode ?? this.themeMode,
@@ -286,6 +511,13 @@ class UserPreferences {
       treehousePhaseOverride: clearTreehousePhaseOverride
           ? null
           : (treehousePhaseOverride ?? this.treehousePhaseOverride),
+      treehouseParallaxEnabled:
+          treehouseParallaxEnabled ?? this.treehouseParallaxEnabled,
+      treehouseLongPressActions:
+          treehouseLongPressActions ?? this.treehouseLongPressActions,
+      hasDismissedTreehouseMicroActionCoachmark:
+          hasDismissedTreehouseMicroActionCoachmark ??
+              this.hasDismissedTreehouseMicroActionCoachmark,
     );
   }
 
@@ -320,6 +552,12 @@ class UserPreferences {
       'installedRemoteSplashPackPaths': installedRemoteSplashPackPaths,
       'nestViewMode': nestViewMode.name,
       'treehousePhaseOverride': treehousePhaseOverride?.name,
+      'treehouseParallaxEnabled': treehouseParallaxEnabled,
+      'treehouseLongPressActions': treehouseLongPressActions.map(
+        (key, value) => MapEntry(key, value.name),
+      ),
+      'hasDismissedTreehouseMicroActionCoachmark':
+          hasDismissedTreehouseMicroActionCoachmark,
     };
   }
 
@@ -340,6 +578,21 @@ class UserPreferences {
             globalProfileJson as Map<String, dynamic>,
           )
         : WakeUpChallengeProfile.defaultProfile();
+
+    final parsedLongPressMap = <String, TreehouseLongPressAction>{};
+    if (json['treehouseLongPressActions'] is Map) {
+      for (final entry in (json['treehouseLongPressActions'] as Map).entries) {
+        final bird = TreehouseBirdRoomExt.fromIdOrNull(entry.key.toString());
+        final action = TreehouseLongPressActionExt.fromNameOrNull(
+          entry.value?.toString(),
+        );
+        if (bird != null &&
+            action != null &&
+            bird.availableActions.contains(action)) {
+          parsedLongPressMap[bird.id] = action;
+        }
+      }
+    }
 
     return UserPreferences(
       themeMode: theme,
@@ -385,6 +638,11 @@ class UserPreferences {
       treehousePhaseOverride: TreehouseDayPhaseX.fromNameOrNull(
         json['treehousePhaseOverride'] as String?,
       ),
+      treehouseParallaxEnabled:
+          json['treehouseParallaxEnabled'] as bool? ?? true,
+      treehouseLongPressActions: Map.unmodifiable(parsedLongPressMap),
+      hasDismissedTreehouseMicroActionCoachmark:
+          json['hasDismissedTreehouseMicroActionCoachmark'] as bool? ?? false,
     );
   }
 }

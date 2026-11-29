@@ -9,6 +9,10 @@ import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
 import android.graphics.BitmapFactory
+import android.hardware.Sensor
+import android.hardware.SensorEvent
+import android.hardware.SensorEventListener
+import android.hardware.SensorManager
 import android.media.AudioDeviceCallback
 import android.media.AudioDeviceInfo
 import android.media.AudioManager
@@ -33,15 +37,19 @@ import com.nestin.app.widgets.NextAlarmWidgetProvider
 import com.nestin.app.widgets.QuickCaptureWidgetProvider
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
+import io.flutter.plugin.common.EventChannel
 import io.flutter.plugin.common.MethodChannel
 import java.util.Locale
 
 class MainActivity : FlutterActivity() {
     private val CHANNEL = "com.nestin.app/widgets"
     private val TTS_CHANNEL = "com.nestin.app/tts"
+    private val TREEHOUSE_GYRO_CHANNEL = "com.nestin.app/treehouse_gyro"
     private var initialUri: String? = null
     private var methodChannel: MethodChannel? = null
     private var ttsChannel: MethodChannel? = null
+    private var treehouseGyroSensorManager: SensorManager? = null
+    private var treehouseGyroListener: SensorEventListener? = null
     private var textToSpeech: TextToSpeech? = null
     private var ttsReady = false
     private var oemPlugin: OemHardeningPlugin? = null
@@ -122,6 +130,7 @@ class MainActivity : FlutterActivity() {
         geofencingPlugin = GeofencingPlugin.register(this, flutterEngine)
         deviceControlPlugin = DeviceControlPlugin.register(this, flutterEngine)
         dailyWallpaperPlugin = DailyWallpaperPlugin.register(this, flutterEngine)
+        registerTreehouseGyroChannel(flutterEngine)
         methodChannel = MethodChannel(flutterEngine.dartExecutor.binaryMessenger, CHANNEL).apply {
             setMethodCallHandler { call, result ->
                 when (call.method) {
@@ -732,7 +741,79 @@ class MainActivity : FlutterActivity() {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults)
     }
 
+    private fun registerTreehouseGyroChannel(flutterEngine: FlutterEngine) {
+        EventChannel(flutterEngine.dartExecutor.binaryMessenger, TREEHOUSE_GYRO_CHANNEL)
+            .setStreamHandler(object : EventChannel.StreamHandler {
+                override fun onListen(arguments: Any?, events: EventChannel.EventSink?) {
+                    unregisterTreehouseGyroListener()
+                    val sink = events ?: return
+                    val sensorManager =
+                        getSystemService(Context.SENSOR_SERVICE) as? SensorManager ?: return
+                    val sensor = sensorManager.getDefaultSensor(Sensor.TYPE_GRAVITY)
+                        ?: sensorManager.getDefaultSensor(Sensor.TYPE_ACCELEROMETER)
+                        ?: return
+                    treehouseGyroSensorManager = sensorManager
+
+                    var hasBaseline = false
+                    var baseX = 0f
+                    var baseY = 0f
+                    var smoothX = 0f
+                    var smoothY = 0f
+                    var lastEmitMs = 0L
+
+                    val listener = object : SensorEventListener {
+                        override fun onSensorChanged(event: SensorEvent) {
+                            val now = System.currentTimeMillis()
+                            if (now - lastEmitMs < 33L) return // ~30fps cap for low battery draw
+                            lastEmitMs = now
+
+                            val gx = event.values.getOrNull(0) ?: return
+                            val gy = event.values.getOrNull(1) ?: return
+                            if (!hasBaseline) {
+                                baseX = gx
+                                baseY = gy
+                                hasBaseline = true
+                            } else {
+                                // Gently re-center neutral holding angle over time
+                                baseX += (gx - baseX) * 0.015f
+                                baseY += (gy - baseY) * 0.015f
+                            }
+
+                            val relX = ((gx - baseX) / 3.5f).coerceIn(-1f, 1f)
+                            val relY = ((gy - baseY) / 3.5f).coerceIn(-1f, 1f)
+                            smoothX += (relX - smoothX) * 0.18f
+                            smoothY += (relY - smoothY) * 0.18f
+
+                            runOnUiThread {
+                                try {
+                                    sink.success(listOf(smoothX.toDouble(), smoothY.toDouble()))
+                                } catch (_: Exception) {}
+                            }
+                        }
+
+                        override fun onAccuracyChanged(sensor: Sensor?, accuracy: Int) {}
+                    }
+                    treehouseGyroListener = listener
+                    sensorManager.registerListener(listener, sensor, SensorManager.SENSOR_DELAY_UI)
+                }
+
+                override fun onCancel(arguments: Any?) {
+                    unregisterTreehouseGyroListener()
+                }
+            })
+    }
+
+    private fun unregisterTreehouseGyroListener() {
+        treehouseGyroListener?.let { listener ->
+            try {
+                treehouseGyroSensorManager?.unregisterListener(listener)
+            } catch (_: Exception) {}
+        }
+        treehouseGyroListener = null
+    }
+
     override fun onDestroy() {
+        unregisterTreehouseGyroListener()
         HydrationWidgetProvider.onWidgetLoggedGlassListener = null
         unregisterAudioRouteDisconnectListeners()
         unregisterMediaTransportReceiver()

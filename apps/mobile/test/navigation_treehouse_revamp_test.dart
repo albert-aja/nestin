@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
@@ -60,6 +61,7 @@ import 'package:nestin/ui/screens/home/home_dashboard_screen.dart';
 import 'package:nestin/ui/screens/main_navigation_screen.dart';
 import 'package:nestin/ui/screens/nest/bird_house_shared.dart';
 import 'package:nestin/ui/screens/nest/echo_house_screen.dart';
+import 'package:nestin/ui/screens/nest/flock_bubble_coordinator.dart';
 import 'package:nestin/ui/screens/nest/nest_treehouse_scene_view.dart';
 import 'package:nestin/ui/screens/nest/nest_treehouse_screen.dart';
 import 'package:nestin/ui/screens/nest/pippin_house_screen.dart';
@@ -77,6 +79,7 @@ import 'package:nestin/ui/widgets/money_summary_card.dart';
 import 'package:nestin/ui/widgets/nestin_wordmark.dart';
 import 'package:nestin/ui/widgets/quick_capture_sheet.dart';
 import 'package:nestin/ui/widgets/reading_progress_card.dart';
+import 'package:nestin/ui/widgets/treehouse_long_press_picker_sheet.dart';
 
 class _RevampTestEnv {
   final StorageService storage;
@@ -409,7 +412,7 @@ void main() {
         expect(find.text('Catatan & Uang'), findsOneWidget);
         expect(find.text('Jurnal & Refleksi'), findsOneWidget);
 
-        // Verify refined dark-mode card border, outer glow, radial halo & borderless full-pill chip
+        // Verify Warm Earthy Sanctuary borderless dark-mode card (#222120) & borderless full-pill chip
         final rooContainer = tester.widget<Container>(
           find
               .descendant(
@@ -419,15 +422,9 @@ void main() {
               .first,
         );
         final rooDecoration = rooContainer.decoration! as BoxDecoration;
-        expect(
-          rooDecoration.border,
-          Border.all(
-            color: RooHouseScreen.rooColor.withValues(alpha: 0.42),
-            width: 1.0,
-          ),
-        );
-        expect(rooDecoration.boxShadow, isNotEmpty);
-        expect(rooDecoration.boxShadow!.first.blurRadius, 14);
+        expect(rooDecoration.color, AppColors.darkCard);
+        expect(rooDecoration.border, isNull);
+        expect(rooDecoration.borderRadius, BorderRadius.circular(20));
 
         final rooPill = tester.widget<Container>(
           find.byKey(const Key('nest_bird_pill_roo')),
@@ -514,7 +511,7 @@ void main() {
         expect(find.byKey(const Key('qc_zone_calm_anchor')), findsOneWidget);
         expect(find.byKey(const Key('qc_toggle_category_chip')), findsOneWidget);
 
-        // Enter draft text -> Save button expands tinted to Twill Amber (#F59E0B)
+        // Enter draft text -> Save button expands tinted to Twill Ochre (#C99546)
         await tester.enterText(
           find.byKey(const Key('qc_text_input')),
           'Buy sourdough bread',
@@ -525,7 +522,7 @@ void main() {
         );
         expect(
           saveBtn.style?.backgroundColor?.resolve({}),
-          const Color(0xFFF59E0B),
+          AppColors.twill,
         );
 
         // Dismiss sheet without saving
@@ -542,7 +539,7 @@ void main() {
         );
         expect(
           reopenedBtn.style?.backgroundColor?.resolve({}),
-          const Color(0xFFF59E0B),
+          AppColors.twill,
         );
 
         // Saving clears draft and adds Note
@@ -1090,14 +1087,14 @@ void main() {
           expect(size.height, greaterThanOrEqualTo(48), reason: '$key height');
         }
 
-        // Grid mode: Light Mode pure #FFFFFF top banner & 6 cards matching exact 18dp radius + soft shadow
+        // Grid mode: Light Mode pure #FFFFFF top banner & 6 cards matching exact 20dp radius + 4% whisper shadow
         final bannerContainer = tester.widget<Container>(
           find.byKey(const Key('nest_time_banner')),
         );
         final bannerDeco = bannerContainer.decoration! as BoxDecoration;
         expect(bannerDeco.border, isNull);
         expect(bannerDeco.color, AppColors.lightCard);
-        expect(bannerDeco.borderRadius, BorderRadius.circular(18));
+        expect(bannerDeco.borderRadius, BorderRadius.circular(20));
         expect(bannerDeco.boxShadow, isNotEmpty);
         expect(bannerDeco.boxShadow!.first.blurRadius, 12);
         expect(bannerDeco.boxShadow!.first.offset, const Offset(0, 4));
@@ -1112,13 +1109,13 @@ void main() {
         );
         final lightCardDeco = lightCardContainer.decoration! as BoxDecoration;
         expect(lightCardDeco.color, AppColors.lightCard);
-        expect(lightCardDeco.borderRadius, BorderRadius.circular(18));
+        expect(lightCardDeco.borderRadius, BorderRadius.circular(20));
         expect(lightCardDeco.boxShadow, isNotEmpty);
         expect(lightCardDeco.boxShadow!.first.blurRadius, 12);
         expect(lightCardDeco.boxShadow!.first.offset, const Offset(0, 4));
         expect(
           lightCardDeco.boxShadow!.first.color,
-          Colors.black.withValues(alpha: 0.05),
+          Colors.black.withValues(alpha: 0.04),
         );
 
         // Switch to Illustrated Cutaway Treehouse Scene in Light Mode
@@ -1388,8 +1385,6 @@ void main() {
           Key('dashboard_morning_briefing_btn'),
           Key('dashboard_inline_weather_tap'),
           Key('dashboard_inline_byg_tap'),
-          Key('dashboard_alarm_test_btn'),
-          Key('dashboard_alarm_open_btn'),
           Key('dashboard_agenda_view_all_btn'),
           Key('dashboard_add_glass_btn'),
           Key('dashboard_mood_checkin_btn'),
@@ -1400,15 +1395,15 @@ void main() {
           expect(size.height, greaterThanOrEqualTo(48), reason: '$key height');
         }
 
-        // Block 1: Borderless greeting strip with inline weather & BeforeYouGo
-        final greetingBox = tester.widget<Container>(
-          find.byKey(const Key('dashboard_greeting_strip')),
-        );
-        final greetingDeco = greetingBox.decoration! as BoxDecoration;
-        expect(greetingDeco.border, isNull);
+        // Block 1: Airy borderless greeting strip with inline weather & BeforeYouGo
+        expect(find.byKey(const Key('dashboard_greeting_strip')), findsOneWidget);
         expect(find.byKey(const Key('dashboard_weather_byg_strip')), findsOneWidget);
 
-        // Block 2: Hero Next Alarm card uses #FFFFFF + soft shadow in Light Mode, tabular clock (28-34sp) & borderless pills
+        // Block 2: Trimmed 4-element Hero Next Alarm card (1-Hero Color Rule: #F5E7E3 Light wash, no Test Ring)
+        expect(find.byKey(const Key('dashboard_alarm_test_btn')), findsNothing);
+        expect(find.byKey(const Key('dashboard_next_alarm_caption')), findsOneWidget);
+        expect(find.byKey(const Key('dashboard_alarm_countdown_subtitle')), findsOneWidget);
+        expect(find.byKey(const Key('dashboard_hero_roo_sprite')), findsOneWidget);
         final alarmContainer = tester.widget<Container>(
           find
               .descendant(
@@ -1418,7 +1413,7 @@ void main() {
               .first,
         );
         final alarmDeco = alarmContainer.decoration! as BoxDecoration;
-        expect(alarmDeco.color, AppColors.lightCard);
+        expect(alarmDeco.color, AppColors.rooWash);
         expect(alarmDeco.border, isNull);
         expect(alarmDeco.boxShadow, isNotEmpty);
         expect(alarmDeco.boxShadow!.first.blurRadius, 12);
@@ -1427,20 +1422,13 @@ void main() {
         final clockText = tester.widget<Text>(
           find.byKey(const Key('dashboard_next_alarm_clock')),
         );
-        expect(clockText.style?.fontSize, inInclusiveRange(28, 34));
+        expect(clockText.style?.fontSize, inInclusiveRange(26, 30));
         expect(
           clockText.style?.fontFeatures,
           contains(const FontFeature.tabularFigures()),
         );
 
-        final countdownPill = tester.widget<Container>(
-          find.byKey(const Key('dashboard_alarm_countdown_pill')),
-        );
-        final countdownDeco = countdownPill.decoration! as BoxDecoration;
-        expect(countdownDeco.borderRadius, BorderRadius.circular(999));
-        expect(countdownDeco.border, isNull);
-
-        // Block 3: Unified Agenda & Tasks card with 48dp checkbox, priority dot & "View all" -> Roo's House (tab 1, null)
+        // Block 3: Unified Agenda & Tasks card with 48dp circular check ring, priority dot & "View all" -> Roo's House
         final checkboxFinder =
             find.byKey(const Key('dashboard_task_checkbox_phase2_task_1'));
         expect(checkboxFinder, findsOneWidget);
@@ -1471,10 +1459,10 @@ void main() {
         await tester.pumpAndSettle();
         expect(find.byType(HomeDashboardScreen), findsOneWidget);
 
-        // Alarms > pushes AlarmsListScreen directly without changing dock tab index
-        final openAlarmsBtn = find.byKey(const Key('dashboard_alarm_open_btn'));
-        await tester.ensureVisible(openAlarmsBtn);
-        await tester.tap(openAlarmsBtn);
+        // Tapping Hero Next Alarm card pushes AlarmsListScreen directly
+        final heroCard = find.byKey(const Key('dashboard_next_alarm_hero'));
+        await tester.ensureVisible(heroCard);
+        await tester.tap(heroCard);
         await tester.pumpAndSettle();
         expect(find.byType(AlarmsListScreen), findsOneWidget);
         expect(navigatedTab, isNull);
@@ -1483,9 +1471,13 @@ void main() {
         await tester.pumpAndSettle();
         expect(find.byType(HomeDashboardScreen), findsOneWidget);
 
-        // Block 4: 2-Column Quick Check-In Bar (Hydration +1 Glass & Echo Mood)
+        // Block 4: 2-Column Neutral Quick Check-In Bar (Hydration Wave + 5 Flat Pastel Mood Faces)
         expect(
           find.byKey(const Key('dashboard_quick_checkin_bar')),
+          findsOneWidget,
+        );
+        expect(
+          find.byKey(const Key('dashboard_hydration_wave')),
           findsOneWidget,
         );
         final counterText = tester.widget<Text>(
@@ -1502,13 +1494,11 @@ void main() {
         await tester.pump(const Duration(milliseconds: 150));
         expect(env.hydration.glassesConsumed, beforeGlasses + 1);
 
-        // Mood Check-in opens clean 5-mood sheet and logs feeling
-        final moodBtn = find.byKey(const Key('dashboard_mood_checkin_btn'));
-        await tester.ensureVisible(moodBtn);
-        await tester.tap(moodBtn);
-        await tester.pumpAndSettle();
-        expect(find.byKey(const Key('dashboard_mood_option_great')), findsOneWidget);
-        await tester.tap(find.byKey(const Key('dashboard_mood_option_great')));
+        // 1-tap inline flat pastel mood face logs feeling immediately (zero glossy OS emojis)
+        final greatFace = find.byKey(const Key('dashboard_mood_face_great'));
+        expect(greatFace, findsOneWidget);
+        await tester.ensureVisible(greatFace);
+        await tester.tap(greatFace);
         await tester.pumpAndSettle();
         expect(find.byKey(const Key('dashboard_today_mood_pill')), findsOneWidget);
 
@@ -1715,13 +1705,17 @@ void main() {
   });
 
   group('Phase 1.5 Polish Pass — Leaf Green Brand, Floating Pill Dock, Calm Pacing & 2×3 Glow Borders', () {
-    test('AppColors & AppTheme use Nestin Leaf Green globally while keeping Roo strictly Crimson', () {
-      expect(AppColors.primary, const Color(0xFF649330));
-      expect(AppColors.primaryLight, const Color(0xFF7CB342));
-      expect(AppColors.rooCrimson, const Color(0xFFE04A3A));
-      expect(RooHouseScreen.rooColor, const Color(0xFFE04A3A));
-      expect(AppTheme.lightTheme.colorScheme.primary, const Color(0xFF649330));
-      expect(AppTheme.darkTheme.colorScheme.primary, const Color(0xFF7CB342));
+    test('AppColors & AppTheme use Warm Earthy Sanctuary tokens (Muted Sage & Terracotta Roo)', () {
+      expect(AppColors.primary, const Color(0xFF5F873E));
+      expect(AppColors.primaryLight, const Color(0xFF88B364));
+      expect(AppColors.rooCrimson, const Color(0xFFC96A5B));
+      expect(RooHouseScreen.rooColor, const Color(0xFFC96A5B));
+      expect(AppColors.lightBg, const Color(0xFFF7F5F0));
+      expect(AppColors.darkBg, const Color(0xFF161615));
+      expect(AppColors.darkCard, const Color(0xFF222120));
+      expect(AppColors.darkDock, const Color(0xFF2A2927));
+      expect(AppTheme.lightTheme.colorScheme.primary, const Color(0xFF5F873E));
+      expect(AppTheme.darkTheme.colorScheme.primary, const Color(0xFF88B364));
     });
 
     testWidgets(
@@ -1795,18 +1789,29 @@ void main() {
                   : AppColors.primary,
             );
 
-            // Switch to Nest tab -> verify Grid wordmark, 6 animated birds & 6 moving glow borders
+            // Floating pill dock is icons-only (zero text labels inside dock)
+            expect(
+              find.descendant(
+                of: find.byKey(const Key('main_floating_pill_dock')),
+                matching: find.byType(Text),
+              ),
+              findsNothing,
+            );
+
+            // Switch to Nest tab -> verify Grid wordmark, 6 animated birds & calm borderless cards (zero rotating glow border)
             await tester.tap(find.byKey(const Key('nav_slot_nest')));
             await tester.pump(const Duration(milliseconds: 300));
             expect(find.byType(NestinWordmark), findsAtLeastNWidgets(1));
-            expect(
-              find.byKey(const Key('nest_bird_glow_border_roo')),
-              findsOneWidget,
+            final rooCardContainer = tester.widget<Container>(
+              find
+                  .descendant(
+                    of: find.byKey(const Key('nest_bird_card_roo')),
+                    matching: find.byType(Container),
+                  )
+                  .first,
             );
-            expect(
-              find.byKey(const Key('nest_bird_glow_border_echo')),
-              findsOneWidget,
-            );
+            final rooCardDeco = rooCardContainer.decoration! as BoxDecoration;
+            expect(rooCardDeco.border, isNull);
             expect(
               find.descendant(
                 of: find.byKey(const Key('nest_grid_ticker_mode')),
@@ -2371,5 +2376,492 @@ void main() {
         }
       },
     );
+  });
+
+  group('Phase 1.5 Living Flock Engine & 1-at-a-Time Speech Bubbles', () {
+    test('all 6 birds have walk_1, walk_2, blink, sleep, activity & greet sprites on disk and resolve circadian sleep (with Echo owl twist)', () {
+      for (final bird in FlockBubbleBuilder.rotationOrder) {
+        final poses = BirdPoseSet.forBird(bird);
+        for (final path in [
+          poses.walk1,
+          poses.walk2,
+          poses.blink,
+          poses.sleep,
+          poses.activity,
+          poses.greet,
+        ]) {
+          expect(
+            File(path).existsSync(),
+            isTrue,
+            reason: 'Missing pose sprite $path',
+          );
+        }
+      }
+
+      // Late night (23:30) or Night preview: 5 birds sleep, Echo stays awake
+      final lateNight = DateTime(2026, 11, 28, 23, 30);
+      expect(CircadianSleepResolver.isSleeping(birdId: 'roo', now: lateNight), isTrue);
+      expect(CircadianSleepResolver.isSleeping(birdId: 'scout', now: lateNight), isTrue);
+      expect(CircadianSleepResolver.isSleeping(birdId: 'seren', now: lateNight), isTrue);
+      expect(CircadianSleepResolver.isSleeping(birdId: 'pippin', now: lateNight), isTrue);
+      expect(CircadianSleepResolver.isSleeping(birdId: 'twill', now: lateNight), isTrue);
+      expect(CircadianSleepResolver.isSleeping(birdId: 'echo', now: lateNight), isFalse);
+      expect(
+        CircadianSleepResolver.isSleeping(
+          birdId: 'roo',
+          now: DateTime(2026, 11, 28, 10, 0),
+          phaseOverride: TreehouseDayPhase.night,
+        ),
+        isTrue,
+      );
+      expect(
+        CircadianSleepResolver.isSleeping(
+          birdId: 'echo',
+          now: DateTime(2026, 11, 28, 10, 0),
+          phaseOverride: TreehouseDayPhase.night,
+        ),
+        isFalse,
+      );
+
+      // Afternoon (14:30) or Day preview: Echo naps, other 5 stay awake
+      final afternoon = DateTime(2026, 11, 28, 14, 30);
+      expect(CircadianSleepResolver.isSleeping(birdId: 'echo', now: afternoon), isTrue);
+      expect(CircadianSleepResolver.isSleeping(birdId: 'roo', now: afternoon), isFalse);
+      expect(
+        CircadianSleepResolver.isSleeping(
+          birdId: 'echo',
+          now: DateTime(2026, 11, 28, 21, 0),
+          phaseOverride: TreehouseDayPhase.day,
+        ),
+        isTrue,
+      );
+
+      // Walk frame alternates walk_1 <-> walk_2 every ~380ms & stops when sleeping
+      final rooPoses = BirdPoseSet.forBird('roo');
+      expect(AnimatedMascotSprite.resolveWalkFrame(0.0, rooPoses), rooPoses.walk1);
+      expect(
+        AnimatedMascotSprite.resolveWalkFrame(0.035, rooPoses),
+        rooPoses.walk2,
+      );
+      final sleepPacing = AnimatedMascotSprite.computePacingState(
+        0.35,
+        phaseOffset: 0.0,
+        rangeLeft: 20,
+        rangeRight: 20,
+        isSleeping: true,
+      );
+      expect(sleepPacing.isWalking, isFalse);
+      expect(sleepPacing.dx, 0.0);
+    });
+
+    test('FlockBubbleBuilder produces localized EN & ID contextual bubbles and 100% ARB parity', () {
+      final enL10n = const AppLocalizations(AppLanguage.en);
+      final idL10n = const AppLocalizations(AppLanguage.id);
+      final now = DateTime(2026, 11, 28, 18, 30);
+      const rainyWeather = WeatherInfo(
+        temperatureCelsius: 23,
+        condition: 'Rain Showers',
+        locationName: 'Nest',
+        highTemp: 25,
+        lowTemp: 21,
+        rainChancePercent: 75,
+        advice: 'Bring umbrella',
+      );
+
+      for (final bird in FlockBubbleBuilder.rotationOrder) {
+        final enText = FlockBubbleBuilder.contextualTextForBird(
+          birdId: bird,
+          l10n: enL10n,
+          isSleeping: false,
+          now: now,
+          nextAlarmTime: '06:30',
+          todayTasksCount: 2,
+          weather: rainyWeather,
+          notesCount: 3,
+          pebblesCount: 4,
+        );
+        final idText = FlockBubbleBuilder.contextualTextForBird(
+          birdId: bird,
+          l10n: idL10n,
+          isSleeping: false,
+          now: now,
+          nextAlarmTime: '06:30',
+          todayTasksCount: 2,
+          weather: rainyWeather,
+          notesCount: 3,
+          pebblesCount: 4,
+        );
+        expect(enText, isNotNull, reason: 'Missing EN bubble for $bird');
+        expect(idText, isNotNull, reason: 'Missing ID bubble for $bird');
+        expect(enText, isNot(equals(idText)), reason: 'EN/ID identical for $bird');
+        expect(
+          FlockBubbleBuilder.ambientIconForBird(bird, isSleeping: true),
+          'zZz',
+        );
+      }
+
+      const bubbleKeys = [
+        'bubble_scout_rain',
+        'bubble_scout_cool',
+        'bubble_scout_clear',
+        'bubble_scout_ready',
+        'bubble_seren_glass_left_one',
+        'bubble_seren_glasses_left',
+        'bubble_seren_hydrated',
+        'bubble_seren_wind_down',
+        'bubble_roo_streak',
+        'bubble_roo_next_alarm',
+        'bubble_roo_task_one',
+        'bubble_roo_tasks',
+        'bubble_roo_calm',
+        'bubble_pippin_reading',
+        'bubble_pippin_goal',
+        'bubble_pippin_goal_done',
+        'bubble_twill_budget_ok',
+        'bubble_twill_budget_warn',
+        'bubble_twill_note_one',
+        'bubble_twill_notes',
+        'bubble_twill_tidy',
+        'bubble_echo_prompt',
+        'bubble_echo_pebble_one',
+        'bubble_echo_pebbles',
+      ];
+      final enMap = kNestinTranslations['en']!;
+      final idMap = kNestinTranslations['id']!;
+      final enArb = jsonDecode(File('assets/l10n/app_en.arb').readAsStringSync())
+          as Map<String, dynamic>;
+      final idArb = jsonDecode(File('assets/l10n/app_id.arb').readAsStringSync())
+          as Map<String, dynamic>;
+      for (final key in bubbleKeys) {
+        expect(enMap[key], isNotNull, reason: 'Missing EN $key');
+        expect(idMap[key], isNotNull, reason: 'Missing ID $key');
+        expect(enArb[key], equals(enMap[key]), reason: 'EN ARB mismatch $key');
+        expect(idArb[key], equals(idMap[key]), reason: 'ID ARB mismatch $key');
+      }
+    });
+
+    testWidgets('LivingMascotSprite renders sleep.png + zZz particles at night and NestTreehouseScreen shows strictly at most 1 bubble at a time', (tester) async {
+      _setNarrowViewport(tester);
+      final env = await _RevampTestEnv.create(themeMode: ThemeMode.dark);
+      await env.settings.setNestViewMode(NestViewMode.treehouseScene);
+
+      await tester.pumpWidget(
+        env.wrap(
+          NestTreehouseScreen(
+            clockOverride: DateTime(2026, 11, 28, 23, 30),
+          ),
+        ),
+      );
+      await tester.pump(const Duration(milliseconds: 200));
+
+      // 5 diurnal birds sleep with zZz particles; Echo owl stays awake!
+      expect(
+        find.byKey(const ValueKey('living_mascot_zzz_particles')),
+        findsNWidgets(5),
+      );
+      expect(find.byType(FlockBubblePill), findsNothing);
+
+      // Advance 11s -> strictly 1 bird bubble appears; advance 4.5s -> hides cleanly
+      await tester.pump(const Duration(seconds: 11));
+      await tester.pump(const Duration(milliseconds: 300));
+      expect(find.byType(FlockBubblePill), findsOneWidget);
+
+      await tester.pump(const Duration(seconds: 5));
+      await tester.pump(const Duration(milliseconds: 300));
+      expect(find.byType(FlockBubblePill), findsNothing);
+      expect(tester.takeException(), isNull);
+    });
+  });
+
+  group('Customizable Treehouse Room Long-Press Picker & First-Visit Coachmark', () {
+    test(
+      'UserPreferences & SettingsProvider persist custom long-press actions, reject mismatched bird actions & roundtrip coachmark dismissal',
+      () async {
+        final defaults = UserPreferences.defaults();
+        expect(defaults.treehouseLongPressActions, isEmpty);
+        expect(defaults.hasDismissedTreehouseMicroActionCoachmark, isFalse);
+        expect(
+          defaults.longPressActionFor(TreehouseBirdRoom.roo),
+          TreehouseLongPressAction.rooToggleNextAlarm,
+        );
+        expect(
+          defaults.longPressActionFor(TreehouseBirdRoom.seren),
+          TreehouseLongPressAction.serenAddGlass,
+        );
+
+        // Invalid or cross-bird action names fall back safely to bird defaults
+        final parsed = UserPreferences.fromJson(const {
+          'treehouseLongPressActions': {
+            'roo': 'rooStartPomodoro25',
+            'seren': 'rooNewAlarm', // invalid for seren -> ignored
+            'unknown_bird': 'serenAddGlass',
+          },
+          'hasDismissedTreehouseMicroActionCoachmark': true,
+        });
+        expect(
+          parsed.longPressActionFor(TreehouseBirdRoom.roo),
+          TreehouseLongPressAction.rooStartPomodoro25,
+        );
+        expect(
+          parsed.longPressActionFor(TreehouseBirdRoom.seren),
+          TreehouseLongPressAction.serenAddGlass,
+        );
+        expect(parsed.hasDismissedTreehouseMicroActionCoachmark, isTrue);
+
+        SharedPreferences.setMockInitialValues({});
+        final storage = await StorageService.init();
+        final settings = SettingsProvider(storage);
+        expect(settings.hasCustomTreehouseLongPressActions, isFalse);
+
+        await settings.setTreehouseLongPressAction(
+          TreehouseBirdRoom.seren,
+          TreehouseLongPressAction.serenPlayRain30m,
+        );
+        await settings.setTreehouseLongPressAction(
+          TreehouseBirdRoom.roo,
+          TreehouseLongPressAction.rooStartPomodoro25,
+        );
+        await settings.dismissTreehouseMicroActionCoachmark();
+
+        final reloaded = SettingsProvider(storage);
+        expect(reloaded.hasCustomTreehouseLongPressActions, isTrue);
+        expect(
+          reloaded.treehouseLongPressActionFor(TreehouseBirdRoom.seren),
+          TreehouseLongPressAction.serenPlayRain30m,
+        );
+        expect(
+          reloaded.treehouseLongPressActionFor(TreehouseBirdRoom.roo),
+          TreehouseLongPressAction.rooStartPomodoro25,
+        );
+        expect(reloaded.hasDismissedTreehouseMicroActionCoachmark, isTrue);
+
+        await reloaded.resetTreehouseLongPressActions();
+        await reloaded.resetTreehouseMicroActionCoachmark();
+        expect(reloaded.hasCustomTreehouseLongPressActions, isFalse);
+        expect(reloaded.hasDismissedTreehouseMicroActionCoachmark, isFalse);
+      },
+    );
+
+    testWidgets(
+      'first visit to Cutaway Treehouse shows >=48dp dismissible coachmark pill, persists dismissal & SettingsScreen picker customizes Seren 30m Rain + Roo 25m Pomodoro',
+      (tester) async {
+        _setNarrowViewport(tester);
+        final env = await _RevampTestEnv.create(themeMode: ThemeMode.dark);
+        await env.settings.setNestViewMode(NestViewMode.treehouseScene);
+
+        await tester.pumpWidget(
+          env.wrap(
+            NestTreehouseScreen(
+              clockOverride: DateTime(2026, 11, 29, 10, 0),
+            ),
+          ),
+        );
+        await tester.pump(const Duration(milliseconds: 250));
+
+        // First visit shows one-time coachmark pill reflecting active defaults
+        final coachmarkPill = find.byKey(
+          const Key('nest_scene_longpress_coachmark_pill'),
+        );
+        final dismissBtn = find.byKey(
+          const Key('nest_scene_coachmark_dismiss_btn'),
+        );
+        expect(coachmarkPill, findsOneWidget);
+        expect(dismissBtn, findsOneWidget);
+        expect(
+          find.text('Hold a room: Seren (+1 Glass) · Roo (Toggle Next Alarm)'),
+          findsOneWidget,
+        );
+        final btnSize = tester.getSize(dismissBtn);
+        expect(btnSize.width, greaterThanOrEqualTo(48));
+        expect(btnSize.height, greaterThanOrEqualTo(48));
+        expect(tester.takeException(), isNull);
+
+        // Tap dismiss -> hides coachmark permanently & persists to storage
+        await tester.tap(dismissBtn);
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 260));
+        expect(coachmarkPill, findsNothing);
+        expect(env.settings.hasDismissedTreehouseMicroActionCoachmark, isTrue);
+
+        // Open SettingsScreen via top-bar button -> open TreehouseLongPressPickerSheet
+        await tester.tap(find.byKey(const Key('nest_settings_btn')));
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 400));
+        expect(find.byType(SettingsScreen), findsOneWidget);
+
+        final settingsTile = find.byKey(
+          const Key('settings_treehouse_long_press_tile'),
+        );
+        await tester.scrollUntilVisible(
+          settingsTile,
+          240,
+          scrollable: find.byType(Scrollable).first,
+        );
+        await tester.pump(const Duration(milliseconds: 100));
+        expect(settingsTile, findsOneWidget);
+
+        await tester.tap(settingsTile);
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 350));
+        expect(find.byType(TreehouseLongPressPickerSheet), findsOneWidget);
+
+        // Customize Roo -> Start 25m Pomodoro, Seren -> Play 30m Rain, Pippin -> Log +10 Pages
+        final sheetScrollable = find.descendant(
+          of: find.byKey(const Key('treehouse_long_press_picker_sheet')),
+          matching: find.byType(Scrollable),
+        );
+
+        await tester.tap(
+          find.byKey(
+            const Key('treehouse_lp_chip_roo_rooStartPomodoro25'),
+          ),
+        );
+        await tester.pump(const Duration(milliseconds: 200));
+
+        final serenChip = find.byKey(
+          const Key('treehouse_lp_chip_seren_serenPlayRain30m'),
+        );
+        await tester.scrollUntilVisible(
+          serenChip,
+          160,
+          scrollable: sheetScrollable,
+        );
+        await tester.pump(const Duration(milliseconds: 100));
+        await tester.tap(serenChip);
+        await tester.pump(const Duration(milliseconds: 200));
+
+        final pippinChip = find.byKey(
+          const Key('treehouse_lp_chip_pippin_pippinLogPages10'),
+        );
+        await tester.scrollUntilVisible(
+          pippinChip,
+          160,
+          scrollable: sheetScrollable,
+        );
+        await tester.pump(const Duration(milliseconds: 100));
+        await tester.tap(pippinChip);
+        await tester.pump(const Duration(milliseconds: 200));
+
+        // Close picker sheet and pop back to NestTreehouseScreen
+        await tester.tap(find.byKey(const Key('treehouse_lp_close_btn')));
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 350));
+        Navigator.of(tester.element(find.byType(SettingsScreen))).pop();
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 400));
+
+        // Coachmark stays dismissed on subsequent visits
+        expect(coachmarkPill, findsNothing);
+
+        // Long-press Seren's cutaway room -> starts 30m Rain soundscape inline!
+        final serenProvider = Provider.of<SerenRelaxationProvider>(
+          tester.element(find.byType(NestTreehouseScreen)),
+          listen: false,
+        );
+        expect(serenProvider.isMixerPlaying, isFalse);
+        await tester.longPress(find.byKey(const Key('nest_scene_room_seren')));
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 300));
+        expect(serenProvider.isMixerPlaying, isTrue);
+        expect(serenProvider.isSoundInMix('rain'), isTrue);
+        expect(
+          find.text('Seren started 30m Gentle Rain'),
+          findsOneWidget,
+        );
+
+        // Long-press Roo's cutaway room -> starts 25m Pomodoro focus sprint inline!
+        final timerProvider = Provider.of<TimerProvider>(
+          tester.element(find.byType(NestTreehouseScreen)),
+          listen: false,
+        );
+        expect(timerProvider.isPomodoroRunning, isFalse);
+        await tester.longPress(find.byKey(const Key('nest_scene_room_roo')));
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 300));
+        expect(timerProvider.isPomodoroRunning, isTrue);
+        expect(
+          find.text('Roo started a 25m Pomodoro sprint'),
+          findsOneWidget,
+        );
+
+        // Long-press Pippin's cutaway room -> logs +10 pages on active book inline!
+        final readingProvider = Provider.of<ReadingProvider>(
+          tester.element(find.byType(NestTreehouseScreen)),
+          listen: false,
+        );
+        final beforePages =
+            readingProvider.primaryActiveBook!.safeCurrentPage;
+        await tester.longPress(find.byKey(const Key('nest_scene_room_pippin')));
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 300));
+        expect(
+          readingProvider.primaryActiveBook!.safeCurrentPage,
+          beforePages + 10,
+        );
+
+        // Stop timers cleanly before test teardown (avoid awaiting AudioPlayer platform channels)
+        serenProvider.cancelPlaybackTimer(notify: false);
+        unawaited(serenProvider.pauseMixerPlayback());
+        unawaited(timerProvider.resetPomodoro());
+        await tester.pump();
+        expect(tester.takeException(), isNull);
+      },
+    );
+
+    test('maintains 100% EN/ID parity for all 34 long-press picker & coachmark keys', () {
+      const lpKeys = [
+        'treehouse_lp_setting_title',
+        'treehouse_lp_setting_summary',
+        'treehouse_lp_sheet_title',
+        'treehouse_lp_sheet_subtitle',
+        'treehouse_lp_reset_btn',
+        'treehouse_lp_reset_toast',
+        'treehouse_lp_show_coachmark_btn',
+        'treehouse_lp_coachmark_restored_toast',
+        'treehouse_lp_roo_toggle_alarm',
+        'treehouse_lp_roo_pomodoro_25',
+        'treehouse_lp_roo_new_alarm',
+        'treehouse_lp_scout_before_you_go',
+        'treehouse_lp_scout_mark_ready',
+        'treehouse_lp_scout_location_reminders',
+        'treehouse_lp_seren_add_glass',
+        'treehouse_lp_seren_rain_30',
+        'treehouse_lp_seren_mental_aid',
+        'treehouse_lp_pippin_reading_tracker',
+        'treehouse_lp_pippin_log_10_pages',
+        'treehouse_lp_pippin_hobby_practice',
+        'treehouse_lp_twill_quick_note',
+        'treehouse_lp_twill_log_expense',
+        'treehouse_lp_twill_quick_wishlist',
+        'treehouse_lp_echo_shake_jar',
+        'treehouse_lp_echo_quick_diary',
+        'treehouse_lp_echo_daily_inspiration',
+        'nest_micro_roo_pomodoro_started',
+        'nest_micro_roo_pomodoro_paused',
+        'nest_micro_seren_rain_started',
+        'nest_micro_seren_rain_paused',
+        'nest_micro_scout_all_ready',
+        'nest_micro_pippin_pages_logged',
+        'nest_scene_coachmark_dynamic',
+        'nest_scene_coachmark_dismiss_tooltip',
+      ];
+      final enMap = kNestinTranslations['en']!;
+      final idMap = kNestinTranslations['id']!;
+      final enArb =
+          jsonDecode(File('assets/l10n/app_en.arb').readAsStringSync())
+              as Map<String, dynamic>;
+      final idArb =
+          jsonDecode(File('assets/l10n/app_id.arb').readAsStringSync())
+              as Map<String, dynamic>;
+
+      for (final key in lpKeys) {
+        expect(enMap[key], isNotNull, reason: 'Missing EN $key');
+        expect(idMap[key], isNotNull, reason: 'Missing ID $key');
+        expect(enMap[key]!.trim(), isNotEmpty, reason: 'Empty EN $key');
+        expect(idMap[key]!.trim(), isNotEmpty, reason: 'Empty ID $key');
+        expect(enArb[key], equals(enMap[key]), reason: 'EN ARB mismatch $key');
+        expect(idArb[key], equals(idMap[key]), reason: 'ID ARB mismatch $key');
+      }
+    });
   });
 }

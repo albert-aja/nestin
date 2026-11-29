@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+import '../../core/l10n/app_localizations.dart';
 import '../../core/theme/app_colors.dart';
 import '../../domain/nlp/natural_language_date_parser.dart';
 
@@ -18,38 +19,38 @@ class NlpDateDetectorChip extends StatelessWidget {
   Widget build(BuildContext context) {
     if (!result.hasMatch) return const SizedBox.shrink();
 
-    final accent = AppColors.adaptive(
-      context,
-      dark: AppColors.accent,
-      light: AppColors.twillDark,
-    );
+    final l10n = context.l10n;
+    final isDark = AppColors.isDark(context);
+    final accent = AppColors.twillAdaptive(context);
 
     return Container(
       margin: const EdgeInsets.only(top: 8),
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
       decoration: BoxDecoration(
-        color: AppColors.accent.withValues(alpha: AppColors.isDark(context) ? 0.16 : 0.14),
-        borderRadius: BorderRadius.circular(10),
-        border: Border.all(
-          color: AppColors.accent.withValues(alpha: 0.4),
-          width: 1,
-        ),
+        color: accent.withValues(alpha: isDark ? 0.16 : 0.12),
+        borderRadius: BorderRadius.circular(999),
       ),
       child: Row(
         children: [
-          Icon(
-            Icons.auto_awesome_rounded,
-            size: 14,
-            color: accent,
+          Container(
+            width: 6,
+            height: 6,
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              color: accent,
+            ),
           ),
-          const SizedBox(width: 6),
+          const SizedBox(width: 8),
           Expanded(
             child: Text(
-              'Detected: ${result.formattedSummary()}',
+              l10n.tr('roo_p5_nlp_detected', {
+                'summary': result.formattedSummary(),
+              }),
               style: TextStyle(
-                fontSize: 11,
-                fontWeight: FontWeight.w700,
-                color: accent,
+                fontSize: 11.5,
+                fontWeight: FontWeight.w500,
+                color: AppColors.textPrimary(context),
+                fontFeatures: const [FontFeature.tabularFigures()],
               ),
               overflow: TextOverflow.ellipsis,
             ),
@@ -57,24 +58,25 @@ class NlpDateDetectorChip extends StatelessWidget {
           const SizedBox(width: 6),
           InkWell(
             onTap: onCleanTitle,
+            borderRadius: BorderRadius.circular(999),
             child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
+              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
               child: Text(
-                'Clean Title',
+                l10n.tr('roo_p5_nlp_clean_title'),
                 style: TextStyle(
-                  fontSize: 11,
-                  fontWeight: FontWeight.w800,
-                  color: AppColors.textPrimary(context),
-                  decoration: TextDecoration.underline,
+                  fontSize: 11.5,
+                  fontWeight: FontWeight.w600,
+                  color: accent,
                 ),
               ),
             ),
           ),
-          const SizedBox(width: 4),
+          const SizedBox(width: 2),
           InkWell(
             onTap: onDismiss,
+            borderRadius: BorderRadius.circular(999),
             child: Padding(
-              padding: const EdgeInsets.all(2),
+              padding: const EdgeInsets.all(4),
               child: Icon(
                 Icons.close_rounded,
                 size: 14,

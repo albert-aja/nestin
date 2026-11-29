@@ -23,45 +23,38 @@ T? tryReadProvider<T>(BuildContext context) {
   }
 }
 
-/// Unified borderless surface decoration for Bird House Hero cards and tool
-/// tiles: `#FFFFFF` + soft diffused shadow on `#F4F6F9` in Light Mode, and
-/// `#1A1B20` on `#111215` in Dark Mode, with optional subtle `4–6%` top tint
-/// for Hero cards.
+/// Unified Warm Earthy Sanctuary card decoration enforcing the 1-Hero Color Rule:
+/// - **Hero card (`heroTintColor != null`):** Soft pale pastel wash in Light Mode
+///   or `12%` of the bird's Dark Accent blended over `#222120` in Dark Mode.
+/// - **Secondary cards (`heroTintColor == null`):** Neutral `#FFFFFF` (Light) /
+///   `#222120` (Dark) with zero outline borders and whisper-soft Light Mode shadow.
 BoxDecoration birdHouseCardDecoration(
   BuildContext context, {
   Color? heroTintColor,
-  double radius = 18,
+  double radius = 20,
 }) {
   final isDark = AppColors.isDark(context);
-  final baseSurface = AppColors.cardSurface(context);
-  final topTint = heroTintColor != null
-      ? Color.lerp(baseSurface, heroTintColor, isDark ? 0.06 : 0.05)!
-      : null;
+  final surfaceColor = heroTintColor != null
+      ? AppColors.heroWashForAccent(context, heroTintColor)
+      : AppColors.cardSurface(context);
 
   return BoxDecoration(
-    color: topTint == null ? baseSurface : null,
-    gradient: topTint != null
-        ? LinearGradient(
-            colors: [topTint, baseSurface],
-            begin: Alignment.topLeft,
-            end: Alignment.bottomRight,
-          )
-        : null,
+    color: surfaceColor,
     borderRadius: BorderRadius.circular(radius),
     boxShadow: isDark
         ? null
         : [
             BoxShadow(
-              color: Colors.black.withValues(alpha: 0.045),
-              blurRadius: 16,
+              color: Colors.black.withValues(alpha: 0.04),
+              blurRadius: 12,
               offset: const Offset(0, 4),
             ),
           ],
   );
 }
 
-/// Soft radial domain-tinted glow (`12–16%` opacity) anchored behind each Hero
-/// bird sprite so dark feathers stay crisp on dark and light surfaces alike.
+/// Clean Hero bird sprite stage — no glowing halo ring, matching the calm
+/// Warm Earthy Sanctuary system.
 class BirdHeroSpriteHalo extends StatelessWidget {
   final String assetPath;
   final Color accentColor;
@@ -73,26 +66,14 @@ class BirdHeroSpriteHalo extends StatelessWidget {
     required this.assetPath,
     required this.accentColor,
     required this.fallbackIcon,
-    this.size = 82,
+    this.size = 76,
   });
 
   @override
   Widget build(BuildContext context) {
-    final isDark = AppColors.isDark(context);
-    return Container(
+    return SizedBox(
       width: size,
       height: size,
-      decoration: BoxDecoration(
-        shape: BoxShape.circle,
-        gradient: RadialGradient(
-          colors: [
-            accentColor.withValues(alpha: isDark ? 0.16 : 0.13),
-            accentColor.withValues(alpha: 0.0),
-          ],
-          stops: const [0.35, 1.0],
-        ),
-      ),
-      padding: const EdgeInsets.all(4),
       child: Image.asset(
         assetPath,
         fit: BoxFit.contain,
@@ -187,8 +168,8 @@ PreferredSizeWidget buildBirdHouseAppBar(
           maxLines: 1,
           overflow: TextOverflow.ellipsis,
           style: TextStyle(
-            fontSize: 17,
-            fontWeight: FontWeight.w800,
+            fontSize: 16,
+            fontWeight: FontWeight.w600,
             color: AppColors.textPrimary(context),
           ),
         ),
@@ -198,7 +179,7 @@ PreferredSizeWidget buildBirdHouseAppBar(
           overflow: TextOverflow.ellipsis,
           style: TextStyle(
             fontSize: 11.5,
-            fontWeight: FontWeight.w500,
+            fontWeight: FontWeight.w400,
             color: AppColors.textSecondary(context),
           ),
         ),
@@ -324,7 +305,7 @@ class BirdToolTile extends StatelessWidget {
               overflow: TextOverflow.ellipsis,
               style: TextStyle(
                 fontSize: 13.5,
-                fontWeight: FontWeight.w800,
+                fontWeight: FontWeight.w600,
                 color: AppColors.textPrimary(context),
               ),
             ),
@@ -335,6 +316,7 @@ class BirdToolTile extends StatelessWidget {
               overflow: TextOverflow.ellipsis,
               style: TextStyle(
                 fontSize: 11.5,
+                fontWeight: FontWeight.w400,
                 height: 1.25,
                 color: AppColors.textSecondary(context),
                 fontFeatures: const [FontFeature.tabularFigures()],

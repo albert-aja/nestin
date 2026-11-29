@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 import '../../core/l10n/app_localizations.dart';
+import '../../core/theme/app_colors.dart';
 import '../../data/models/alarm_category.dart';
 
 class CategoryBadge extends StatelessWidget {
@@ -14,34 +15,38 @@ class CategoryBadge extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final isDark = AppColors.isDark(context);
     return Container(
       padding: EdgeInsets.symmetric(
-        horizontal: compact ? 6 : 8,
-        vertical: compact ? 2 : 4,
+        horizontal: compact ? 8 : 10,
+        vertical: compact ? 3.5 : 5,
       ),
       decoration: BoxDecoration(
-        color: category.color.withValues(alpha: 0.14),
-        borderRadius: BorderRadius.circular(8),
-        border: Border.all(
-          color: category.color.withValues(alpha: 0.3),
-          width: 0.8,
-        ),
+        color: category.color.withValues(alpha: isDark ? 0.16 : 0.10),
+        borderRadius: BorderRadius.circular(999),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(
-            category.icon,
-            size: compact ? 11 : 13,
-            color: category.color,
-          ),
-          const SizedBox(width: 4),
-          Text(
-            context.l10n.categoryName(category.type),
-            style: TextStyle(
-              fontSize: compact ? 10 : 11,
-              fontWeight: FontWeight.w600,
+          Container(
+            width: 6,
+            height: 6,
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
               color: category.color,
+            ),
+          ),
+          const SizedBox(width: 6),
+          Flexible(
+            child: Text(
+              context.l10n.categoryName(category.type),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                fontSize: compact ? 11 : 11.5,
+                fontWeight: FontWeight.w500,
+                color: AppColors.textPrimary(context),
+              ),
             ),
           ),
         ],

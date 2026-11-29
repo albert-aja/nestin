@@ -19,6 +19,7 @@ import '../splash/seasonal_wallpaper_painter.dart';
 
 enum _WallpaperStudioFilter {
   all,
+  lockScreen,
   everyday,
   seasonal,
   downloaded,
@@ -211,6 +212,7 @@ class _WallpaperStudioScreenState extends State<WallpaperStudioScreen> {
     final filteredPacks = allPacks.where((pack) {
       return switch (_filter) {
         _WallpaperStudioFilter.all => true,
+        _WallpaperStudioFilter.lockScreen => pack.isLockScreen,
         _WallpaperStudioFilter.everyday => pack.isEveryday,
         _WallpaperStudioFilter.seasonal => pack.isSeasonal,
         _WallpaperStudioFilter.downloaded =>
@@ -517,6 +519,8 @@ class _WallpaperStudioScreenState extends State<WallpaperStudioScreen> {
                 final selected = _filter == f;
                 final label = switch (f) {
                   _WallpaperStudioFilter.all => l10n.tr('wp_studio_filter_all'),
+                  _WallpaperStudioFilter.lockScreen =>
+                    l10n.tr('wp_studio_filter_lockscreen'),
                   _WallpaperStudioFilter.everyday =>
                     l10n.tr('wp_studio_filter_everyday'),
                   _WallpaperStudioFilter.seasonal =>
@@ -821,12 +825,16 @@ class _WallpaperStudioScreenState extends State<WallpaperStudioScreen> {
                       children: [
                         _dotPill(
                           context,
-                          dotColor: pack.isEveryday
-                              ? const Color(0xFF10B981)
-                              : pack.accentColor,
-                          label: pack.isEveryday
-                              ? l10n.tr('wp_studio_badge_everyday')
-                              : l10n.tr('wp_studio_badge_seasonal'),
+                          dotColor: pack.isLockScreen
+                              ? AppColors.primary
+                              : (pack.isEveryday
+                                  ? AppColors.pippin
+                                  : pack.accentColor),
+                          label: pack.isLockScreen
+                              ? l10n.tr('wp_studio_badge_lockscreen')
+                              : (pack.isEveryday
+                                  ? l10n.tr('wp_studio_badge_everyday')
+                                  : l10n.tr('wp_studio_badge_seasonal')),
                         ),
                         _dotPill(
                           context,

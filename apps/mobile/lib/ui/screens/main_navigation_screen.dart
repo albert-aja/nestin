@@ -595,25 +595,17 @@ class _ThreeSlotBottomDock extends StatelessWidget {
       type: MaterialType.transparency,
       child: Container(
         decoration: BoxDecoration(
-          color: isDark
-              ? AppColors.darkCard.withValues(alpha: 0.88)
-              : AppColors.lightCard,
+          color: AppColors.dockSurface(context),
           borderRadius: pillRadius,
-          border: Border.all(
-            color: isDark
-                ? Colors.white.withValues(alpha: 0.11)
-                : Colors.black.withValues(alpha: 0.05),
-            width: 1.0,
-          ),
         ),
         child: Row(
           children: [
-            // Left Slot: Dashboard
+            // Left Slot: Dashboard (icons-only, 48x48dp target + Semantics)
             Expanded(
               child: _DockTabItem(
                 itemKey: const Key('nav_slot_dashboard'),
-                icon: Icons.space_dashboard_outlined,
-                activeIcon: Icons.space_dashboard_rounded,
+                icon: Icons.grid_view_outlined,
+                activeIcon: Icons.grid_view_rounded,
                 label: l10n.tr('nav_dashboard'),
                 isSelected: currentIndex == 0,
                 selectedColor: selectedColor,
@@ -621,9 +613,9 @@ class _ThreeSlotBottomDock extends StatelessWidget {
                 onTap: () => onSelectTab(0),
               ),
             ),
-            // Spacer reserving clean breathing room for center raised Leaf Green button
-            const SizedBox(width: 82),
-            // Right Slot: Nest
+            // Spacer reserving clean breathing room for center sage (+) button
+            const SizedBox(width: 76),
+            // Right Slot: Nest (icons-only, 48x48dp target + Semantics)
             Expanded(
               child: _DockTabItem(
                 itemKey: const Key('nav_slot_nest'),
@@ -712,30 +704,24 @@ class _ThreeSlotBottomDock extends StatelessWidget {
                       onTap: onQuickCaptureTap,
                       onLongPress: onQuickCaptureLongPress,
                       child: Container(
-                        width: 58,
-                        height: 58,
+                        width: 56,
+                        height: 56,
                         decoration: BoxDecoration(
                           shape: BoxShape.circle,
                           color: selectedColor,
-                          border: Border.all(
-                            color: isDark
-                                ? AppColors.darkCard
-                                : AppColors.lightCard,
-                            width: 3.5,
-                          ),
                           boxShadow: [
                             BoxShadow(
-                              color: selectedColor
-                                  .withValues(alpha: isDark ? 0.42 : 0.34),
-                              blurRadius: 16,
-                              offset: const Offset(0, 6),
+                              color: Colors.black
+                                  .withValues(alpha: isDark ? 0.32 : 0.14),
+                              blurRadius: 12,
+                              offset: const Offset(0, 4),
                             ),
                           ],
                         ),
                         child: const Icon(
                           Icons.add_rounded,
                           color: Colors.white,
-                          size: 30,
+                          size: 28,
                         ),
                       ),
                     ),
@@ -778,51 +764,38 @@ class _DockTabItem extends StatelessWidget {
     final disableAnimations =
         MediaQuery.maybeDisableAnimationsOf(context) ?? false;
 
-    return InkWell(
-      key: itemKey,
-      onTap: onTap,
-      borderRadius: BorderRadius.circular(24),
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
-        child: SizedBox.expand(
-          child: Center(
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  AnimatedContainer(
-                    duration: disableAnimations
-                        ? Duration.zero
-                        : const Duration(milliseconds: 180),
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 14,
-                      vertical: 3,
-                    ),
-                    decoration: BoxDecoration(
-                      color: isSelected
-                          ? selectedColor.withValues(alpha: isDark ? 0.18 : 0.12)
-                          : Colors.transparent,
-                      borderRadius: BorderRadius.circular(14),
-                    ),
-                    child: Icon(
-                      isSelected ? activeIcon : icon,
-                      size: 21,
-                      color: color,
-                    ),
+    return Tooltip(
+      message: label,
+      child: Semantics(
+        button: true,
+        selected: isSelected,
+        label: label,
+        child: InkWell(
+          key: itemKey,
+          onTap: onTap,
+          borderRadius: BorderRadius.circular(28),
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
+            child: SizedBox.expand(
+              child: Center(
+                child: AnimatedContainer(
+                  duration: disableAnimations
+                      ? Duration.zero
+                      : const Duration(milliseconds: 180),
+                  width: 44,
+                  height: 44,
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    color: isSelected
+                        ? selectedColor.withValues(alpha: isDark ? 0.20 : 0.14)
+                        : Colors.transparent,
                   ),
-                  const SizedBox(height: 2),
-                  Text(
-                    label,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      fontSize: 11,
-                      fontWeight: isSelected ? FontWeight.w800 : FontWeight.w500,
-                      color: color,
-                    ),
+                  child: Icon(
+                    isSelected ? activeIcon : icon,
+                    size: 22,
+                    color: color,
                   ),
-                ],
+                ),
               ),
             ),
           ),

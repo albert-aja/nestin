@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
+import '../../core/l10n/app_localizations.dart';
 import '../../core/theme/app_colors.dart';
 import '../../data/models/entity_link.dart';
 import '../../providers/automation_provider.dart';
@@ -50,61 +51,109 @@ class LinkedEntitiesSection extends StatelessWidget {
       return const SizedBox.shrink();
     }
 
+    final l10n = context.l10n;
+    final isDark = AppColors.isDark(context);
     final links = linkProvider.linksFor(entityType, entityId);
+    final scoutAccent = AppColors.scoutAdaptive(context);
 
     return Container(
-      padding: const EdgeInsets.all(12),
+      padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
-        color: AppColors.elevatedSurface(context),
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: AppColors.border(context)),
+        color: AppColors.recessedSurface(context),
+        borderRadius: BorderRadius.circular(18),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
             children: [
-              const Icon(Icons.hub_outlined, size: 16, color: AppColors.info),
+              Icon(Icons.hub_outlined, size: 16, color: scoutAccent),
               const SizedBox(width: 6),
-              const Expanded(
+              Expanded(
                 child: Text(
-                  'Connected Nestin Items',
-                  style: TextStyle(fontSize: 12, fontWeight: FontWeight.w800),
+                  l10n.tr('roo_p5_linked_header'),
+                  style: TextStyle(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w600,
+                    color: AppColors.textPrimary(context),
+                  ),
                 ),
               ),
               TextButton.icon(
                 style: TextButton.styleFrom(
-                  visualDensity: VisualDensity.compact,
+                  foregroundColor: scoutAccent,
+                  minimumSize: const Size(48, 40),
                   padding:
-                      const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                      const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
                 ),
                 icon: const Icon(Icons.add_link_rounded, size: 16),
-                label: const Text('Link Item', style: TextStyle(fontSize: 12)),
+                label: Text(
+                  l10n.tr('roo_p5_link_item'),
+                  style: const TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
                 onPressed: () => _openLinkPicker(context, linkProvider!),
               ),
             ],
           ),
           if (links.isEmpty)
             Text(
-              'Link notes, events, tasks, journal entries, hobbies, medications, or automations without duplicating them.',
+              l10n.tr('roo_p5_linked_empty'),
               style: TextStyle(
-                fontSize: 11,
+                fontSize: 11.5,
                 color: AppColors.textSecondary(context),
               ),
             )
           else ...[
-            const SizedBox(height: 6),
+            const SizedBox(height: 8),
             Wrap(
               spacing: 6,
               runSpacing: 6,
               children: links.map((ref) {
-                return InputChip(
-                  avatar: Icon(_iconForType(ref.entityType), size: 14),
-                  label: Text(
-                    '${ref.entityType.familyLabel} · ${ref.title}',
-                    style: const TextStyle(fontSize: 11),
+                return Container(
+                  padding: const EdgeInsets.fromLTRB(10, 5, 6, 5),
+                  decoration: BoxDecoration(
+                    color: scoutAccent.withValues(alpha: isDark ? 0.18 : 0.12),
+                    borderRadius: BorderRadius.circular(999),
                   ),
-                  onDeleted: () => linkProvider!.removeLink(ref.linkId),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(
+                        _iconForType(ref.entityType),
+                        size: 13,
+                        color: scoutAccent,
+                      ),
+                      const SizedBox(width: 6),
+                      Flexible(
+                        child: Text(
+                          '${ref.entityType.familyLabel} · ${ref.title}',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            fontSize: 11.5,
+                            fontWeight: FontWeight.w500,
+                            color: AppColors.textPrimary(context),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 4),
+                      InkWell(
+                        onTap: () => linkProvider!.removeLink(ref.linkId),
+                        borderRadius: BorderRadius.circular(999),
+                        child: Padding(
+                          padding: const EdgeInsets.all(2),
+                          child: Icon(
+                            Icons.close_rounded,
+                            size: 14,
+                            color: AppColors.textSecondary(context),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
                 );
               }).toList(),
             ),
@@ -118,7 +167,8 @@ class LinkedEntitiesSection extends StatelessWidget {
     BuildContext context,
     CrossModuleLinkProvider linkProvider,
   ) {
-    final candidates = _gatherCandidates(context);
+    final l10n = context.l10n;
+    final candidates = _gatherCandidates(context, l10n);
     var filterType = LinkEntityType.task;
     LinkEntityType? selectedFilter;
 
@@ -127,7 +177,7 @@ class LinkedEntitiesSection extends StatelessWidget {
       isScrollControlled: true,
       backgroundColor: AppColors.sheetSurface(context),
       shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
       ),
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, setSheetState) {
@@ -144,25 +194,39 @@ class LinkedEntitiesSection extends StatelessWidget {
               constraints: BoxConstraints(
                 maxHeight: MediaQuery.of(ctx).size.height * 0.72,
               ),
-              padding: const EdgeInsets.all(16),
+              padding: const EdgeInsets.all(18),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(
-                    'Link "$entityTitle" to...',
-                    style: const TextStyle(
-                      fontSize: 16,
-                      fontWeight: FontWeight.w800,
+                  Center(
+                    child: Container(
+                      width: 38,
+                      height: 4,
+                      margin: const EdgeInsets.only(bottom: 14),
+                      decoration: BoxDecoration(
+                        color: AppColors.scrimHandle(ctx),
+                        borderRadius: BorderRadius.circular(999),
+                      ),
                     ),
                   ),
-                  const SizedBox(height: 10),
+                  Text(
+                    l10n.tr('roo_p5_link_to_title', {'title': entityTitle}),
+                    style: TextStyle(
+                      fontSize: 16,
+                      fontWeight: FontWeight.w600,
+                      color: AppColors.textPrimary(ctx),
+                    ),
+                  ),
+                  const SizedBox(height: 12),
                   SingleChildScrollView(
                     scrollDirection: Axis.horizontal,
                     child: Row(
                       children: [
-                        FilterChip(
-                          label: const Text('All'),
+                        ChoiceChip(
+                          label: Text(l10n.tr('all')),
                           selected: selectedFilter == null,
+                          side: BorderSide.none,
+                          shape: const StadiumBorder(),
                           onSelected: (_) =>
                               setSheetState(() => selectedFilter = null),
                         ),
@@ -171,9 +235,11 @@ class LinkedEntitiesSection extends StatelessWidget {
                           filterType = t;
                           return Padding(
                             padding: const EdgeInsets.only(right: 6),
-                            child: FilterChip(
+                            child: ChoiceChip(
                               label: Text(filterType.label),
                               selected: selectedFilter == t,
+                              side: BorderSide.none,
+                              shape: const StadiumBorder(),
                               onSelected: (_) =>
                                   setSheetState(() => selectedFilter = t),
                             ),
@@ -187,8 +253,9 @@ class LinkedEntitiesSection extends StatelessWidget {
                     child: visible.isEmpty
                         ? Center(
                             child: Text(
-                              'No linkable items available yet in this category.',
+                              l10n.tr('roo_p5_no_linkable_items'),
                               style: TextStyle(
+                                fontSize: 13,
                                 color: AppColors.textSecondary(ctx),
                               ),
                             ),
@@ -198,10 +265,26 @@ class LinkedEntitiesSection extends StatelessWidget {
                             itemBuilder: (_, index) {
                               final c = visible[index];
                               return ListTile(
-                                leading: Icon(_iconForType(c.type)),
-                                title: Text(c.title),
+                                shape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.circular(14),
+                                ),
+                                leading: Icon(
+                                  _iconForType(c.type),
+                                  color: AppColors.scoutAdaptive(ctx),
+                                ),
+                                title: Text(
+                                  c.title,
+                                  style: const TextStyle(
+                                    fontSize: 13.5,
+                                    fontWeight: FontWeight.w500,
+                                  ),
+                                ),
                                 subtitle: Text(
                                   '${c.type.familyLabel} · ${c.type.label}',
+                                  style: TextStyle(
+                                    fontSize: 11.5,
+                                    color: AppColors.textSecondary(ctx),
+                                  ),
                                 ),
                                 onTap: () async {
                                   await linkProvider.addLink(
@@ -227,7 +310,10 @@ class LinkedEntitiesSection extends StatelessWidget {
     );
   }
 
-  List<_LinkCandidate> _gatherCandidates(BuildContext context) {
+  List<_LinkCandidate> _gatherCandidates(
+    BuildContext context,
+    AppLocalizations l10n,
+  ) {
     final out = <_LinkCandidate>[];
 
     T? safeRead<T>() {
@@ -266,7 +352,7 @@ class LinkedEntitiesSection extends StatelessWidget {
         out.add(_LinkCandidate(
           type: LinkEntityType.note,
           id: n.id,
-          title: n.title.isEmpty ? 'Untitled Note' : n.title,
+          title: n.title.isEmpty ? l10n.tr('roo_p5_untitled_note') : n.title,
         ));
       }
     }
@@ -288,7 +374,7 @@ class LinkedEntitiesSection extends StatelessWidget {
         out.add(_LinkCandidate(
           type: LinkEntityType.journalEntry,
           id: j.id,
-          title: j.title.isEmpty ? 'Journal Entry' : j.title,
+          title: j.title.isEmpty ? l10n.tr('roo_p5_journal_entry_fallback') : j.title,
         ));
       }
       for (final m in journal.memories) {

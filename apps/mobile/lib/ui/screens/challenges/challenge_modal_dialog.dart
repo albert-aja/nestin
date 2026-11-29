@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+import '../../../core/l10n/app_localizations.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../data/models/challenge_profile.dart';
 import 'math_challenge_widget.dart';
@@ -19,37 +20,37 @@ class ChallengeModalDialog extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final accentInk = AppColors.adaptive(
-      context,
-      dark: AppColors.accent,
-      light: AppColors.twillDark,
-    );
+    final l10n = context.l10n;
+    final isDark = AppColors.isDark(context);
+    final rooAccent = AppColors.rooAdaptive(context);
+
     return Dialog(
-      insetPadding: const EdgeInsets.symmetric(horizontal: 18, vertical: 24),
-      backgroundColor: AppColors.sheetSurface(context),
+      insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
+      backgroundColor:
+          isDark ? AppColors.bedsideSheet : AppColors.sheetSurface(context),
+      elevation: 0,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(24),
-        side: BorderSide(color: AppColors.border(context)),
       ),
-      child: SingleChildScrollView(
-        child: Padding(
-          padding: const EdgeInsets.all(22),
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 420),
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.all(20),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              // Header
               Row(
                 children: [
                   Container(
-                    padding: const EdgeInsets.all(8),
+                    padding: const EdgeInsets.all(9),
                     decoration: BoxDecoration(
-                      color: AppColors.accent.withValues(alpha: 0.15),
-                      borderRadius: BorderRadius.circular(10),
+                      color: rooAccent.withValues(alpha: isDark ? 0.18 : 0.12),
+                      borderRadius: BorderRadius.circular(12),
                     ),
                     child: Icon(
                       Icons.psychology_rounded,
-                      color: accentInk,
-                      size: 24,
+                      color: rooAccent,
+                      size: 22,
                     ),
                   ),
                   const SizedBox(width: 12),
@@ -57,15 +58,21 @@ class ChallengeModalDialog extends StatelessWidget {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        const Text(
-                          'Wake-Up Challenge',
+                        Text(
+                          l10n.tr('roo_p5_wake_challenge_title'),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
                           style: TextStyle(
-                            fontSize: 18,
-                            fontWeight: FontWeight.w800,
+                            fontSize: 17,
+                            fontWeight: FontWeight.w600,
+                            color: AppColors.textPrimary(context),
                           ),
                         ),
+                        const SizedBox(height: 2),
                         Text(
-                          '${challenge.typeLabel} • ${challenge.difficultyLabel}',
+                          '${challenge.typeLabel} · ${challenge.difficultyLabel}',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
                           style: TextStyle(
                             fontSize: 12,
                             color: AppColors.textSecondary(context),
@@ -76,9 +83,7 @@ class ChallengeModalDialog extends StatelessWidget {
                   ),
                 ],
               ),
-              const SizedBox(height: 20),
-
-              // Challenge Body
+              const SizedBox(height: 18),
               if (challenge.type == ChallengeType.math)
                 MathChallengeWidget(
                   difficulty: challenge.difficulty,
@@ -104,17 +109,17 @@ class ChallengeModalDialog extends StatelessWidget {
                     onDismissAlarm();
                   },
                 ),
-
               if (challenge.allowSnoozeDuringChallenge && onSnooze != null) ...[
-                const SizedBox(height: 16),
+                const SizedBox(height: 12),
                 TextButton.icon(
                   onPressed: () {
                     Navigator.of(context).pop();
                     onSnooze!();
                   },
-                  icon: const Icon(Icons.snooze_rounded, size: 18),
-                  label: const Text('Snooze for a few minutes'),
+                  icon: const Icon(Icons.snooze_rounded, size: 17),
+                  label: Text(l10n.tr('roo_p5_snooze_few_mins')),
                   style: TextButton.styleFrom(
+                    minimumSize: const Size(48, 44),
                     foregroundColor: AppColors.textSecondary(context),
                   ),
                 ),
@@ -126,4 +131,3 @@ class ChallengeModalDialog extends StatelessWidget {
     );
   }
 }
-

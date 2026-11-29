@@ -395,10 +395,25 @@ void main() {
       );
       await tester.pump();
       expect(find.text('Wallpaper Background'), findsOneWidget);
-
-      await tester.tap(
-        find.byKey(const Key('daily_wp_backdrop_opt_theme:everydaySunnyPicnic')),
+      expect(
+        find.byKey(
+          const Key('daily_wp_backdrop_opt_pack:lockscreen-roo-golden-dawn'),
+        ),
+        findsOneWidget,
       );
+
+      final sunnyOpt = find.byKey(
+        const Key('daily_wp_backdrop_opt_theme:everydaySunnyPicnic'),
+      );
+      await tester.scrollUntilVisible(
+        sunnyOpt,
+        200,
+        scrollable: find.descendant(
+          of: backdropList,
+          matching: find.byType(Scrollable),
+        ),
+      );
+      await tester.tap(sunnyOpt);
       await tester.pump();
       expect(
         provider.dailyWallpaperConfig.customWallpaperId,

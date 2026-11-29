@@ -1083,6 +1083,13 @@ public class SliceNewSheets
                 SourcePath = @"apps\mobile\source_art\mascots\sheets\echo_treehouse_room.jpg",
                 OutputDir = @"apps\mobile\assets\mascots\sprites\echo",
                 PoseNames = new[] { "walk_1", "walk_2", "blink", "sleep", "activity", "greet" }
+            },
+            new SheetConfig
+            {
+                SheetKey = "sleep1",
+                SourcePath = @"apps\mobile\source_art\mascots\sheets\flock_treehouse_sleep_1.jpg",
+                OutputDir = @"apps\mobile\assets\mascots\sprites\_mixed",
+                PoseNames = new[] { "roo_sleep", "scout_sleep", "seren_sleep", "pippin_sleep", "twill_sleep", "echo_sleep" }
             }
         };
 

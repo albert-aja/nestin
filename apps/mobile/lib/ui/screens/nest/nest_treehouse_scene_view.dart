@@ -5,12 +5,16 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../core/l10n/app_localizations.dart';
 import '../../../core/theme/app_colors.dart';
+import '../../../data/services/treehouse_parallax_service.dart';
 import '../../../data/services/weather_service.dart';
 import '../../widgets/animated_mascot_sprite.dart';
 import '../../widgets/before_you_go_weather_banner.dart';
+import 'flock_bubble_coordinator.dart';
 import 'roo_house_screen.dart';
 import 'treehouse_painters.dart';
 
+export '../../../data/services/treehouse_parallax_service.dart'
+    show TreehouseParallaxService, TreehouseTiltSample;
 export 'treehouse_painters.dart'
     show
         TreehouseAtmospherePainter,
@@ -57,6 +61,17 @@ class TreehouseSceneBirdHotspot {
   final List<String>? blinkFrames;
   final List<String>? flutterFrames;
 
+  /// Dedicated 6-pose sprite pack (`walk_1`, `walk_2`, `blink`, `sleep`,
+  /// `activity`, `greet`) powering [LivingMascotSprite].
+  final BirdPoseSet? poseSet;
+
+  /// Circadian sleep state (`sleep.png` + `zZz` particles, no walking).
+  final bool isSleeping;
+
+  /// Optional active ambient thought or contextual speech bubble (strictly
+  /// 1 bird at a time coordinated by [NestTreehouseScreen]).
+  final FlockBubbleData? activeBubble;
+
   final VoidCallback onTap;
 
   /// Optional long-press micro-action (e.g., Seren `+1 Glass`, Roo toggle alarm).
@@ -80,6 +95,9 @@ class TreehouseSceneBirdHotspot {
     this.walkSpan,
     this.blinkFrames,
     this.flutterFrames,
+    this.poseSet,
+    this.isSleeping = false,
+    this.activeBubble,
   });
 }
 
@@ -130,6 +148,26 @@ class NestTreehouseSceneView extends StatefulWidget {
   /// Optional explicit asset override; defaults to the active phase's artwork.
   final String? backdropAssetPath;
 
+  /// Enables subtle multi-plane gyroscope & touch-drag parallax over the 9:16
+  /// illustrated treehouse canvases. Always automatically disabled when
+  /// `MediaQuery.maybeDisableAnimationsOf(context)` is true.
+  final bool enableParallax;
+
+  /// Optional custom tilt stream (e.g. deterministic test stream); defaults to
+  /// [TreehouseParallaxService.tiltStream].
+  final Stream<TreehouseTiltSample>? parallaxTiltStream;
+
+  /// Whether to show the one-time dismissible first-visit micro-action coachmark
+  /// pill explaining room long-press actions.
+  final bool showMicroActionCoachmark;
+
+  /// Localized text shown inside the first-visit micro-action coachmark pill.
+  final String? microActionCoachmarkText;
+
+  /// Invoked when the user taps the first-visit micro-action coachmark pill to
+  /// dismiss it permanently.
+  final VoidCallback? onDismissMicroActionCoachmark;
+
   const NestTreehouseSceneView({
     super.key,
     this.phase,
@@ -145,6 +183,11 @@ class NestTreehouseSceneView extends StatefulWidget {
     required this.onOpenRooHouse,
     required this.onOpenScoutHouse,
     this.backdropAssetPath,
+    this.enableParallax = true,
+    this.parallaxTiltStream,
+    this.showMicroActionCoachmark = false,
+    this.microActionCoachmarkText,
+    this.onDismissMicroActionCoachmark,
   });
 
   @override
@@ -152,8 +195,31 @@ class NestTreehouseSceneView extends StatefulWidget {
 }
 
 class _NestTreehouseSceneViewState extends State<NestTreehouseSceneView>
-    with SingleTickerProviderStateMixin, WidgetsBindingObserver {
+    with TickerProviderStateMixin, WidgetsBindingObserver {
+  /// Maximum subtle horizontal parallax shift in logical pixels (`1.0x` plane).
+  static const double _maxParallaxDx = 10.0;
+
+  /// Maximum subtle vertical parallax shift in logical pixels (`1.0x` plane).
+  static const double _maxParallaxDy = 7.0;
+
+  /// Subtle overscale applied while parallax is enabled so edges never expose seams.
+  static const double _parallaxOverscale = 1.045;
+
+  /// Extra depth multiplier for the foreground outdoor atmosphere plane.
+  static const double _atmosphereDepthFactor = 1.35;
+
   late final AnimationController _ambientController;
+  late final AnimationController _dragResetController;
+  final ValueNotifier<Offset> _parallaxNormalized =
+      ValueNotifier<Offset>(Offset.zero);
+
+  StreamSubscription<TreehouseTiltSample>? _tiltSubscription;
+  Offset _gyroNormalized = Offset.zero;
+  Offset _dragNormalized = Offset.zero;
+  Offset _dragResetStart = Offset.zero;
+  int? _activePointerId;
+  bool _hasPrecachedBackdrops = false;
+
   Timer? _clockTimer;
   late DateTime _now;
   bool _appResumed = true;
@@ -170,6 +236,10 @@ class _NestTreehouseSceneViewState extends State<NestTreehouseSceneView>
       vsync: this,
       duration: const Duration(seconds: 12),
     );
+    _dragResetController = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 380),
+    )..addListener(_onDragResetTick);
     _syncClockTimer();
   }
 
@@ -178,6 +248,15 @@ class _NestTreehouseSceneViewState extends State<NestTreehouseSceneView>
     super.didChangeDependencies();
     _disableAnimations = MediaQuery.maybeDisableAnimationsOf(context) ?? false;
     _syncAnimationController();
+    _syncParallaxSubscription();
+    if (!_hasPrecachedBackdrops && _effectiveActive) {
+      _hasPrecachedBackdrops = true;
+      // Warm all 4 illustrated 9:16 phase canvases for seamless cross-fades.
+      for (final phase in TreehouseDayPhase.values) {
+        precacheImage(AssetImage(phase.backdropAsset), context)
+            .catchError((_) {});
+      }
+    }
   }
 
   @override
@@ -193,6 +272,14 @@ class _NestTreehouseSceneViewState extends State<NestTreehouseSceneView>
         widget.clockOverride != oldWidget.clockOverride) {
       _syncClockTimer();
       _syncAnimationController();
+    }
+    if (widget.isActive != oldWidget.isActive ||
+        widget.enableParallax != oldWidget.enableParallax ||
+        widget.parallaxTiltStream != oldWidget.parallaxTiltStream) {
+      _syncParallaxSubscription(
+        forceResubscribe:
+            widget.parallaxTiltStream != oldWidget.parallaxTiltStream,
+      );
     }
   }
 
@@ -213,9 +300,102 @@ class _NestTreehouseSceneViewState extends State<NestTreehouseSceneView>
     });
     _syncClockTimer();
     _syncAnimationController();
+    _syncParallaxSubscription();
   }
 
   bool get _effectiveActive => widget.isActive && _appResumed;
+
+  bool get _effectiveParallaxActive =>
+      _effectiveActive && widget.enableParallax && !_disableAnimations;
+
+  void _syncParallaxSubscription({bool forceResubscribe = false}) {
+    if (!_effectiveParallaxActive) {
+      _tiltSubscription?.cancel();
+      _tiltSubscription = null;
+      _dragResetController.stop(canceled: false);
+      _gyroNormalized = Offset.zero;
+      _dragNormalized = Offset.zero;
+      _activePointerId = null;
+      if (_parallaxNormalized.value != Offset.zero) {
+        _parallaxNormalized.value = Offset.zero;
+      }
+      return;
+    }
+
+    if (_tiltSubscription != null && !forceResubscribe) return;
+    _tiltSubscription?.cancel();
+    final stream =
+        widget.parallaxTiltStream ?? TreehouseParallaxService.tiltStream();
+    _tiltSubscription = stream.listen(
+      (sample) {
+        if (!mounted || !_effectiveParallaxActive) return;
+        final clamped = sample.clamped();
+        // Blend smoothly to keep gyroscope motion calm and never jittery.
+        _gyroNormalized = Offset(
+          _gyroNormalized.dx + (clamped.x - _gyroNormalized.dx) * 0.35,
+          _gyroNormalized.dy + (clamped.y - _gyroNormalized.dy) * 0.35,
+        );
+        _publishParallaxOffset();
+      },
+      onError: (_, _) {},
+      cancelOnError: false,
+    );
+  }
+
+  void _publishParallaxOffset() {
+    if (!_effectiveParallaxActive) {
+      if (_parallaxNormalized.value != Offset.zero) {
+        _parallaxNormalized.value = Offset.zero;
+      }
+      return;
+    }
+    final combinedX =
+        (_gyroNormalized.dx + _dragNormalized.dx).clamp(-1.0, 1.0).toDouble();
+    final combinedY =
+        (_gyroNormalized.dy + _dragNormalized.dy).clamp(-1.0, 1.0).toDouble();
+    final next = Offset(combinedX, combinedY);
+    if ((next - _parallaxNormalized.value).distanceSquared > 0.00001) {
+      _parallaxNormalized.value = next;
+    }
+  }
+
+  void _onDragResetTick() {
+    final t = Curves.easeOutCubic.transform(_dragResetController.value);
+    _dragNormalized = Offset.lerp(_dragResetStart, Offset.zero, t) ?? Offset.zero;
+    _publishParallaxOffset();
+  }
+
+  void _handlePointerDown(PointerDownEvent event) {
+    if (!_effectiveParallaxActive) return;
+    _activePointerId = event.pointer;
+    if (_dragResetController.isAnimating) {
+      _dragResetController.stop(canceled: false);
+    }
+  }
+
+  void _handlePointerMove(PointerMoveEvent event) {
+    if (!_effectiveParallaxActive) return;
+    if (_activePointerId != null && event.pointer != _activePointerId) return;
+    final nextX =
+        (_dragNormalized.dx + event.delta.dx / 120.0).clamp(-1.0, 1.0).toDouble();
+    final nextY =
+        (_dragNormalized.dy + event.delta.dy / 140.0).clamp(-1.0, 1.0).toDouble();
+    _dragNormalized = Offset(nextX, nextY);
+    _publishParallaxOffset();
+  }
+
+  void _handlePointerRelease(int pointer) {
+    if (_activePointerId != null && pointer != _activePointerId) return;
+    _activePointerId = null;
+    if (_dragNormalized == Offset.zero) return;
+    _dragResetStart = _dragNormalized;
+    if (_effectiveParallaxActive) {
+      _dragResetController.forward(from: 0.0);
+    } else {
+      _dragNormalized = Offset.zero;
+      _publishParallaxOffset();
+    }
+  }
 
   void _syncClockTimer() {
     _clockTimer?.cancel();
@@ -248,8 +428,13 @@ class _NestTreehouseSceneViewState extends State<NestTreehouseSceneView>
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
+    _tiltSubscription?.cancel();
+    _tiltSubscription = null;
     _clockTimer?.cancel();
+    _dragResetController.removeListener(_onDragResetTick);
+    _dragResetController.dispose();
     _ambientController.dispose();
+    _parallaxNormalized.dispose();
     super.dispose();
   }
 
@@ -298,107 +483,168 @@ class _NestTreehouseSceneViewState extends State<NestTreehouseSceneView>
           final spriteSize =
               (imageRect.width * 0.165).clamp(48.0, 72.0);
 
+          final parallaxActive =
+              _effectiveActive && widget.enableParallax && !disableAnimations;
+
+          final worldContent = Stack(
+            fit: StackFit.expand,
+            children: [
+              // 1. 4-Phase Illustrated 9:16 Cutaway Treehouse Artwork with smooth cross-fade
+              RepaintBoundary(
+                child: AnimatedSwitcher(
+                  key: const Key('nest_scene_backdrop_switcher'),
+                  duration: disableAnimations
+                      ? Duration.zero
+                      : const Duration(milliseconds: 900),
+                  switchInCurve: Curves.easeInOut,
+                  switchOutCurve: Curves.easeInOut,
+                  child: SizedBox.expand(
+                    key: ValueKey<String>(backdropAsset),
+                    child: Image.asset(
+                      backdropAsset,
+                      key: Key('nest_scene_art_${activePhase.name}'),
+                      fit: imageLayout.fit,
+                      alignment: Alignment.center,
+                      gaplessPlayback: true,
+                      errorBuilder: (_, _, _) => CustomPaint(
+                        key: const Key('nest_scene_procedural_backdrop'),
+                        painter: ProceduralTreehouseBackdropPainter(
+                          phase: activePhase,
+                          isDark: isDark,
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+
+              // 2. Room Prop Animations for ALL 6 Rooms (pixel-locked to artwork)
+              RepaintBoundary(
+                child: IgnorePointer(
+                  child: CustomPaint(
+                    key: const Key('nest_scene_room_effects'),
+                    painter: TreehouseRoomEffectsPainter(
+                      animation: _ambientController,
+                      imageRect: imageRect,
+                      phase: activePhase,
+                      currentTime: currentTime,
+                      disableAnimations: disableAnimations,
+                      isSerenPlaying: widget.isSerenPlaying,
+                      hasLoggedTodayReflection:
+                          widget.hasLoggedTodayReflection,
+                      isRainy: isRainy,
+                      isHeavyRain: isHeavyRain,
+                      isCoolBreeze: isCoolBreeze,
+                    ),
+                  ),
+                ),
+              ),
+
+              // 3. 6 Interactive Full-Room Cutaway Regions + Living Bird Hotspots
+              for (var i = 0; i < widget.birds.length; i++)
+                _buildInteractiveRoomHotspot(
+                  bird: widget.birds[i],
+                  index: i,
+                  imageRect: imageRect,
+                  viewportWidth: width,
+                  viewportHeight: height,
+                  topInset: topInset,
+                  maxPillWidth: maxPillWidth,
+                  spriteSize: spriteSize,
+                ),
+            ],
+          );
+
+          final atmosphereLayer = RepaintBoundary(
+            child: IgnorePointer(
+              child: CustomPaint(
+                key: const Key('nest_scene_atmosphere'),
+                painter: TreehouseAtmospherePainter(
+                  animation: _ambientController,
+                  imageRect: imageRect,
+                  phase: activePhase,
+                  disableAnimations: disableAnimations,
+                ),
+              ),
+            ),
+          );
+
           return SizedBox(
             key: const Key('nest_treehouse_scene_view'),
             width: width,
             height: height,
-            child: ClipRect(
-              child: Stack(
-                fit: StackFit.expand,
-                children: [
-                  // 0. Seamless ambient sky/forest backdrop behind ultra-wide letterbox
-                  RepaintBoundary(
-                    child: CustomPaint(
-                      painter: ProceduralTreehouseBackdropPainter(
-                        phase: activePhase,
-                        isDark: isDark,
+            child: Listener(
+              key: const Key('nest_scene_parallax_listener'),
+              behavior: HitTestBehavior.translucent,
+              onPointerDown: _handlePointerDown,
+              onPointerMove: _handlePointerMove,
+              onPointerUp: (e) => _handlePointerRelease(e.pointer),
+              onPointerCancel: (e) => _handlePointerRelease(e.pointer),
+              child: ClipRect(
+                child: Stack(
+                  fit: StackFit.expand,
+                  children: [
+                    // 0. Seamless ambient sky/forest backdrop behind ultra-wide letterbox
+                    RepaintBoundary(
+                      child: CustomPaint(
+                        painter: ProceduralTreehouseBackdropPainter(
+                          phase: activePhase,
+                          isDark: isDark,
+                        ),
                       ),
                     ),
-                  ),
 
-                  // 1. 4-Phase Illustrated Cutaway Treehouse Artwork with smooth cross-fade
-                  RepaintBoundary(
-                    child: AnimatedSwitcher(
-                      key: const Key('nest_scene_backdrop_switcher'),
-                      duration: disableAnimations
-                          ? Duration.zero
-                          : const Duration(milliseconds: 900),
-                      switchInCurve: Curves.easeInOut,
-                      switchOutCurve: Curves.easeInOut,
-                      child: SizedBox.expand(
-                        key: ValueKey<String>(backdropAsset),
-                        child: Image.asset(
-                          backdropAsset,
-                          key: Key('nest_scene_art_${activePhase.name}'),
-                          fit: imageLayout.fit,
+                    // 1–3. Primary Parallax Plane (1.0x): Illustrated Backdrop + Room Props + Birds
+                    ValueListenableBuilder<Offset>(
+                      valueListenable: _parallaxNormalized,
+                      child: worldContent,
+                      builder: (_, normalized, child) {
+                        final dx = parallaxActive
+                            ? normalized.dx * _maxParallaxDx
+                            : 0.0;
+                        final dy = parallaxActive
+                            ? normalized.dy * _maxParallaxDy
+                            : 0.0;
+                        final magnitude = parallaxActive
+                            ? normalized.distance.clamp(0.0, 1.0).toDouble()
+                            : 0.0;
+                        final dynamicScale =
+                            1.0 + (_parallaxOverscale - 1.0) * magnitude;
+                        return Transform(
+                          key: const Key('nest_scene_parallax_world'),
                           alignment: Alignment.center,
-                          gaplessPlayback: true,
-                          errorBuilder: (_, _, _) => CustomPaint(
-                            key: const Key('nest_scene_procedural_backdrop'),
-                            painter: ProceduralTreehouseBackdropPainter(
-                              phase: activePhase,
-                              isDark: isDark,
-                            ),
-                          ),
-                        ),
-                      ),
-                    ),
-                  ),
-
-                  // 2. Room Prop Animations for ALL 6 Rooms (Roo clock/pendulum/brass gears,
-                  //    Echo skylight stars/telescope/lantern, Scout balcony lantern/map/weather,
-                  //    Seren teacup steam/lavender/lamp, Pippin lamp beam/dust motes/compass,
-                  //    Twill hanging keys/tools sway & workshop lamp)
-                  RepaintBoundary(
-                    child: IgnorePointer(
-                      child: CustomPaint(
-                        key: const Key('nest_scene_room_effects'),
-                        painter: TreehouseRoomEffectsPainter(
-                          animation: _ambientController,
-                          imageRect: imageRect,
-                          phase: activePhase,
-                          currentTime: currentTime,
-                          disableAnimations: disableAnimations,
-                          isSerenPlaying: widget.isSerenPlaying,
-                          hasLoggedTodayReflection:
-                              widget.hasLoggedTodayReflection,
-                          isRainy: isRainy,
-                          isHeavyRain: isHeavyRain,
-                          isCoolBreeze: isCoolBreeze,
-                        ),
-                      ),
-                    ),
-                  ),
-
-                  // 3. 6 Interactive Full-Room Cutaway Regions + Living Bird Hotspots
-                  for (var i = 0; i < widget.birds.length; i++)
-                    _buildInteractiveRoomHotspot(
-                      bird: widget.birds[i],
-                      index: i,
-                      imageRect: imageRect,
-                      viewportWidth: width,
-                      viewportHeight: height,
-                      topInset: topInset,
-                      maxPillWidth: maxPillWidth,
-                      spriteSize: spriteSize,
+                          transform: Matrix4.identity()
+                            ..translateByDouble(dx, dy, 0.0, 1.0)
+                            ..scaleByDouble(dynamicScale, dynamicScale, 1.0, 1.0),
+                          child: child,
+                        );
+                      },
                     ),
 
-                  // 4. Phase-Aware Outdoor Atmosphere Layer (Dawn mist & lanterns,
-                  //    Day butterflies/motes/clouds, Sunset lanterns & early fireflies,
-                  //    Night sky stars, pulsing 4 lanterns & 10 fireflies)
-                  RepaintBoundary(
-                    child: IgnorePointer(
-                      child: CustomPaint(
-                        key: const Key('nest_scene_atmosphere'),
-                        painter: TreehouseAtmospherePainter(
-                          animation: _ambientController,
-                          imageRect: imageRect,
-                          phase: activePhase,
-                          disableAnimations: disableAnimations,
-                        ),
-                      ),
+                    // 4. Foreground Depth Parallax Plane (1.35x): Outdoor Atmosphere
+                    ValueListenableBuilder<Offset>(
+                      valueListenable: _parallaxNormalized,
+                      child: atmosphereLayer,
+                      builder: (_, normalized, child) {
+                        final dx = parallaxActive
+                            ? normalized.dx *
+                                _maxParallaxDx *
+                                _atmosphereDepthFactor
+                            : 0.0;
+                        final dy = parallaxActive
+                            ? normalized.dy *
+                                _maxParallaxDy *
+                                _atmosphereDepthFactor
+                            : 0.0;
+                        return Transform(
+                          key: const Key('nest_scene_parallax_atmosphere'),
+                          alignment: Alignment.center,
+                          transform: Matrix4.identity()
+                            ..translateByDouble(dx, dy, 0.0, 1.0),
+                          child: child,
+                        );
+                      },
                     ),
-                  ),
 
                   // 5. Subtle top/bottom vignette for floating header & bottom hint legibility
                   IgnorePointer(
@@ -436,7 +682,7 @@ class _NestTreehouseSceneViewState extends State<NestTreehouseSceneView>
                     ),
                   ),
 
-                  // 7. Live Time-of-Day Phase Preview Scrubber & bottom whisper hint
+                  // 7. Live Time-of-Day Phase Preview Scrubber, one-time Coachmark & bottom whisper hint
                   //    Elevated by bottomOverlayClearance (40dp = 16dp FAB + 24dp extra breathing room)
                   Positioned(
                     key: const Key('nest_scene_bottom_overlay'),
@@ -446,6 +692,31 @@ class _NestTreehouseSceneViewState extends State<NestTreehouseSceneView>
                     child: Column(
                       mainAxisSize: MainAxisSize.min,
                       children: [
+                        AnimatedSwitcher(
+                          duration: disableAnimations
+                              ? Duration.zero
+                              : const Duration(milliseconds: 220),
+                          switchInCurve: Curves.easeOutCubic,
+                          switchOutCurve: Curves.easeInCubic,
+                          child: widget.showMicroActionCoachmark &&
+                                  (widget.microActionCoachmarkText?.isNotEmpty ??
+                                      false)
+                              ? Padding(
+                                  key: const ValueKey('coachmark_visible'),
+                                  padding: const EdgeInsets.only(bottom: 2),
+                                  child: _SceneMicroActionCoachmarkPill(
+                                    text: widget.microActionCoachmarkText!,
+                                    dismissTooltip: l10n.tr(
+                                      'nest_scene_coachmark_dismiss_tooltip',
+                                    ),
+                                    onDismiss:
+                                        widget.onDismissMicroActionCoachmark,
+                                  ),
+                                )
+                              : const SizedBox.shrink(
+                                  key: ValueKey('coachmark_hidden'),
+                                ),
+                        ),
                         _ScenePhasePreviewScrubber(
                           selectedOverride: effectiveOverride,
                           activePhase: activePhase,
@@ -483,6 +754,7 @@ class _NestTreehouseSceneViewState extends State<NestTreehouseSceneView>
                   ),
                 ],
               ),
+            ),
             ),
           );
         },
@@ -752,9 +1024,11 @@ class _InteractiveCutawayRoomState extends State<_InteractiveCutawayRoom> {
                         ambientAnimation: widget.ambientAnimation,
                         phaseOffset: widget.phaseOffset,
                         poseSwitchInterval: bird.poseSwitchInterval,
+                        poseSet: bird.poseSet,
+                        isSleeping: bird.isSleeping,
                         blinkFrames: bird.blinkFrames,
                         flutterFrames: bird.flutterFrames,
-                        enableRoomPacing:
+                        enableRoomPacing: !bird.isSleeping &&
                             (widget.pacingRangeLeft + widget.pacingRangeRight) >=
                                 2.0,
                         pacingRangeLeft: widget.pacingRangeLeft,
@@ -815,6 +1089,18 @@ class _InteractiveCutawayRoomState extends State<_InteractiveCutawayRoom> {
                   ),
                 ),
               ),
+
+              // Active Ambient Thought or Contextual Speech Bubble (strictly 1 bird at a time)
+              if (bird.activeBubble != null)
+                Positioned(
+                  left: (widget.localBirdRect.center.dx - 74.0)
+                      .clamp(-8.0, math.max(0.0, widget.localRoomRect.width - 132.0)),
+                  top: math.max(-18.0, widget.localBirdRect.top - 36.0),
+                  child: FlockBubblePill(
+                    bubble: bird.activeBubble,
+                    maxWidth: 146.0,
+                  ),
+                ),
             ],
           ),
         ),
@@ -1096,6 +1382,83 @@ class _SceneTopStatusPill extends StatelessWidget {
               ),
             ),
           ],
+        ),
+      ),
+    );
+  }
+}
+
+/// One-time dismissible first-visit coachmark capsule explaining customizable
+/// room long-press micro-actions inside [NestTreehouseSceneView].
+class _SceneMicroActionCoachmarkPill extends StatelessWidget {
+  final String text;
+  final String dismissTooltip;
+  final VoidCallback? onDismiss;
+
+  const _SceneMicroActionCoachmarkPill({
+    required this.text,
+    required this.dismissTooltip,
+    this.onDismiss,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Center(
+      child: Semantics(
+        button: true,
+        label: '$text — $dismissTooltip',
+        child: GestureDetector(
+          key: const Key('nest_scene_coachmark_dismiss_btn'),
+          behavior: HitTestBehavior.opaque,
+          onTap: onDismiss,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
+            child: Center(
+              child: Container(
+                key: const Key('nest_scene_longpress_coachmark_pill'),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 11,
+                  vertical: 6,
+                ),
+                decoration: BoxDecoration(
+                  color: AppColors.darkSurfaceDeep.withValues(alpha: 0.84),
+                  borderRadius: BorderRadius.circular(999),
+                  border: Border.all(
+                    color: Colors.white.withValues(alpha: 0.18),
+                  ),
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    const Icon(
+                      Icons.touch_app_rounded,
+                      size: 13.5,
+                      color: AppColors.twillLight,
+                    ),
+                    const SizedBox(width: 6),
+                    Flexible(
+                      child: Text(
+                        text,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          fontSize: 11,
+                          fontWeight: FontWeight.w500,
+                          color: AppColors.darkTextPrimary,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 6),
+                    const Icon(
+                      Icons.close_rounded,
+                      size: 13.5,
+                      color: AppColors.gray300,
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
         ),
       ),
     );

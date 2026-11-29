@@ -1,8 +1,12 @@
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
+
+import '../../../core/l10n/app_localizations.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../data/services/audio_service.dart';
 import '../../../providers/sound_provider.dart';
+import '../../widgets/sanctuary_roo_controls.dart';
 
 class SoundSelectionResult {
   final String soundId;
@@ -67,6 +71,7 @@ class _SoundPickerSheetState extends State<SoundPickerSheet> {
   }
 
   void _togglePreview(String soundId, {String? filePath}) {
+    HapticFeedback.selectionClick();
     if (_currentlyPreviewingId == soundId) {
       _previewPlayer.stop();
       setState(() {
@@ -84,9 +89,10 @@ class _SoundPickerSheetState extends State<SoundPickerSheet> {
     setState(() => _isImporting = true);
     final soundProvider = Provider.of<SoundProvider>(context, listen: false);
     final imported = await soundProvider.pickAndImportSound();
+    if (!mounted) return;
     setState(() => _isImporting = false);
 
-    if (imported != null && mounted) {
+    if (imported != null) {
       setState(() {
         _selectedSoundId = imported.id;
         _selectedFilePath = imported.filePath;
@@ -95,307 +101,389 @@ class _SoundPickerSheetState extends State<SoundPickerSheet> {
     }
   }
 
+  Widget _buildSectionLabel(BuildContext context, String text) {
+    return Padding(
+      padding: const EdgeInsets.only(left: 2, top: 8, bottom: 8),
+      child: Text(
+        text,
+        style: TextStyle(
+          fontSize: 12,
+          fontWeight: FontWeight.w600,
+          color: AppColors.textSecondary(context),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildToneTile(
+    BuildContext context, {
+    required String id,
+    required String name,
+    required bool isSelected,
+    required bool isPlaying,
+    required IconData leadingIcon,
+    required Color accentColor,
+    required VoidCallback onSelect,
+    required VoidCallback onPreview,
+    Widget? badge,
+    String? subtitle,
+    VoidCallback? onDelete,
+  }) {
+    final isDark = AppColors.isDark(context);
+    final rooAccent = AppColors.rooAdaptive(context);
+
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 8),
+      child: InkWell(
+        onTap: () {
+          HapticFeedback.selectionClick();
+          onSelect();
+        },
+        borderRadius: BorderRadius.circular(18),
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 160),
+          padding: const EdgeInsets.fromLTRB(14, 10, 8, 10),
+          decoration: BoxDecoration(
+            color: isSelected
+                ? accentColor.withValues(alpha: isDark ? 0.18 : 0.12)
+                : AppColors.recessedSurface(context),
+            borderRadius: BorderRadius.circular(18),
+          ),
+          child: Row(
+            children: [
+              Container(
+                padding: const EdgeInsets.all(8),
+                decoration: BoxDecoration(
+                  color: accentColor.withValues(alpha: isDark ? 0.22 : 0.14),
+                  borderRadius: BorderRadius.circular(10),
+                ),
+                child: Icon(leadingIcon, size: 18, color: accentColor),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        Flexible(
+                          child: Text(
+                            name,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              fontSize: 13.5,
+                              fontWeight: isSelected
+                                  ? FontWeight.w600
+                                  : FontWeight.w500,
+                              color: AppColors.textPrimary(context),
+                            ),
+                          ),
+                        ),
+                        if (badge != null) ...[
+                          const SizedBox(width: 6),
+                          badge,
+                        ],
+                      ],
+                    ),
+                    if (subtitle != null) ...[
+                      const SizedBox(height: 2),
+                      Text(
+                        subtitle,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontSize: 11.5,
+                          color: AppColors.textSecondary(context),
+                        ),
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+              IconButton(
+                constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
+                icon: Icon(
+                  isPlaying
+                      ? Icons.stop_circle_rounded
+                      : Icons.play_circle_fill_rounded,
+                  color: isPlaying ? rooAccent : accentColor,
+                  size: 26,
+                ),
+                onPressed: onPreview,
+              ),
+              if (onDelete != null)
+                IconButton(
+                  constraints:
+                      const BoxConstraints(minWidth: 44, minHeight: 48),
+                  icon: Icon(
+                    Icons.delete_outline_rounded,
+                    size: 18,
+                    color: AppColors.textSecondary(context),
+                  ),
+                  onPressed: onDelete,
+                ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
+    final l10n = context.l10n;
     final soundProvider = Provider.of<SoundProvider>(context);
     final customSounds = soundProvider.customSounds;
+    final rooAccent = AppColors.rooAdaptive(context);
+    final serenAccent = AppColors.serenAdaptive(context);
+    final twillAccent = AppColors.twillAdaptive(context);
+    final sageAccent = AppColors.primaryAdaptive(context);
+
+    final rooTones = AudioService.availableTones
+        .where((t) => t['id']!.startsWith('rooster_'))
+        .toList();
+    final calmTones = AudioService.availableTones
+        .where((t) => !t['id']!.startsWith('rooster_'))
+        .toList();
 
     return Container(
       constraints: BoxConstraints(
         maxHeight: MediaQuery.of(context).size.height * 0.85,
       ),
-      padding: const EdgeInsets.only(top: 20, left: 20, right: 20, bottom: 24),
+      padding: const EdgeInsets.fromLTRB(18, 12, 18, 22),
       decoration: BoxDecoration(
         color: AppColors.sheetSurface(context),
         borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
       ),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          // Header
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              const Text(
-                'Alarm Ringtone',
-                style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800),
-              ),
-              IconButton(
-                icon: const Icon(Icons.close_rounded),
-                onPressed: () => Navigator.of(context).pop(),
-              ),
-            ],
-          ),
-          const SizedBox(height: 12),
-
-          // Import Device Audio Button
-          ElevatedButton.icon(
-            onPressed: _isImporting ? null : _handleImport,
-            icon: _isImporting
-                ? const SizedBox(
-                    width: 18,
-                    height: 18,
-                    child: CircularProgressIndicator(
-                      strokeWidth: 2,
-                      color: Colors.white,
-                    ),
-                  )
-                : const Icon(Icons.file_upload_outlined, color: Colors.white),
-            label: Text(
-              _isImporting
-                  ? 'Importing Audio...'
-                  : 'Import Custom Audio (MP3 / WAV)',
-              style: const TextStyle(
-                fontWeight: FontWeight.w700,
-                color: Colors.white,
+      child: SafeArea(
+        top: false,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Center(
+              child: Container(
+                width: 38,
+                height: 4,
+                margin: const EdgeInsets.only(bottom: 12),
+                decoration: BoxDecoration(
+                  color: AppColors.scrimHandle(context),
+                  borderRadius: BorderRadius.circular(999),
+                ),
               ),
             ),
-            style: ElevatedButton.styleFrom(
-              backgroundColor: AppColors.primary,
-              padding: const EdgeInsets.symmetric(vertical: 14),
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(14),
-              ),
-            ),
-          ),
-          const SizedBox(height: 16),
-
-          // List of Sounds
-          Expanded(
-            child: ListView(
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                // Custom Imported Section
-                if (customSounds.isNotEmpty) ...[
-                  const Padding(
-                    padding: EdgeInsets.symmetric(vertical: 8),
-                    child: Text(
-                      'CUSTOM IMPORTED SOUNDS',
-                      style: TextStyle(
-                        fontSize: 11,
-                        fontWeight: FontWeight.w700,
-                        color: AppColors.accent,
-                        letterSpacing: 0.8,
-                      ),
-                    ),
-                  ),
-                  ...customSounds.map((sound) {
-                    final isSelected = _selectedSoundId == sound.id;
-                    final isPlaying = _currentlyPreviewingId == sound.id;
-
-                    return Card(
-                      color: isSelected
-                          ? AppColors.accent.withValues(alpha: 0.12)
-                          : AppColors.elevatedSurface(context),
-                      margin: const EdgeInsets.only(bottom: 8),
-                      child: ListTile(
-                        leading: Icon(
-                          Icons.audio_file_rounded,
-                          color: isSelected
-                              ? AppColors.adaptive(
-                                  context,
-                                  dark: AppColors.accent,
-                                  light: AppColors.twillDeep,
-                                )
-                              : AppColors.textSecondary(context),
-                        ),
-                        title: Text(
-                          sound.name,
-                          style: TextStyle(
-                            fontSize: 14,
-                            fontWeight: FontWeight.w600,
-                            color: isSelected
-                                ? AppColors.textPrimary(context)
-                                : AppColors.textPrimary(context)
-                                    .withValues(alpha: 0.88),
-                          ),
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                        ),
-                        subtitle: Text(
-                          sound.formattedSize,
-                          style: TextStyle(
-                            fontSize: 11,
-                            color: AppColors.textSecondary(context),
-                          ),
-                        ),
-                        trailing: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            IconButton(
-                              icon: Icon(
-                                isPlaying
-                                    ? Icons.stop_circle_rounded
-                                    : Icons.play_circle_fill_rounded,
-                                color: isPlaying
-                                    ? AppColors.error
-                                    : AppColors.accent,
-                                size: 28,
-                              ),
-                              onPressed: () => _togglePreview(
-                                sound.id,
-                                filePath: sound.filePath,
-                              ),
-                            ),
-                            IconButton(
-                              icon: Icon(
-                                Icons.delete_outline_rounded,
-                                size: 18,
-                                color: AppColors.textSecondary(context),
-                              ),
-                              onPressed: () {
-                                soundProvider.deleteCustomSound(sound.id);
-                                if (_selectedSoundId == sound.id) {
-                                  setState(() {
-                                    _selectedSoundId = 'rooster_dawn';
-                                    _selectedFilePath = null;
-                                  });
-                                }
-                              },
-                            ),
-                          ],
-                        ),
-                        onTap: () {
-                          setState(() {
-                            _selectedSoundId = sound.id;
-                            _selectedFilePath = sound.filePath;
-                          });
-                        },
-                      ),
-                    );
-                  }),
-                  const SizedBox(height: 12),
-                ],
-
-                // Built-in Tones Section
-                Padding(
-                  padding: const EdgeInsets.symmetric(vertical: 8),
+                Expanded(
                   child: Text(
-                    'BUILT-IN RINGTONES',
+                    l10n.tr('roo_p5_ringtone_title'),
                     style: TextStyle(
-                      fontSize: 11,
-                      fontWeight: FontWeight.w700,
-                      color: AppColors.textSecondary(context),
-                      letterSpacing: 0.8,
+                      fontSize: 17,
+                      fontWeight: FontWeight.w600,
+                      color: AppColors.textPrimary(context),
                     ),
                   ),
                 ),
-                ...AudioService.availableTones.map((tone) {
-                  final id = tone['id']!;
-                  final name = tone['name']!;
-                  final isSelected = _selectedSoundId == id;
-                  final isPlaying = _currentlyPreviewingId == id;
-                  final isRoo = id.startsWith('rooster_');
+                IconButton(
+                  constraints:
+                      const BoxConstraints(minWidth: 48, minHeight: 48),
+                  icon: const Icon(Icons.close_rounded),
+                  onPressed: () => Navigator.of(context).pop(),
+                ),
+              ],
+            ),
+            const SizedBox(height: 8),
 
-                  return Card(
-                    color: isSelected
-                        ? AppColors.primary.withValues(alpha: 0.12)
-                        : AppColors.elevatedSurface(context),
-                    margin: const EdgeInsets.only(bottom: 8),
-                    child: ListTile(
-                      leading: Icon(
-                        isRoo ? Icons.wb_sunny_rounded : Icons.music_note_rounded,
-                        color: isSelected
-                            ? (isRoo ? AppColors.primary : AppColors.primaryLight)
-                            : (isRoo
-                                ? AppColors.primary.withValues(alpha: 0.7)
-                                : AppColors.textSecondary(context)),
+            // Import Custom Device Audio Pill Button
+            SizedBox(
+              height: 46,
+              child: FilledButton.icon(
+                onPressed: _isImporting ? null : _handleImport,
+                icon: _isImporting
+                    ? const SizedBox(
+                        width: 16,
+                        height: 16,
+                        child: CircularProgressIndicator(strokeWidth: 2),
+                      )
+                    : Icon(
+                        Icons.file_upload_outlined,
+                        size: 18,
+                        color: sageAccent,
                       ),
-                      title: Text(
-                        name,
-                        style: TextStyle(
-                          fontSize: 14,
-                          fontWeight: FontWeight.w600,
-                          color: isSelected
-                              ? AppColors.textPrimary(context)
-                              : AppColors.textPrimary(context)
-                                  .withValues(alpha: 0.88),
+                label: Text(
+                  _isImporting
+                      ? l10n.tr('roo_p5_importing_audio')
+                      : l10n.tr('roo_p5_import_custom_audio'),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w600,
+                    color: AppColors.textPrimary(context),
+                  ),
+                ),
+                style: FilledButton.styleFrom(
+                  backgroundColor: sageAccent.withValues(
+                    alpha: AppColors.isDark(context) ? 0.20 : 0.12,
+                  ),
+                  foregroundColor: AppColors.textPrimary(context),
+                  elevation: 0,
+                  shape: const StadiumBorder(),
+                ),
+              ),
+            ),
+            const SizedBox(height: 12),
+
+            // Grouped Sound List
+            Expanded(
+              child: ListView(
+                children: [
+                  // 1. Roo's Signature Dawn Crow Tones
+                  _buildSectionLabel(
+                    context,
+                    l10n.tr('roo_p5_roo_signature_section'),
+                  ),
+                  ...rooTones.map((tone) {
+                    final id = tone['id']!;
+                    final name = tone['name']!;
+                    return _buildToneTile(
+                      context,
+                      id: id,
+                      name: name,
+                      isSelected: _selectedSoundId == id,
+                      isPlaying: _currentlyPreviewingId == id,
+                      leadingIcon: Icons.wb_sunny_outlined,
+                      accentColor: rooAccent,
+                      badge: SanctuaryDotPill(
+                        dotColor: rooAccent,
+                        label: l10n.tr('roo_p5_roo_signature_badge'),
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 7,
+                          vertical: 2,
                         ),
                       ),
-                      subtitle: isRoo
-                          ? Text(
-                              '🐓 Roo Signature • Crisp dawn crow',
-                              style: TextStyle(
-                                fontSize: 11,
-                                color: AppColors.adaptive(
-                                  context,
-                                  dark: AppColors.coral,
-                                  light: AppColors.orangeDeep,
-                                ),
-                                fontWeight: FontWeight.w500,
-                              ),
-                            )
-                          : (id == 'gentle_breeze'
-                              ? Text(
-                                  '🕊️ Seren • Soft atmospheric chime',
-                                  style: TextStyle(
-                                    fontSize: 11,
-                                    color: AppColors.adaptive(
-                                      context,
-                                      dark: AppColors.serenLight,
-                                      light: AppColors.serenDeep,
-                                    ),
-                                  ),
-                                )
-                              : null),
-                      trailing: IconButton(
-                        icon: Icon(
-                          isPlaying
-                              ? Icons.stop_circle_rounded
-                              : Icons.play_circle_fill_rounded,
-                          color: isPlaying
-                              ? AppColors.error
-                              : AppColors.primary,
-                          size: 28,
-                        ),
-                        onPressed: () => _togglePreview(id),
-                      ),
-                      onTap: () {
+                      subtitle: l10n.tr('roo_p5_roo_signature_sub'),
+                      onSelect: () {
                         setState(() {
                           _selectedSoundId = id;
                           _selectedFilePath = null;
                         });
                       },
+                      onPreview: () => _togglePreview(id),
+                    );
+                  }),
+
+                  // 2. Built-in Calm Tones
+                  _buildSectionLabel(
+                    context,
+                    l10n.tr('roo_p5_calm_tones_section'),
+                  ),
+                  ...calmTones.map((tone) {
+                    final id = tone['id']!;
+                    final name = tone['name']!;
+                    final isSeren = id == 'gentle_breeze';
+                    return _buildToneTile(
+                      context,
+                      id: id,
+                      name: name,
+                      isSelected: _selectedSoundId == id,
+                      isPlaying: _currentlyPreviewingId == id,
+                      leadingIcon: isSeren
+                          ? Icons.spa_outlined
+                          : Icons.music_note_rounded,
+                      accentColor: isSeren ? serenAccent : sageAccent,
+                      subtitle:
+                          isSeren ? l10n.tr('roo_p5_seren_tone_sub') : null,
+                      onSelect: () {
+                        setState(() {
+                          _selectedSoundId = id;
+                          _selectedFilePath = null;
+                        });
+                      },
+                      onPreview: () => _togglePreview(id),
+                    );
+                  }),
+
+                  // 3. Custom Imported Device Audio
+                  if (customSounds.isNotEmpty) ...[
+                    _buildSectionLabel(
+                      context,
+                      l10n.tr('roo_p5_custom_sounds_section'),
+                    ),
+                    ...customSounds.map((sound) {
+                      return _buildToneTile(
+                        context,
+                        id: sound.id,
+                        name: sound.name,
+                        isSelected: _selectedSoundId == sound.id,
+                        isPlaying: _currentlyPreviewingId == sound.id,
+                        leadingIcon: Icons.audio_file_rounded,
+                        accentColor: twillAccent,
+                        subtitle: sound.formattedSize,
+                        onSelect: () {
+                          setState(() {
+                            _selectedSoundId = sound.id;
+                            _selectedFilePath = sound.filePath;
+                          });
+                        },
+                        onPreview: () => _togglePreview(
+                          sound.id,
+                          filePath: sound.filePath,
+                        ),
+                        onDelete: () {
+                          soundProvider.deleteCustomSound(sound.id);
+                          if (_selectedSoundId == sound.id) {
+                            setState(() {
+                              _selectedSoundId = 'rooster_dawn';
+                              _selectedFilePath = null;
+                            });
+                          }
+                        },
+                      );
+                    }),
+                  ],
+                ],
+              ),
+            ),
+            const SizedBox(height: 12),
+
+            // Confirm Button
+            SizedBox(
+              height: 50,
+              child: FilledButton(
+                onPressed: () {
+                  _previewPlayer.stop();
+                  final name =
+                      soundProvider.getSoundDisplayName(_selectedSoundId);
+                  Navigator.of(context).pop(
+                    SoundSelectionResult(
+                      soundId: _selectedSoundId,
+                      soundName: name,
+                      soundFilePath: _selectedFilePath,
                     ),
                   );
-                }),
-              ],
-            ),
-          ),
-          const SizedBox(height: 14),
-
-          // Confirm Button
-          ElevatedButton(
-            onPressed: () {
-              _previewPlayer.stop();
-              final name = soundProvider.getSoundDisplayName(_selectedSoundId);
-              Navigator.of(context).pop(
-                SoundSelectionResult(
-                  soundId: _selectedSoundId,
-                  soundName: name,
-                  soundFilePath: _selectedFilePath,
+                },
+                style: FilledButton.styleFrom(
+                  backgroundColor: rooAccent,
+                  foregroundColor: Colors.white,
+                  elevation: 0,
+                  shape: const StadiumBorder(),
                 ),
-              );
-            },
-            style: ElevatedButton.styleFrom(
-              backgroundColor: AppColors.primary,
-              padding: const EdgeInsets.symmetric(vertical: 14),
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(14),
+                child: Text(
+                  l10n.tr('roo_p5_select_sound'),
+                  style: const TextStyle(
+                    fontSize: 15,
+                    fontWeight: FontWeight.w600,
+                    color: Colors.white,
+                  ),
+                ),
               ),
             ),
-            child: const Text(
-              'Select Sound',
-              style: TextStyle(
-                fontSize: 15,
-                fontWeight: FontWeight.w700,
-                color: Colors.white,
-              ),
-            ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }
 }
-

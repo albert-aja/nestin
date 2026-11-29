@@ -7,103 +7,113 @@ import 'package:material_ui/material_ui.dart';
 /// across the entire app from one file.
 class AppColors {
   // ---------------------------------------------------------------------------
-  // Brand Nestin Leaf Green Palette (sampled from assets/banner.jpg)
+  // Brand Nestin Muted Sage Green Palette ("Warm Earthy Sanctuary")
   // ---------------------------------------------------------------------------
-  static const Color primary = Color(0xFF649330); // Nestin Leaf Green (Light Mode)
-  static const Color primaryLight = Color(0xFF7CB342); // Nestin Leaf Green (Dark Mode)
-  static const Color primaryDark = Color(0xFF4B7022); // Deep Nestin Leaf Green
+  static const Color primary = Color(0xFF5F873E); // Muted Sage Green (Light Mode)
+  static const Color primaryLight = Color(0xFF88B364); // Muted Sage Green (Dark Mode)
+  static const Color primaryDark = Color(0xFF47682C); // Deep Sage Green
 
-  // Top Navbar Wordmark Inks (assets/banner.jpg)
-  static const Color wordmarkCharcoal = Color(0xFF2D3036); // "nest" in Light Mode
-  static const Color wordmarkOffWhite = Color(0xFFF3F5F7); // "nest" in Dark Mode
+  // Top Navbar Wordmark Inks
+  static const Color wordmarkCharcoal = Color(0xFF232220); // "nest" in Light Mode
+  static const Color wordmarkOffWhite = Color(0xFFF2EFEA); // "nest" in Dark Mode
 
-  // Global Sunrise Amber Secondary Accent
-  static const Color accent = Color(0xFFFF9E1B); // Sunrise Amber
-  static const Color accentLight = Color(0xFFFFB854);
-  static const Color accentGlow = Color(0x33FF9E1B);
+  // Global Warm Honey Secondary Accent
+  static const Color accent = Color(0xFFC99546); // Warm Honey Ochre
+  static const Color accentLight = Color(0xFFDFB066);
+  static const Color accentGlow = Color(0x28C99546);
 
   // ---------------------------------------------------------------------------
-  // Mascot Flock Domain Palettes (6 Companions)
+  // Mascot Flock Domain Palettes — 6 Muted Earthy Bird Accents
+  // (Light Accent / Dark Accent / Light Hero Pale Wash)
   // ---------------------------------------------------------------------------
-  // Roo (Rooster — Time, Alarms, Tasks, Habits & Digital Discipline)
-  static const Color roo = Color(0xFFE04A3A);
-  static const Color rooLight = Color(0xFFFF6B5B);
-  static const Color rooDark = Color(0xFFB83224);
+  // Roo (Terracotta — Time, Alarms, Tasks, Habits & Digital Discipline)
+  static const Color roo = Color(0xFFC96A5B);
+  static const Color rooLight = Color(0xFFDA8577);
+  static const Color rooDark = Color(0xFFA44F42);
+  static const Color rooWash = Color(0xFFF5E7E3);
   // Legacy Roo aliases preserved for backward compatibility
   static const Color rooCrimson = roo;
   static const Color rooCrimsonLight = rooLight;
   static const Color rooCrimsonDark = rooDark;
 
-  // Scout (Carrier Pigeon — Today, Weather, BeforeYouGo & Utilities)
-  static const Color scout = Color(0xFF3B82F6);
-  static const Color scoutLight = Color(0xFF60A5FA);
-  static const Color scoutDark = Color(0xFF1D4ED8);
-  static const Color scoutSoft = Color(0xFFEFF6FF);
+  // Scout (Dusty Denim — Today, Weather, BeforeYouGo & Utilities)
+  static const Color scout = Color(0xFF5B82A8);
+  static const Color scoutLight = Color(0xFF7EA3C7);
+  static const Color scoutDark = Color(0xFF426587);
+  static const Color scoutWash = Color(0xFFE6EEF5);
+  static const Color scoutSoft = scoutWash;
 
-  // Seren (Dove — Personal Wellness, Sleep, Relaxation & Mental Aid)
-  static const Color seren = Color(0xFF8B5CF6);
-  static const Color serenLight = Color(0xFFA78BFA);
-  static const Color serenSoft = Color(0xFFC4B5FD);
-  static const Color serenDeep = Color(0xFF7C3AED);
-  static const Color serenDark = Color(0xFF6D28D9);
+  // Seren (Muted Periwinkle — Personal Wellness, Sleep, Relaxation & Mental Aid)
+  static const Color seren = Color(0xFF8276B5);
+  static const Color serenLight = Color(0xFFA398D1);
+  static const Color serenWash = Color(0xFFECEAF6);
+  static const Color serenSoft = serenWash;
+  static const Color serenDeep = Color(0xFF6B5FA0);
+  static const Color serenDark = Color(0xFF5D528F);
 
-  // Pippin (Explorer Dodo — Reading, Hobbies, Bucket List & Inspiration)
-  static const Color pippin = Color(0xFF10B981);
-  static const Color pippinLight = Color(0xFF34D399);
-  static const Color pippinDeep = Color(0xFF059669);
-  static const Color pippinDark = Color(0xFF047857);
-  static const Color pippinSoft = Color(0xFFECFDF5);
+  // Pippin (Earthy Sage — Reading, Hobbies, Bucket List & Inspiration)
+  static const Color pippin = Color(0xFF558E72);
+  static const Color pippinLight = Color(0xFF76B094);
+  static const Color pippinDeep = Color(0xFF42735B);
+  static const Color pippinDark = Color(0xFF39634E);
+  static const Color pippinWash = Color(0xFFE6F0EB);
+  static const Color pippinSoft = pippinWash;
 
-  // Twill (Weaver Bird — Notes, Lists, Wishlist & Personal Money)
-  static const Color twill = Color(0xFFF59E0B);
-  static const Color twillLight = Color(0xFFFBBF24);
-  static const Color twillDeep = Color(0xFFC26A00);
-  static const Color twillDark = Color(0xFFB45309);
-  static const Color twillSoft = Color(0xFFFFFBEB);
-  static const Color twillBorder = Color(0xFFFDE68A);
+  // Twill (Warm Honey Ochre — Notes, Lists, Wishlist & Personal Money)
+  static const Color twill = Color(0xFFC99546);
+  static const Color twillLight = Color(0xFFDFB066);
+  static const Color twillDeep = Color(0xFFA87830);
+  static const Color twillDark = Color(0xFF966927);
+  static const Color twillWash = Color(0xFFF7EEDF);
+  static const Color twillSoft = twillWash;
+  static const Color twillBorder = Color(0xFFEBD8B6);
 
-  // Echo (Wise Owl — Journal, Diary, Memories & Reflection)
-  static const Color echo = Color(0xFFD97706);
-  static const Color echoLight = Color(0xFFFBBF24);
-  static const Color echoDark = Color(0xFF92400E);
-
-  // ---------------------------------------------------------------------------
-  // Dark Theme Surfaces (Modern Charcoal / Obsidian)
-  // ---------------------------------------------------------------------------
-  static const Color darkBg = Color(0xFF111215);
-  static const Color darkRecessed = Color(0xFF141519);
-  static const Color darkSheet = Color(0xFF16171D);
-  static const Color darkCard = Color(0xFF1A1B20);
-  static const Color darkPanel = Color(0xFF1E2028);
-  static const Color darkCardElevated = Color(0xFF23252C);
-  static const Color darkSurfaceSubtle = Color(0xFF23252E);
-  static const Color darkTrack = Color(0xFF252834);
-  static const Color darkBorder = Color(0xFF2D303A);
-  static const Color darkBorderStrong = Color(0xFF2C2F3A);
-  static const Color darkTextPrimary = Color(0xFFF1F3F5);
-  static const Color darkTextSecondary = Color(0xFF8E929E);
-  static const Color darkTextMuted = Color(0xFF6B7280);
-  static const Color darkSwitchThumb = Color(0xFFA0A5B1);
-  static const Color darkSwitchTrack = Color(0xFF333640);
-  static const Color darkSurfaceDeep = Color(0xFF090A0F);
-  static const Color bedsideBg = Color(0xFF0F1014); // Active alarm bedside dark surface
+  // Echo (Warm Cinnamon — Journal, Diary, Memories & Reflection)
+  static const Color echo = Color(0xFFB37A4C);
+  static const Color echoLight = Color(0xFFCC966B);
+  static const Color echoDark = Color(0xFF8C5B35);
+  static const Color echoWash = Color(0xFFF4EAE1);
 
   // ---------------------------------------------------------------------------
-  // Light Theme Surfaces
+  // Dark Theme Surfaces (Warm Neutral Charcoal — zero blue/indigo cast)
   // ---------------------------------------------------------------------------
-  static const Color lightBg = Color(0xFFF4F6F9);
-  static const Color lightRecessed = Color(0xFFEAEEF4);
+  static const Color darkBg = Color(0xFF161615);
+  static const Color darkRecessed = Color(0xFF1A1918);
+  static const Color darkSheet = Color(0xFF1D1C1B);
+  static const Color darkCard = Color(0xFF222120);
+  static const Color darkDock = Color(0xFF2A2927);
+  static const Color darkPanel = Color(0xFF282725);
+  static const Color darkCardElevated = Color(0xFF2C2B29);
+  static const Color darkSurfaceSubtle = Color(0xFF2C2B29);
+  static const Color darkTrack = Color(0xFF33322F);
+  static const Color darkBorder = Color(0xFF353330);
+  static const Color darkBorderStrong = Color(0xFF3A3835);
+  static const Color darkTextPrimary = Color(0xFFF2EFEA);
+  static const Color darkTextSecondary = Color(0xFF9B968F);
+  static const Color darkTextMuted = Color(0xFF7B766F);
+  static const Color darkSwitchThumb = Color(0xFFB5B0A8);
+  static const Color darkSwitchTrack = Color(0xFF3A3835);
+  static const Color darkSurfaceDeep = Color(0xFF10100F);
+  static const Color bedsideBg = Color(0xFF121110); // Active alarm bedside warm dark surface
+  static const Color bedsideSheet = Color(0xFF1E1D1B); // Active alarm challenge bedside dialog surface
+
+  // ---------------------------------------------------------------------------
+  // Light Theme Surfaces (Warm Oat Sanctuary)
+  // ---------------------------------------------------------------------------
+  static const Color lightBg = Color(0xFFF7F5F0);
+  static const Color lightRecessed = Color(0xFFEFECE5);
   static const Color lightSheet = Color(0xFFFFFFFF);
   static const Color lightCard = Color(0xFFFFFFFF);
-  static const Color lightPanel = Color(0xFFF1F4F8);
-  static const Color lightCardElevated = Color(0xFFE9EDF4);
-  static const Color lightTrack = Color(0xFFDDE3EC);
-  static const Color lightBorder = Color(0xFFDCE1EA);
-  static const Color lightTextPrimary = Color(0xFF181A20);
-  static const Color lightTextSecondary = Color(0xFF5A6170);
-  static const Color lightTextMuted = Color(0xFF6E7585);
-  static const Color lightSwitchThumb = Color(0xFFBDC2CC);
-  static const Color lightSwitchTrack = Color(0xFFE2E5EA);
+  static const Color lightDock = Color(0xFFFFFFFF);
+  static const Color lightPanel = Color(0xFFF2EFE9);
+  static const Color lightCardElevated = Color(0xFFECE8DF);
+  static const Color lightTrack = Color(0xFFE4DFD6);
+  static const Color lightBorder = Color(0xFFE3DED5);
+  static const Color lightTextPrimary = Color(0xFF232220);
+  static const Color lightTextSecondary = Color(0xFF6E6A63);
+  static const Color lightTextMuted = Color(0xFF8B867E);
+  static const Color lightSwitchThumb = Color(0xFFC5C0B8);
+  static const Color lightSwitchTrack = Color(0xFFE3DED5);
 
   // ---------------------------------------------------------------------------
   // Neutral Slate & Gray Scale
@@ -214,33 +224,70 @@ class AppColors {
   static bool isDark(BuildContext context) =>
       Theme.of(context).brightness == Brightness.dark;
 
-  /// Context-aware Nestin Leaf Green brand accent (`#649330` Light / `#7CB342` Dark).
+  /// Context-aware Nestin Muted Sage brand accent (`#5F873E` Light / `#88B364` Dark).
   static Color primaryAdaptive(BuildContext context) =>
       isDark(context) ? primaryLight : primary;
 
   static Color rooAdaptive(BuildContext context) =>
-      isDark(context) ? roo : rooDark;
+      isDark(context) ? rooLight : roo;
 
   static Color scoutAdaptive(BuildContext context) =>
-      isDark(context) ? scout : scoutDark;
+      isDark(context) ? scoutLight : scout;
 
   static Color serenAdaptive(BuildContext context) =>
-      isDark(context) ? serenLight : serenDark;
+      isDark(context) ? serenLight : seren;
 
   static Color pippinAdaptive(BuildContext context) =>
-      isDark(context) ? pippin : pippinDark;
+      isDark(context) ? pippinLight : pippin;
 
   static Color twillAdaptive(BuildContext context) =>
-      isDark(context) ? twill : twillDark;
+      isDark(context) ? twillLight : twill;
 
   static Color echoAdaptive(BuildContext context) =>
-      isDark(context) ? echo : echoDark;
+      isDark(context) ? echoLight : echo;
 
   static Color skyAdaptive(BuildContext context) =>
       isDark(context) ? sky : skyDark;
 
+  /// Resolves the 1-Hero Color Rule card wash: pale pastel wash in Light Mode,
+  /// or `12%` of the bird's Dark Accent blended over `#222120` in Dark Mode.
+  static Color heroWash(
+    BuildContext context, {
+    required Color lightWash,
+    required Color darkAccent,
+  }) =>
+      isDark(context) ? Color.lerp(darkCard, darkAccent, 0.12)! : lightWash;
+
+  /// Resolves the hero wash for a bird domain accent color automatically.
+  static Color heroWashForAccent(BuildContext context, Color accent) {
+    if (accent == roo || accent == rooLight || accent == rooDark) {
+      return heroWash(context, lightWash: rooWash, darkAccent: rooLight);
+    }
+    if (accent == scout || accent == scoutLight || accent == scoutDark) {
+      return heroWash(context, lightWash: scoutWash, darkAccent: scoutLight);
+    }
+    if (accent == seren || accent == serenLight || accent == serenDark) {
+      return heroWash(context, lightWash: serenWash, darkAccent: serenLight);
+    }
+    if (accent == pippin || accent == pippinLight || accent == pippinDark) {
+      return heroWash(context, lightWash: pippinWash, darkAccent: pippinLight);
+    }
+    if (accent == twill || accent == twillLight || accent == twillDark) {
+      return heroWash(context, lightWash: twillWash, darkAccent: twillLight);
+    }
+    if (accent == echo || accent == echoLight || accent == echoDark) {
+      return heroWash(context, lightWash: echoWash, darkAccent: echoLight);
+    }
+    return isDark(context)
+        ? Color.lerp(darkCard, accent, 0.12)!
+        : Color.lerp(lightCard, accent, 0.10)!;
+  }
+
   static Color scaffoldBg(BuildContext context) =>
       isDark(context) ? darkBg : lightBg;
+
+  static Color dockSurface(BuildContext context) =>
+      isDark(context) ? darkDock : lightDock;
 
   static Color recessedSurface(BuildContext context) =>
       isDark(context) ? darkRecessed : lightRecessed;
