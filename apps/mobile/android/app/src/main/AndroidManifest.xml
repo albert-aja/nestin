@@ -149,6 +149,27 @@
             </intent-filter>
         </receiver>
 
+        <!-- Roo Exact Alarm & Custom Timer Lock-Screen Receiver -->
+        <receiver
+            android:name=".NestinAlarmTimerReceiver"
+            android:enabled="true"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+                <action android:name="com.nestin.app.ACTION_ALARM_TRIGGER" />
+                <action android:name="com.nestin.app.ACTION_TIMER_TRIGGER" />
+                <action android:name="com.nestin.app.ACTION_ALARM_SNOOZE" />
+                <action android:name="com.nestin.app.ACTION_ALARM_DISMISS" />
+                <action android:name="com.nestin.app.ACTION_TIMER_ADD_1M" />
+                <action android:name="com.nestin.app.ACTION_TIMER_STOP" />
+                <action android:name="com.nestin.app.ACTION_TIMER_PAUSE_RESUME" />
+                <action android:name="com.nestin.app.ACTION_POMODORO_PAUSE_RESUME" />
+                <action android:name="com.nestin.app.ACTION_POMODORO_SKIP" />
+                <action android:name="com.nestin.app.ACTION_POMODORO_STOP" />
+            </intent-filter>
+        </receiver>
+
         <!-- Roo Digital Discipline Intervention Shield Activity -->
         <activity
             android:name=".NestinShieldActivity"

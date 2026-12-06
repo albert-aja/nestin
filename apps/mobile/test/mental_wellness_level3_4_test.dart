@@ -16,8 +16,14 @@ import 'package:nestin/providers/journal_provider.dart';
 import 'package:nestin/providers/routine_provider.dart';
 import 'package:nestin/providers/settings_provider.dart';
 import 'package:nestin/ui/screens/journal/timeline_screen.dart';
+import 'package:nestin/ui/screens/seren/comfort_and_habits_screen.dart';
 import 'package:nestin/ui/screens/seren/mental_wellness_screen.dart';
 import 'package:nestin/ui/widgets/security_pin_gate_sheet.dart';
+
+Future<void> _pumpStarry(WidgetTester tester) async {
+  await tester.pump();
+  await tester.pump(const Duration(milliseconds: 350));
+}
 
 Future<StorageService> _initFreshStorage() async {
   SharedPreferences.setMockInitialValues({});
@@ -428,31 +434,32 @@ void main() {
             home: const MentalWellnessScreen(initialLayer: 1),
           ),
         );
-        await tester.pumpAndSettle();
+        await _pumpStarry(tester);
 
-        await _scrollMainAndTap(
-          tester,
+        await tester.tap(
           find.byKey(const Key('mw_l4_open_crisis_bridge_btn')),
         );
+        await _pumpStarry(tester);
         expect(find.byType(SecurityPinGateSheet), findsNothing);
         expect(find.byKey(const Key('mw_l4_crisis_sheet')), findsOneWidget);
 
         // Switch to US region -> verifies 988 lifeline appears
-        await _ensureVisibleAndTap(
-          tester,
-          find.byKey(const Key('mw_l4_region_us')),
-        );
+        await tester.ensureVisible(find.byKey(const Key('mw_l4_region_us')));
+        await _pumpStarry(tester);
+        await tester.tap(find.byKey(const Key('mw_l4_region_us')));
+        await _pumpStarry(tester);
         expect(find.text('988 Suicide & Crisis Lifeline'), findsOneWidget);
 
         // Switch to ID region -> call 119 launches tel:119
-        await _ensureVisibleAndTap(
-          tester,
-          find.byKey(const Key('mw_l4_region_id')),
-        );
-        await _ensureVisibleAndTap(
-          tester,
-          find.byKey(const Key('mw_l4_call_crisis_id_sehat_jiwa')),
-        );
+        await tester.ensureVisible(find.byKey(const Key('mw_l4_region_id')));
+        await _pumpStarry(tester);
+        await tester.tap(find.byKey(const Key('mw_l4_region_id')));
+        await _pumpStarry(tester);
+        final call119 = find.byKey(const Key('mw_l4_call_crisis_id_sehat_jiwa'));
+        await tester.ensureVisible(call119);
+        await _pumpStarry(tester);
+        await tester.tap(call119);
+        await _pumpStarry(tester);
         expect(
           capturedChannelCalls.any(
             (c) =>
@@ -483,10 +490,16 @@ void main() {
             journal: journal,
             btc: btc,
             routines: routines,
-            home: const MentalWellnessScreen(initialLayer: 3),
+            home: const ComfortAndHabitsScreen(initialTabIndex: 1),
           ),
         );
         await tester.pumpAndSettle();
+
+        // All 7 guides collapsed cleanly behind one row
+        expect(
+          find.byKey(const Key('mw_l3_quick_guide_guide_stress')),
+          findsNothing,
+        );
 
         await _scrollMainAndTap(
           tester,
@@ -586,13 +599,17 @@ void main() {
             journal: journal,
             btc: btc,
             routines: routines,
-            home: const MentalWellnessScreen(initialLayer: 3),
+            home: const ComfortAndHabitsScreen(initialTabIndex: 1),
           ),
         );
         await tester.pumpAndSettle();
 
-        // Toggle seeded Healthy Living goal (`HL-07`)
+        // Open Wellbeing Intentions sheet & toggle goal (`HL-07`)
         await _scrollMainAndTap(
+          tester,
+          find.byKey(const Key('ch_row_wellbeing_intentions')),
+        );
+        await _ensureVisibleAndTap(
           tester,
           find.byKey(const Key('mw_hl_goal_hl_goal_outdoors')),
         );
@@ -604,7 +621,7 @@ void main() {
         );
 
         // Add custom Healthy Living goal
-        await _scrollMainAndTap(
+        await _ensureVisibleAndTap(
           tester,
           find.byKey(const Key('mw_hl_add_wellbeing_goal_btn')),
         );
@@ -619,15 +636,19 @@ void main() {
           isTrue,
         );
 
+        // Close Wellbeing Intentions sheet
+        await tester.tap(find.byIcon(Icons.close_rounded).last);
+        await tester.pumpAndSettle();
+
         // Enable DiaryLock -> privacy sheet must gate behind SecurityPinGateSheet
         await settings.setSecurityPin('2468');
         await settings.toggleDiaryLock(true);
         await tester.pumpAndSettle();
 
-        await _scrollMainAndTap(
-          tester,
+        await tester.tap(
           find.byKey(const Key('mw_l3_open_privacy_controls_btn')),
         );
+        await tester.pumpAndSettle();
         expect(find.byType(SecurityPinGateSheet), findsOneWidget);
         Navigator.of(tester.element(find.byType(SecurityPinGateSheet))).pop();
         await tester.pumpAndSettle();
@@ -636,10 +657,10 @@ void main() {
         settings.unlockDiary();
         await tester.pumpAndSettle();
 
-        await _scrollMainAndTap(
-          tester,
+        await tester.tap(
           find.byKey(const Key('mw_l3_open_privacy_controls_btn')),
         );
+        await tester.pumpAndSettle();
         expect(find.byKey(const Key('mw_l3_privacy_sheet')), findsOneWidget);
 
         // Granular delete trigger reflection

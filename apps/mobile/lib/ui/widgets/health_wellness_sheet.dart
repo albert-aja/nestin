@@ -1,7 +1,5 @@
-import 'dart:async';
 import 'dart:math';
 import 'package:material_ui/material_ui.dart';
-import 'package:flutter/services.dart';
 import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
 import '../../core/l10n/app_localizations.dart';
@@ -11,6 +9,7 @@ import '../../data/models/vital_log.dart';
 import '../../providers/health_wellness_provider.dart';
 import '../../providers/hydration_provider.dart';
 import '../../providers/wearable_provider.dart';
+import '../screens/seren/seren_breathing_screen.dart';
 import 'sleep_cycle_sheet.dart';
 
 class HealthWellnessSheet extends StatefulWidget {
@@ -49,14 +48,8 @@ class _HealthWellnessSheetState extends State<HealthWellnessSheet>
   int? _selectedStepDayIndex;
   int? _selectedSleepDayIndex;
 
-  // Guided breathing timer state
-  Timer? _breathingTimer;
-  bool _isBreathingActive = false;
-  bool _useBoxBreathing = false; // false = 4-7-8, true = 4-4-4-4
-  int _phaseIndex = 0; // 0: inhale, 1: hold1, 2: exhale, 3: hold2
-  int _phaseSecondsRemaining = 4;
-  int _totalBreathingSeconds = 0;
-  int _completedCycles = 0;
+  // Selected guided breathing preset for launching SerenBreathingScreen
+  String _selectedBreathingSessionId = 'breath_478';
 
   @override
   void initState() {
@@ -70,7 +63,6 @@ class _HealthWellnessSheetState extends State<HealthWellnessSheet>
 
   @override
   void dispose() {
-    _breathingTimer?.cancel();
     _tabController.dispose();
     super.dispose();
   }
@@ -92,112 +84,6 @@ class _HealthWellnessSheetState extends State<HealthWellnessSheet>
         return l10n.tr('stress');
       default:
         return factor;
-    }
-  }
-
-  List<({String label, int seconds, double scale})> _patternFor(
-      BuildContext context) {
-    final l10n = context.l10n;
-    if (_useBoxBreathing) {
-      return [
-        (
-          label: l10n.tr('inhale_gently'),
-          seconds: 4,
-          scale: 1.25,
-        ),
-        (
-          label: l10n.tr('hold_softly'),
-          seconds: 4,
-          scale: 1.25,
-        ),
-        (
-          label: l10n.tr('exhale_slowly'),
-          seconds: 4,
-          scale: 0.80,
-        ),
-        (
-          label: l10n.tr('rest_calmly'),
-          seconds: 4,
-          scale: 0.80,
-        ),
-      ];
-    }
-    return [
-      (
-        label: l10n.tr('inhale_nose'),
-        seconds: 4,
-        scale: 1.25,
-      ),
-      (
-        label: l10n.tr('hold_breath'),
-        seconds: 7,
-        scale: 1.25,
-      ),
-      (
-        label: l10n.tr('exhale_mouth'),
-        seconds: 8,
-        scale: 0.80,
-      ),
-    ];
-  }
-
-  void _startBreathingSession() {
-    _breathingTimer?.cancel();
-    HapticFeedback.mediumImpact();
-    final initialPattern = _patternFor(context);
-    setState(() {
-      _isBreathingActive = true;
-      _phaseIndex = 0;
-      _phaseSecondsRemaining = initialPattern[0].seconds;
-      _totalBreathingSeconds = 0;
-      _completedCycles = 0;
-    });
-
-    _breathingTimer = Timer.periodic(const Duration(seconds: 1), (_) {
-      if (!mounted || !_isBreathingActive) return;
-      setState(() {
-        _totalBreathingSeconds++;
-        if (_phaseSecondsRemaining > 1) {
-          _phaseSecondsRemaining--;
-        } else {
-          final pattern = _patternFor(context);
-          _phaseIndex = (_phaseIndex + 1) % pattern.length;
-          if (_phaseIndex == 0) {
-            _completedCycles++;
-          }
-          _phaseSecondsRemaining = pattern[_phaseIndex].seconds;
-          HapticFeedback.lightImpact();
-        }
-      });
-    });
-  }
-
-  Future<void> _stopBreathingSession(HealthWellnessProvider provider) async {
-    final l10n = context.l10n;
-    _breathingTimer?.cancel();
-    _breathingTimer = null;
-
-    final elapsed = _totalBreathingSeconds;
-    final pattern = _patternFor(context);
-    setState(() {
-      _isBreathingActive = false;
-      _phaseIndex = 0;
-      _phaseSecondsRemaining = pattern[0].seconds;
-    });
-
-    if (elapsed >= 20) {
-      final loggedMinutes = max(1, (elapsed / 60.0).round());
-      await provider.addMindfulMinutes(loggedMinutes);
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(
-              l10n.tr('seren_logged_mindful_minute_cycles', {'loggedMinutes': loggedMinutes, 'loggedMinutes_s': loggedMinutes > 1 ? 's' : '', '_completedCycles': _completedCycles}),
-            ),
-            behavior: SnackBarBehavior.floating,
-          ),
-        );
-      }
     }
   }
 
@@ -1587,186 +1473,134 @@ class _HealthWellnessSheetState extends State<HealthWellnessSheet>
       BuildContext context, HealthWellnessProvider provider) {
     final l10n = context.l10n;
     final today = provider.todayActivity;
-    final pattern = _patternFor(context);
-    final currentPhase = pattern[_phaseIndex % pattern.length];
-    final isDark = AppColors.isDark(context);
-    final serenAccent =
-        AppColors.adaptive(context, dark: _serenLight, light: _serenPurple);
-    final emeraldAccent = AppColors.adaptive(
-      context,
-      dark: _emerald,
-      light: AppColors.pippinDark,
-    );
+    final serenAccent = AppColors.serenAdaptive(context);
+    final emeraldAccent = AppColors.sageAdaptive(context);
+    final isBox = _selectedBreathingSessionId == 'breath_box';
+    final isCoherent = _selectedBreathingSessionId == 'breath_slow';
 
     return ListView(
       children: [
         // Breathing Pattern Switcher
-        Row(
+        Wrap(
+          spacing: 8,
+          runSpacing: 8,
           children: [
-            Expanded(
-              child: ChoiceChip(
-                label: Text(
-                    l10n.tr('k_4_7_8_calm_sleep')),
-                selected: !_useBoxBreathing,
-                selectedColor:
-                    _serenPurple.withValues(alpha: isDark ? 0.3 : 0.14),
-                backgroundColor: AppColors.elevatedSurface(context),
-                labelStyle: TextStyle(
-                  fontSize: 12,
-                  fontWeight: FontWeight.w700,
-                  color: !_useBoxBreathing
-                      ? serenAccent
-                      : AppColors.textSecondary(context),
-                ),
-                onSelected: _isBreathingActive
-                    ? null
-                    : (_) => setState(() {
-                          _useBoxBreathing = false;
-                          _phaseIndex = 0;
-                          _phaseSecondsRemaining = 4;
-                        }),
+            ChoiceChip(
+              label: Text(l10n.tr('k_4_7_8_calm_sleep')),
+              selected: _selectedBreathingSessionId == 'breath_478',
+              selectedColor: serenAccent,
+              side: BorderSide.none,
+              labelStyle: TextStyle(
+                fontSize: 12,
+                fontWeight: FontWeight.w600,
+                color: _selectedBreathingSessionId == 'breath_478'
+                    ? Colors.white
+                    : AppColors.textPrimary(context),
               ),
+              onSelected: (_) =>
+                  setState(() => _selectedBreathingSessionId = 'breath_478'),
             ),
-            const SizedBox(width: 8),
-            Expanded(
-              child: ChoiceChip(
-                label: Text(
-                    l10n.tr('box_focus_4_4_4_4')),
-                selected: _useBoxBreathing,
-                selectedColor:
-                    _serenPurple.withValues(alpha: isDark ? 0.3 : 0.14),
-                backgroundColor: AppColors.elevatedSurface(context),
-                labelStyle: TextStyle(
-                  fontSize: 12,
-                  fontWeight: FontWeight.w700,
-                  color: _useBoxBreathing
-                      ? serenAccent
-                      : AppColors.textSecondary(context),
-                ),
-                onSelected: _isBreathingActive
-                    ? null
-                    : (_) => setState(() {
-                          _useBoxBreathing = true;
-                          _phaseIndex = 0;
-                          _phaseSecondsRemaining = 4;
-                        }),
+            ChoiceChip(
+              label: Text(l10n.tr('box_focus_4_4_4_4')),
+              selected: isBox,
+              selectedColor: serenAccent,
+              side: BorderSide.none,
+              labelStyle: TextStyle(
+                fontSize: 12,
+                fontWeight: FontWeight.w600,
+                color: isBox ? Colors.white : AppColors.textPrimary(context),
               ),
+              onSelected: (_) =>
+                  setState(() => _selectedBreathingSessionId = 'breath_box'),
+            ),
+            ChoiceChip(
+              label: Text(l10n.tr('mw_breath_coherent_label')),
+              selected: isCoherent,
+              selectedColor: serenAccent,
+              side: BorderSide.none,
+              labelStyle: TextStyle(
+                fontSize: 12,
+                fontWeight: FontWeight.w600,
+                color:
+                    isCoherent ? Colors.white : AppColors.textPrimary(context),
+              ),
+              onSelected: (_) =>
+                  setState(() => _selectedBreathingSessionId = 'breath_slow'),
             ),
           ],
         ),
-        const SizedBox(height: 18),
+        const SizedBox(height: 16),
 
-        // Animated Breathing Circle Card
+        // Unified Seren Breathing Studio Launcher Card
         Container(
-          padding: const EdgeInsets.symmetric(vertical: 28, horizontal: 16),
+          padding: const EdgeInsets.symmetric(vertical: 26, horizontal: 18),
           decoration: BoxDecoration(
-            color: AppColors.elevatedSurface(context),
+            color: AppColors.heroWashForAccent(context, AppColors.seren),
             borderRadius: BorderRadius.circular(20),
-            border: Border.all(
-              color:
-                  _isBreathingActive ? _serenPurple : AppColors.border(context),
-            ),
           ),
           child: Column(
             children: [
-              AnimatedScale(
-                scale: _isBreathingActive ? currentPhase.scale : 1.0,
-                duration: const Duration(milliseconds: 900),
-                curve: Curves.easeInOut,
-                child: Container(
-                  width: 126,
-                  height: 126,
-                  decoration: BoxDecoration(
-                    shape: BoxShape.circle,
-                    gradient: RadialGradient(
-                      colors: [
-                        _serenPurple.withValues(alpha: isDark ? 0.55 : 0.25),
-                        _serenPurple.withValues(alpha: isDark ? 0.15 : 0.08),
-                      ],
-                    ),
-                    border: Border.all(
-                      color: serenAccent,
-                      width: 2.5,
-                    ),
-                  ),
-                  child: Column(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      Text(
-                        _isBreathingActive ? '$_phaseSecondsRemaining' : '🌿',
-                        style: TextStyle(
-                          fontSize: 30,
-                          fontWeight: FontWeight.w900,
-                          color: AppColors.adaptive(
-                            context,
-                            dark: Colors.white,
-                            light: AppColors.violetMidnight,
-                          ),
-                        ),
-                      ),
-                      const SizedBox(height: 4),
-                      Text(
-                        _isBreathingActive
-                            ? currentPhase.label
-                            : l10n.tr('ready_to_breathe'),
-                        textAlign: TextAlign.center,
-                        style: TextStyle(
-                          fontSize: 11,
-                          fontWeight: FontWeight.w700,
-                          color: AppColors.adaptive(
-                            context,
-                            dark: Colors.white,
-                            light: AppColors.violetMidnight,
-                          ),
-                        ),
-                      ),
-                    ],
+              SizedBox(
+                width: 88,
+                height: 88,
+                child: Image.asset(
+                  'assets/mascots/sprites/seren/peace.png',
+                  fit: BoxFit.contain,
+                  errorBuilder: (_, _, _) => Icon(
+                    Icons.air_rounded,
+                    size: 44,
+                    color: serenAccent,
                   ),
                 ),
               ),
-              const SizedBox(height: 28),
-              if (_isBreathingActive)
-                Text(
-                  l10n.tr('cycle_s_elapsed', {'completedCycles_1': _completedCycles + 1, 'totalBreathingSeconds': _totalBreathingSeconds}),
-                  style: TextStyle(
-                      fontSize: 12, color: AppColors.textSecondary(context)),
-                )
-              else
-                Text(
-                  _useBoxBreathing
-                      ? l10n.tr('inhale_4s_hold_4s_exhale_4s')
-                      : l10n.tr('inhale_4s_hold_7s_exhale_8s'),
-                  style: TextStyle(
-                      fontSize: 11, color: AppColors.textSecondary(context)),
+              const SizedBox(height: 12),
+              Text(
+                l10n.tr('seren_breathing_studio_title'),
+                textAlign: TextAlign.center,
+                style: TextStyle(
+                  fontSize: 17,
+                  fontWeight: FontWeight.w600,
+                  color: AppColors.textPrimary(context),
                 ),
-              const SizedBox(height: 16),
+              ),
+              const SizedBox(height: 6),
+              Text(
+                isBox
+                    ? l10n.tr('inhale_4s_hold_4s_exhale_4s')
+                    : (isCoherent
+                        ? l10n.tr('seren_guided_slow_breath_sub')
+                        : l10n.tr('inhale_4s_hold_7s_exhale_8s')),
+                textAlign: TextAlign.center,
+                style: TextStyle(
+                  fontSize: 12,
+                  color: AppColors.textSecondary(context),
+                ),
+              ),
+              const SizedBox(height: 18),
               SizedBox(
                 width: double.infinity,
-                child: ElevatedButton.icon(
-                  onPressed: () {
-                    if (_isBreathingActive) {
-                      _stopBreathingSession(provider);
-                    } else {
-                      _startBreathingSession();
-                    }
-                  },
-                  icon: Icon(_isBreathingActive
-                      ? Icons.stop_circle_rounded
-                      : Icons.play_arrow_rounded),
-                  label: Text(
-                    _isBreathingActive
-                        ? l10n.tr('stop_save_mindful_minutes')
-                        : l10n.tr('start_guided_breathing'),
-                    style: const TextStyle(
-                        fontSize: 13, fontWeight: FontWeight.w800),
+                child: FilledButton.icon(
+                  key: const Key('health_sheet_open_breathing_studio_btn'),
+                  onPressed: () => SerenBreathingScreen.open(
+                    context,
+                    initialSessionId: _selectedBreathingSessionId,
+                    autoStart: true,
                   ),
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor:
-                        _isBreathingActive ? AppColors.error : _serenPurple,
+                  icon: const Icon(Icons.play_arrow_rounded),
+                  label: Text(
+                    l10n.tr('start_guided_breathing'),
+                    style: const TextStyle(
+                      fontSize: 13.5,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                  style: FilledButton.styleFrom(
+                    backgroundColor: serenAccent,
                     foregroundColor: Colors.white,
-                    padding: const EdgeInsets.symmetric(vertical: 13),
+                    minimumSize: const Size(48, 48),
                     shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(12)),
+                      borderRadius: BorderRadius.circular(999),
+                    ),
                   ),
                 ),
               ),
@@ -1779,9 +1613,8 @@ class _HealthWellnessSheetState extends State<HealthWellnessSheet>
         Container(
           padding: const EdgeInsets.all(14),
           decoration: BoxDecoration(
-            color: AppColors.elevatedSurface(context),
+            color: AppColors.recessedSurface(context),
             borderRadius: BorderRadius.circular(16),
-            border: Border.all(color: AppColors.border(context)),
           ),
           child: Row(
             children: [
@@ -1790,22 +1623,25 @@ class _HealthWellnessSheetState extends State<HealthWellnessSheet>
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      l10n.tr('mindful_minutes_m', {'today_mindfulMinutes': today.mindfulMinutes, 'today_mindfulMinutesGoal': today.mindfulMinutesGoal}),
+                      l10n.tr('mindful_minutes_m', {
+                        'today_mindfulMinutes': today.mindfulMinutes,
+                        'today_mindfulMinutesGoal': today.mindfulMinutesGoal,
+                      }),
                       style: TextStyle(
                         fontSize: 13,
-                        fontWeight: FontWeight.w700,
+                        fontWeight: FontWeight.w600,
                         color: AppColors.textPrimary(context),
                       ),
                     ),
                     const SizedBox(height: 6),
                     ClipRRect(
-                      borderRadius: BorderRadius.circular(4),
+                      borderRadius: BorderRadius.circular(999),
                       child: LinearProgressIndicator(
                         value: today.mindfulProgress,
-                        minHeight: 6,
+                        minHeight: 4,
                         backgroundColor: AppColors.trackSurface(context),
                         valueColor: AlwaysStoppedAnimation<Color>(
-                          today.isMindfulGoalMet ? emeraldAccent : _serenPurple,
+                          today.isMindfulGoalMet ? emeraldAccent : serenAccent,
                         ),
                       ),
                     ),
@@ -1813,11 +1649,15 @@ class _HealthWellnessSheetState extends State<HealthWellnessSheet>
                 ),
               ),
               const SizedBox(width: 12),
-              OutlinedButton(
+              TextButton(
                 onPressed: () => provider.addMindfulMinutes(5),
-                style: OutlinedButton.styleFrom(
-                  foregroundColor: serenAccent,
-                  side: BorderSide(color: _serenPurple.withValues(alpha: 0.5)),
+                style: TextButton.styleFrom(
+                  backgroundColor: serenAccent.withValues(alpha: 0.14),
+                  foregroundColor: AppColors.textPrimary(context),
+                  minimumSize: const Size(48, 44),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(999),
+                  ),
                 ),
                 child: Text(l10n.tr('k_5m_calm')),
               ),

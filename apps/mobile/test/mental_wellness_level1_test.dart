@@ -6,10 +6,13 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:nestin/core/l10n/app_language.dart';
 import 'package:nestin/core/l10n/app_localizations.dart';
 import 'package:nestin/core/l10n/app_translations.dart';
+import 'package:nestin/core/theme/app_colors.dart';
 import 'package:nestin/core/theme/app_theme.dart';
 import 'package:nestin/data/models/mental_wellness_models.dart';
+import 'package:nestin/data/services/ambient_sound_service.dart';
 import 'package:nestin/data/services/device_control_service.dart';
 import 'package:nestin/data/services/notification_service.dart';
+import 'package:nestin/data/services/seren_tts_service.dart';
 import 'package:nestin/data/services/storage_service.dart';
 import 'package:nestin/providers/break_the_cycle_provider.dart';
 import 'package:nestin/providers/collection_provider.dart';
@@ -18,12 +21,43 @@ import 'package:nestin/providers/hydration_provider.dart';
 import 'package:nestin/providers/journal_provider.dart';
 import 'package:nestin/providers/note_provider.dart';
 import 'package:nestin/providers/reminder_provider.dart';
+import 'package:nestin/providers/seren_relaxation_provider.dart';
 import 'package:nestin/providers/settings_provider.dart';
 import 'package:nestin/providers/task_provider.dart';
+import 'package:nestin/ui/screens/seren/comfort_and_habits_screen.dart';
 import 'package:nestin/ui/screens/seren/mental_wellness_screen.dart';
 import 'package:nestin/ui/widgets/quick_capture_sheet.dart';
+import 'package:nestin/ui/widgets/security_pin_gate_sheet.dart';
 import 'package:nestin/ui/widgets/seren_wellness_summary_card.dart';
 import 'package:nestin/ui/widgets/seren/mindful_app_pause_dialog.dart';
+
+class _NoopAmbientSoundService extends AmbientSoundService {
+  @override
+  Future<void> syncMixerTracks(
+    tracks, {
+    required double masterVolume,
+    required bool shouldPlay,
+    double duckFactor = 1.0,
+    double fadeMultiplier = 1.0,
+  }) async {}
+
+  @override
+  Future<void> pauseMixer() async {}
+
+  @override
+  Future<void> stopMixer() async {}
+
+  @override
+  Future<void> play(AmbientSoundType soundType, {double? volume}) async {}
+
+  @override
+  Future<void> stop() async {}
+}
+
+Future<void> _pumpStarry(WidgetTester tester) async {
+  await tester.pump();
+  await tester.pump(const Duration(milliseconds: 350));
+}
 
 Future<StorageService> _initFreshStorage() async {
   SharedPreferences.setMockInitialValues({});
@@ -35,7 +69,9 @@ Widget _wrapWithApp({
   required BreakTheCycleProvider btc,
   required SettingsProvider settings,
   required JournalProvider journal,
+  SerenRelaxationProvider? seren,
   ThemeMode? themeMode,
+  bool disableAnimations = false,
   required Widget child,
 }) {
   return MultiProvider(
@@ -44,6 +80,8 @@ Widget _wrapWithApp({
       ChangeNotifierProvider<SettingsProvider>.value(value: settings),
       ChangeNotifierProvider<BreakTheCycleProvider>.value(value: btc),
       ChangeNotifierProvider<JournalProvider>.value(value: journal),
+      if (seren != null)
+        ChangeNotifierProvider<SerenRelaxationProvider>.value(value: seren),
       ChangeNotifierProvider<HydrationProvider>(
         create: (_) => HydrationProvider(storage, NotificationService()),
       ),
@@ -64,14 +102,20 @@ Widget _wrapWithApp({
       ),
     ],
     child: Consumer<SettingsProvider>(
-      builder: (_, s, _) => MaterialApp(
-        theme: AppTheme.lightTheme,
-        darkTheme: AppTheme.darkTheme,
-        themeMode: themeMode ?? s.themeMode,
-        locale: s.locale,
-        supportedLocales: AppLocalizations.supportedLocales,
-        localizationsDelegates: AppLocalizations.localizationsDelegates,
-        home: child,
+      builder: (_, s, _) => MediaQuery(
+        data: MediaQueryData(
+          size: const Size(800, 600),
+          disableAnimations: disableAnimations,
+        ),
+        child: MaterialApp(
+          theme: AppTheme.lightTheme,
+          darkTheme: AppTheme.darkTheme,
+          themeMode: themeMode ?? s.themeMode,
+          locale: s.locale,
+          supportedLocales: AppLocalizations.supportedLocales,
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          home: child,
+        ),
       ),
     ),
   );
@@ -296,6 +340,7 @@ void main() {
           .where((k) =>
               k.startsWith('mw_') ||
               k.startsWith('btc_') ||
+              k.startsWith('ch_') ||
               k == 'qc_mental_aid' ||
               k == 'seren_summary_open_mental_wellness' ||
               k.startsWith('explore_mw_'))
@@ -308,8 +353,8 @@ void main() {
     });
   });
 
-  group('MentalWellnessScreen, DiaryLockHelper & Entry Point Widget Tests', () {
-    testWidgets('Felt-state door -> Guided Support -> 5-4-3-2-1 Grounding flow completes cleanly',
+  group('MentalWellnessScreen, ComfortAndHabitsScreen & DiaryLockHelper Tests', () {
+    testWidgets('Starry Beat 1 -> Beat 2 -> 5-4-3-2-1 Grounding flow completes cleanly',
         (tester) async {
       await AppLocalizations.ensureDateFormatting();
       final storage = await _initFreshStorage();
@@ -326,25 +371,30 @@ void main() {
           child: const MentalWellnessScreen(),
         ),
       );
-      await tester.pumpAndSettle();
+      await _pumpStarry(tester);
 
-      // Open "I'm feeling overwhelmed"
+      // Tab-free starry-sky Beat 1
+      expect(find.byKey(const Key('mw_starry_beat_1')), findsOneWidget);
+      expect(find.byKey(const Key('mw_layer_chip_1')), findsNothing);
+
+      // Select "Overwhelmed or anxious" -> Beat 2
       await tester.tap(find.byKey(const Key('mw_felt_state_overwhelmed')));
-      await tester.pumpAndSettle();
+      await _pumpStarry(tester);
+      expect(find.byKey(const Key('mw_starry_beat_2')), findsOneWidget);
 
-      // Choose "Calm my body" -> opens 5-4-3-2-1 Grounding
-      await tester.tap(find.byKey(const Key('mw_bucket_calmBody')));
-      await tester.pumpAndSettle();
+      // Tap "5-4-3-2-1 Grounding" directly from Beat 2
+      await tester.tap(find.byKey(const Key('mw_action_grounding')));
+      await _pumpStarry(tester);
 
       expect(find.text('5-4-3-2-1 Sensory Grounding'), findsOneWidget);
 
       // Step through 5 -> 4 -> 3 -> 2 -> 1
       for (var i = 0; i < 4; i++) {
         await tester.tap(find.byKey(const Key('mw_grounding_next_btn')));
-        await tester.pumpAndSettle();
+        await _pumpStarry(tester);
       }
       await tester.tap(find.byKey(const Key('mw_grounding_complete_btn')));
-      await tester.pumpAndSettle();
+      await _pumpStarry(tester);
 
       expect(btc.qualitativeProgress.groundingSessionsCompletedCount, equals(1));
     });
@@ -364,12 +414,12 @@ void main() {
           btc: btc,
           settings: settings,
           journal: journal,
-          child: const MentalWellnessScreen(initialLayer: 2),
+          child: const ComfortAndHabitsScreen(initialTabIndex: 0),
         ),
       );
       await tester.pumpAndSettle();
 
-      // Open Let It Out
+      // Open Free-Write (Let It Out)
       final letItOutBtn = find.byKey(const Key('mw_open_let_it_out_btn'));
       await tester.ensureVisible(letItOutBtn);
       await tester.pumpAndSettle();
@@ -416,6 +466,7 @@ void main() {
       final btc = BreakTheCycleProvider(storage);
       final journal = JournalProvider(storage);
 
+      // 1. MentalWellnessScreen acute doors + Urge Surfing stay open; Read "My Why" gates
       await tester.pumpWidget(
         _wrapWithApp(
           storage: storage,
@@ -425,35 +476,84 @@ void main() {
           child: const MentalWellnessScreen(),
         ),
       );
-      await tester.pumpAndSettle();
+      await _pumpStarry(tester);
 
-      // Acute Immediate Urge Support & felt-state doors stay accessible
-      expect(
-        find.byKey(const Key('mw_immediate_urge_support_btn')),
-        findsOneWidget,
-      );
       expect(
         find.byKey(const Key('mw_felt_state_overwhelmed')),
         findsOneWidget,
       );
-
-      // Private BTC records are shielded until unlocked
-      final layer3Chip = find.byKey(const Key('mw_layer_chip_3'));
-      await tester.ensureVisible(layer3Chip);
-      await tester.pumpAndSettle();
-      await tester.tap(layer3Chip);
-      await tester.pumpAndSettle();
-      await tester.ensureVisible(
-        find.byKey(const Key('mw_btc_private_locked_card')),
-      );
       expect(
-        find.byKey(const Key('mw_btc_private_locked_card')),
+        find.byKey(const Key('mw_l4_open_crisis_bridge_btn')),
         findsOneWidget,
       );
+      await tester.tap(find.byKey(const Key('mw_felt_state_urge')));
+      await _pumpStarry(tester);
+      expect(
+        find.byKey(const Key('mw_immediate_urge_support_btn')),
+        findsOneWidget,
+      );
+      final myWhyBtn = find.byKey(const Key('mw_action_my_why'));
+      await tester.ensureVisible(myWhyBtn);
+      await _pumpStarry(tester);
+      await tester.tap(myWhyBtn);
+      await _pumpStarry(tester);
+      expect(find.byType(SecurityPinGateSheet), findsOneWidget);
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pump();
+
+      // 2. ComfortAndHabitsScreen private BTC rows gate while Mindful App Pause stays open
+      await tester.pumpWidget(
+        _wrapWithApp(
+          storage: storage,
+          btc: btc,
+          settings: settings,
+          journal: journal,
+          child: const ComfortAndHabitsScreen(initialTabIndex: 1),
+        ),
+      );
+      await tester.pumpAndSettle();
+
       expect(
         find.byKey(const Key('mw_btc_mindful_pause_switch')),
         findsOneWidget,
       );
+      final commitmentsRow = find.byKey(const Key('ch_row_btc_commitments'));
+      await tester.ensureVisible(commitmentsRow);
+      await tester.pumpAndSettle();
+      await tester.tap(commitmentsRow);
+      await tester.pumpAndSettle();
+      expect(find.byType(SecurityPinGateSheet), findsOneWidget);
+    });
+
+    testWidgets('MentalWellnessScreen honors reduced-motion static stars cleanly',
+        (tester) async {
+      await AppLocalizations.ensureDateFormatting();
+      final storage = await _initFreshStorage();
+      final settings = SettingsProvider(storage);
+      final btc = BreakTheCycleProvider(storage);
+      final journal = JournalProvider(storage);
+      final seren = SerenRelaxationProvider(
+        storage,
+        ambientSoundService: _NoopAmbientSoundService(),
+        ttsService: SerenTtsService(),
+      );
+      await seren.setLowMotionVisuals(true);
+      addTearDown(seren.dispose);
+
+      await tester.pumpWidget(
+        _wrapWithApp(
+          storage: storage,
+          btc: btc,
+          settings: settings,
+          journal: journal,
+          seren: seren,
+          disableAnimations: true,
+          child: const MentalWellnessScreen(),
+        ),
+      );
+      // Must settle cleanly with zero active infinite star tickers
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('mw_starry_sky_canvas')), findsOneWidget);
     });
 
     testWidgets('MindfulAppPauseDialog displays My Why and Continue/Step Back/Snooze',
@@ -535,7 +635,7 @@ void main() {
       final btc = BreakTheCycleProvider(storage);
       final journal = JournalProvider(storage);
 
-      // 1. MentalWellnessScreen in Bahasa Indonesia + Light theme
+      // 1. MentalWellnessScreen in Bahasa Indonesia + Light theme (stays restful night-sky)
       await tester.pumpWidget(
         _wrapWithApp(
           storage: storage,
@@ -546,9 +646,27 @@ void main() {
           child: const MentalWellnessScreen(),
         ),
       );
+      await _pumpStarry(tester);
+      final starryScaffold = tester.widget<Scaffold>(
+        find.byKey(const Key('mw_starry_scaffold')),
+      );
+      expect(starryScaffold.backgroundColor, AppColors.serenNightBottom);
+      expect(find.text('Ada apa? Aku di sini menemanimu.'), findsOneWidget);
+      expect(find.text('Kewalahan atau cemas'), findsOneWidget);
+
+      // 2. ComfortAndHabitsScreen in Bahasa Indonesia + Light theme
+      await tester.pumpWidget(
+        _wrapWithApp(
+          storage: storage,
+          btc: btc,
+          settings: settings,
+          journal: journal,
+          themeMode: ThemeMode.light,
+          child: const ComfortAndHabitsScreen(),
+        ),
+      );
       await tester.pumpAndSettle();
-      expect(find.text('Dukungan Kesehatan Mental'), findsOneWidget);
-      expect(find.text('Saya merasa kewalahan'), findsOneWidget);
+      expect(find.text('Ketenangan & Kebiasaan'), findsOneWidget);
 
       // 2. QuickCaptureSheet entry chip
       await tester.pumpWidget(

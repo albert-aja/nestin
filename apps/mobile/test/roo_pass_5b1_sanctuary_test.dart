@@ -81,16 +81,30 @@ class _NoopNotificationService implements NotificationService {
   @override
   Future<void> scheduleAlarmNotification({
     required int id,
+    String? alarmId,
     required String title,
     required String body,
     required DateTime scheduledDate,
+    bool hasChallenge = false,
+    bool canSnooze = true,
+    int snoozeMinutes = 5,
+    String? snoozeLabel,
+    String? dismissLabel,
+    String? solveLabel,
   }) async {}
 
   @override
   Future<void> showAlarmNotification({
     required int id,
+    String? alarmId,
     required String title,
     required String body,
+    bool hasChallenge = false,
+    bool canSnooze = true,
+    int snoozeMinutes = 5,
+    String? snoozeLabel,
+    String? dismissLabel,
+    String? solveLabel,
   }) async {}
 
   @override
@@ -266,8 +280,9 @@ void main() {
         find.byKey(const Key('active_alarm_seren_caption_pill')),
         findsOneWidget,
       );
-      // Shrinking snooze: snoozeCount=1 of base 10 -> next is 5 mins
-      expect(find.text('Snooze for 5 mins'), findsOneWidget);
+      // Shrinking snooze: snoozeCount=1 of base 10 -> next is 5m on Gesture Orb side cues
+      expect(find.text('← Snooze 5m'), findsOneWidget);
+      expect(find.text('Snooze 5m →'), findsOneWidget);
       expect(tester.takeException(), isNull);
 
       // Unmount ActiveAlarmScreen -> clears lock-screen flag back to false

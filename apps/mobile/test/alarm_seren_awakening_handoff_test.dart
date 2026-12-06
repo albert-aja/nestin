@@ -14,6 +14,7 @@ import 'package:nestin/data/services/audio_service.dart';
 import 'package:nestin/data/services/notification_service.dart';
 import 'package:nestin/data/services/seren_tts_service.dart';
 import 'package:nestin/data/services/storage_service.dart';
+import 'package:nestin/data/services/widget_sync_service.dart';
 import 'package:nestin/providers/alarm_provider.dart';
 import 'package:nestin/providers/seren_relaxation_provider.dart';
 import 'package:nestin/providers/settings_provider.dart';
@@ -53,16 +54,30 @@ class _FakeNotificationService implements NotificationService {
   @override
   Future<void> scheduleAlarmNotification({
     required int id,
+    String? alarmId,
     required String title,
     required String body,
     required DateTime scheduledDate,
+    bool hasChallenge = false,
+    bool canSnooze = true,
+    int snoozeMinutes = 5,
+    String? snoozeLabel,
+    String? dismissLabel,
+    String? solveLabel,
   }) async {}
 
   @override
   Future<void> showAlarmNotification({
     required int id,
+    String? alarmId,
     required String title,
     required String body,
+    bool hasChallenge = false,
+    bool canSnooze = true,
+    int snoozeMinutes = 5,
+    String? snoozeLabel,
+    String? dismissLabel,
+    String? solveLabel,
   }) async {}
 
   @override
@@ -132,6 +147,10 @@ void main() {
     late SerenRelaxationProvider serenProvider;
 
     setUp(() async {
+      WidgetSyncService.instance.methodInvoker = (method, args) async {
+        if (method == 'consumeInitialRingingLaunch') return null;
+        return true;
+      };
       SharedPreferences.setMockInitialValues({});
       final prefs = await SharedPreferences.getInstance();
       storage = StorageService(prefs);
@@ -150,6 +169,8 @@ void main() {
     });
 
     tearDown(() {
+      WidgetSyncService.instance.methodInvoker = null;
+      alarmProvider.dispose();
       serenProvider.dispose();
     });
 
@@ -248,11 +269,11 @@ void main() {
     });
 
     testWidgets(
-        'ActiveAlarmScreen renders Bahasa Indonesia handoff chips and launches Seren soundscape on dismiss',
+        'ActiveAlarmScreen omits selector box when Off, shows quiet ID Seren caption when enabled, and launches Seren soundscape on orb slide-up',
         (tester) async {
       final now = DateTime.now();
-      final alarm = Alarm(
-        id: 'alarm_ui_id',
+      final alarmNone = Alarm(
+        id: 'alarm_ui_none',
         title: 'Bangun Pagi',
         hour: 6,
         minute: 30,
@@ -267,8 +288,6 @@ void main() {
         createdAt: now,
         updatedAt: now,
       );
-      await alarmProvider.addAlarm(alarm);
-      await alarmProvider.triggerAlarm(alarm);
 
       await tester.pumpWidget(
         MultiProvider(
@@ -281,29 +300,52 @@ void main() {
             locale: const Locale('id'),
             supportedLocales: AppLocalizations.supportedLocales,
             localizationsDelegates: AppLocalizations.localizationsDelegates,
-            home: ActiveAlarmScreen(alarm: alarm),
+            home: ActiveAlarmScreen(alarm: alarmNone),
+          ),
+        ),
+      );
+      await tester.pump();
+      expect(
+        find.byKey(const Key('active_alarm_seren_caption_pill')),
+        findsNothing,
+      );
+
+      final alarmSoundscape = alarmNone.copyWith(
+        id: 'alarm_ui_id',
+        serenAwakeningHandoff:
+            SerenAwakeningHandoffMode.peacefulMorningSoundscape,
+      );
+      await alarmProvider.addAlarm(alarmSoundscape);
+      await alarmProvider.triggerAlarm(alarmSoundscape);
+
+      await tester.pumpWidget(
+        MultiProvider(
+          providers: [
+            ChangeNotifierProvider.value(value: alarmProvider),
+            ChangeNotifierProvider.value(value: serenProvider),
+            ChangeNotifierProvider(create: (_) => SettingsProvider(storage)),
+          ],
+          child: MaterialApp(
+            locale: const Locale('id'),
+            supportedLocales: AppLocalizations.supportedLocales,
+            localizationsDelegates: AppLocalizations.localizationsDelegates,
+            home: ActiveAlarmScreen(alarm: alarmSoundscape),
           ),
         ),
       );
       await tester.pump();
 
       expect(
-        find.text('Transisi Bangun Tenang Seren saat Dimatikan'),
+        find.byKey(const Key('active_alarm_seren_caption_pill')),
         findsOneWidget,
       );
+      expect(find.text('Suara pagi Seren menyusul'), findsOneWidget);
 
-      // Select 3-Min Peaceful Morning Soundscape chip on ActiveAlarmScreen
-      await tester.tap(
-        find.byKey(
-          const ValueKey(
-            'active_alarm_handoff_chip_peacefulMorningSoundscape',
-          ),
-        ),
+      // Slide the centered bedside gesture orb upward to dismiss
+      await tester.drag(
+        find.byKey(const Key('active_alarm_gesture_orb')),
+        const Offset(0, -90),
       );
-      await tester.pump();
-
-      // Tap Dismiss Alarm button
-      await tester.tap(find.byKey(const ValueKey('btn_active_alarm_dismiss')));
       await tester.pump();
 
       expect(serenProvider.isMixerPlaying, isTrue);
@@ -311,6 +353,8 @@ void main() {
       expect(serenProvider.timerTotalSeconds, 180);
 
       serenProvider.cancelPlaybackTimer();
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pump();
     });
   });
 }

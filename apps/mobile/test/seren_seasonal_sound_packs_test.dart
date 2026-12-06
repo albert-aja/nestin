@@ -144,14 +144,13 @@ void main() {
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 200));
 
-      // Scroll down to Seasonal & Regional Nature Packs section
-      final sectionFinder = find.text('Seasonal & Regional Nature Packs');
-      await tester.drag(find.byType(ListView).first, const Offset(0, -600));
-      await tester.pump();
-      await tester.ensureVisible(sectionFinder);
-      await tester.pump();
+      // Tap compact Seasonal & Regional Packs row to open Packs sheet
+      final packsRow = find.byKey(const Key('seren_packs_row'));
+      await tester.ensureVisible(packsRow);
+      await tester.tap(packsRow);
+      await tester.pumpAndSettle();
 
-      expect(sectionFinder, findsOneWidget);
+      expect(find.text('Seasonal & Regional Nature Packs'), findsOneWidget);
       expect(find.text('Monsoon Courtyard'), findsOneWidget);
 
       final downloadBtn =

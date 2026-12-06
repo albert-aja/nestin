@@ -23,6 +23,7 @@ import 'package:nestin/data/services/notification_service.dart';
 import 'package:nestin/data/services/oem_hardening_service.dart';
 import 'package:nestin/data/services/storage_service.dart';
 import 'package:nestin/data/services/weather_service.dart';
+import 'package:nestin/data/services/widget_sync_service.dart';
 import 'package:nestin/ui/screens/alarms/alarms_list_screen.dart';
 import 'package:nestin/providers/account_provider.dart';
 import 'package:nestin/providers/alarm_provider.dart';
@@ -71,6 +72,7 @@ import 'package:nestin/ui/screens/nest/seren_house_screen.dart';
 import 'package:nestin/ui/screens/nest/twill_house_screen.dart';
 import 'package:nestin/ui/screens/search/universal_search_screen.dart';
 import 'package:nestin/ui/screens/seren/mental_wellness_screen.dart';
+import 'package:nestin/ui/screens/seren/seren_breathing_screen.dart';
 import 'package:nestin/ui/screens/settings/settings_screen.dart';
 import 'package:nestin/ui/widgets/animated_mascot_sprite.dart';
 import 'package:nestin/ui/widgets/fade_through_indexed_stack.dart';
@@ -1705,15 +1707,16 @@ void main() {
   });
 
   group('Phase 1.5 Polish Pass — Leaf Green Brand, Floating Pill Dock, Calm Pacing & 2×3 Glow Borders', () {
-    test('AppColors & AppTheme use Warm Earthy Sanctuary tokens (Muted Sage & Terracotta Roo)', () {
+    test('AppColors & AppTheme use Crisp Neutral Open-Canvas Sanctuary tokens (Roo Clean Coral & Neutral Charcoal)', () {
       expect(AppColors.primary, const Color(0xFF5F873E));
       expect(AppColors.primaryLight, const Color(0xFF88B364));
-      expect(AppColors.rooCrimson, const Color(0xFFC96A5B));
-      expect(RooHouseScreen.rooColor, const Color(0xFFC96A5B));
-      expect(AppColors.lightBg, const Color(0xFFF7F5F0));
-      expect(AppColors.darkBg, const Color(0xFF161615));
-      expect(AppColors.darkCard, const Color(0xFF222120));
-      expect(AppColors.darkDock, const Color(0xFF2A2927));
+      expect(AppColors.rooCrimson, const Color(0xFFE25D48));
+      expect(RooHouseScreen.rooColor, const Color(0xFFE25D48));
+      expect(AppColors.lightCanvas, const Color(0xFFFFFFFF));
+      expect(AppColors.lightBg, const Color(0xFFF7F7F5));
+      expect(AppColors.darkBg, const Color(0xFF101012));
+      expect(AppColors.darkCard, const Color(0xFF1C1C1F));
+      expect(AppColors.darkDock, const Color(0xFF1C1C1F));
       expect(AppTheme.lightTheme.colorScheme.primary, const Color(0xFF5F873E));
       expect(AppTheme.darkTheme.colorScheme.primary, const Color(0xFF88B364));
     });
@@ -2205,7 +2208,7 @@ void main() {
 
           for (final key in const [
             Key('seren_hero_open_support_btn'),
-            Key('seren_hero_quick_aid_btn'),
+            Key('seren_hero_quick_breath_btn'),
             Key('seren_quick_rain_btn'),
             Key('seren_quick_forest_btn'),
             Key('seren_tool_hydration_add_btn'),
@@ -2223,18 +2226,29 @@ void main() {
           // Zero RenderFlex overflows on SerenHouseScreen itself at 360–390dp
           expect(tester.takeException(), isNull);
 
-          // Scroll back to top and tap Immediate Aid -> opens MentalWellnessScreen directly without any PIN gate
+          // Scroll back to top and tap Open Mental Support -> opens MentalWellnessScreen directly without any PIN gate
           await tester.scrollUntilVisible(
-            find.byKey(const Key('seren_hero_quick_aid_btn')),
+            find.byKey(const Key('seren_hero_open_support_btn')),
             -200,
             scrollable: find.byType(Scrollable).first,
           );
-          await tester.tap(find.byKey(const Key('seren_hero_quick_aid_btn')));
-          await tester.pumpAndSettle();
+          await tester.tap(find.byKey(const Key('seren_hero_open_support_btn')));
+          await tester.pump();
+          await tester.pump(const Duration(milliseconds: 350));
           expect(find.byType(MentalWellnessScreen), findsOneWidget);
-          tester.takeException(); // drain any pre-existing internal MentalWellnessScreen narrow-width warning
+          expect(tester.takeException(), isNull);
           Navigator.of(
             tester.element(find.byType(MentalWellnessScreen)),
+          ).pop();
+          await tester.pumpAndSettle();
+
+          // Tap 1-Tap 60s Breath -> opens unified SerenBreathingScreen
+          await tester.tap(find.byKey(const Key('seren_hero_quick_breath_btn')));
+          await tester.pump();
+          await tester.pump(const Duration(milliseconds: 300));
+          expect(find.byType(SerenBreathingScreen), findsOneWidget);
+          Navigator.of(
+            tester.element(find.byType(SerenBreathingScreen)),
           ).pop();
           await tester.pumpAndSettle();
         }
@@ -2646,6 +2660,8 @@ void main() {
       'first visit to Cutaway Treehouse shows >=48dp dismissible coachmark pill, persists dismissal & SettingsScreen picker customizes Seren 30m Rain + Roo 25m Pomodoro',
       (tester) async {
         _setNarrowViewport(tester);
+        WidgetSyncService.instance.methodInvoker = (_, _) async => true;
+        addTearDown(() => WidgetSyncService.instance.methodInvoker = null);
         final env = await _RevampTestEnv.create(themeMode: ThemeMode.dark);
         await env.settings.setNestViewMode(NestViewMode.treehouseScene);
 

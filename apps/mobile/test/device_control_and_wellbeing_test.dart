@@ -317,11 +317,9 @@ void main() {
         );
         await tester.pumpAndSettle();
 
-        expect(find.text('Overview'), findsOneWidget);
-        expect(find.text('App Fast'), findsOneWidget);
-        expect(find.text('Focus Lock'), findsOneWidget);
-        expect(find.text('Usage Limits'), findsAtLeastNWidgets(1));
-        expect(find.text('Application Usage'), findsOneWidget);
+        expect(find.text('Today'), findsOneWidget);
+        expect(find.text('Limits'), findsOneWidget);
+        expect(find.text('Locks'), findsOneWidget);
         expect(find.text('Phone Modes'), findsNothing);
         expect(find.text('Instagram'), findsOneWidget);
 

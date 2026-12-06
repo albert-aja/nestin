@@ -46,6 +46,7 @@ class MainActivity : FlutterActivity() {
     private val TTS_CHANNEL = "com.nestin.app/tts"
     private val TREEHOUSE_GYRO_CHANNEL = "com.nestin.app/treehouse_gyro"
     private var initialUri: String? = null
+    private var pendingRingingPayload: Map<String, Any?>? = null
     private var methodChannel: MethodChannel? = null
     private var ttsChannel: MethodChannel? = null
     private var treehouseGyroSensorManager: SensorManager? = null
@@ -73,8 +74,12 @@ class MainActivity : FlutterActivity() {
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
+        val isRingingLaunch = isRingingLaunchIntent(intent)
+        applyLockScreenFlagsSync(isRingingLaunch)
         super.onCreate(savedInstanceState)
-        setAlarmLockScreenMode(isAlarmLaunchIntent(intent))
+        if (isRingingLaunch) {
+            captureRingingLaunchIntent(intent, notifyLive = false)
+        }
         intent?.dataString?.let {
             initialUri = it
         }
@@ -83,8 +88,9 @@ class MainActivity : FlutterActivity() {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
-        if (isAlarmLaunchIntent(intent)) {
-            setAlarmLockScreenMode(true)
+        if (isRingingLaunchIntent(intent)) {
+            applyLockScreenFlagsSync(true)
+            captureRingingLaunchIntent(intent, notifyLive = true)
         }
         intent.dataString?.let { uri ->
             initialUri = uri
@@ -92,17 +98,60 @@ class MainActivity : FlutterActivity() {
         }
     }
 
-    private fun isAlarmLaunchIntent(intent: Intent?): Boolean {
+    private fun isRingingLaunchIntent(intent: Intent?): Boolean {
         if (intent == null) return false
+        if (intent.getBooleanExtra(NestinAlarmTimerReceiver.EXTRA_ALARM_RINGING, false)) return true
+        if (intent.getBooleanExtra(NestinAlarmTimerReceiver.EXTRA_TIMER_RINGING, false)) return true
         if (intent.getBooleanExtra("nestin_alarm_fullscreen", false)) return true
         val payload = intent.getStringExtra("payload")
-        if (payload != null && payload.startsWith("alarm_")) return true
+        if (payload != null && (payload.startsWith("alarm_") || payload.startsWith("timer_"))) return true
         val dataHost = intent.data?.host
-        return dataHost == "alarm_ring"
+        return dataHost == "alarm_ring" || dataHost == "timer_ring"
     }
 
-    private fun setAlarmLockScreenMode(enabled: Boolean) {
-        runOnUiThread {
+    private fun captureRingingLaunchIntent(intent: Intent?, notifyLive: Boolean) {
+        if (intent == null) return
+        val isAlarm = intent.getBooleanExtra(NestinAlarmTimerReceiver.EXTRA_ALARM_RINGING, false) ||
+            intent.getBooleanExtra("nestin_alarm_fullscreen", false) ||
+            (intent.getStringExtra("payload")?.startsWith("alarm_") == true)
+        val isTimer = intent.getBooleanExtra(NestinAlarmTimerReceiver.EXTRA_TIMER_RINGING, false) ||
+            (intent.getStringExtra("payload")?.startsWith("timer_") == true)
+
+        if (isAlarm) {
+            val alarmId = intent.getStringExtra(NestinAlarmTimerReceiver.EXTRA_ALARM_ID)
+                ?: intent.getStringExtra("payload")?.removePrefix("alarm_")
+                ?: ""
+            val openChallenge = intent.getBooleanExtra(NestinAlarmTimerReceiver.EXTRA_OPEN_CHALLENGE, false)
+            val payload = mapOf(
+                "event" to "alarmRinging",
+                "id" to alarmId,
+                "openChallenge" to openChallenge
+            )
+            val ch = methodChannel
+            if (notifyLive && ch != null) {
+                ch.invokeMethod("onNativeAlarmTimerEvent", payload)
+            } else {
+                pendingRingingPayload = payload
+            }
+        } else if (isTimer) {
+            val timerId = intent.getStringExtra(NestinAlarmTimerReceiver.EXTRA_TIMER_ID)
+                ?: intent.getStringExtra("payload")?.removePrefix("timer_")
+                ?: ""
+            val payload = mapOf(
+                "event" to "timerRinging",
+                "id" to timerId
+            )
+            val ch = methodChannel
+            if (notifyLive && ch != null) {
+                ch.invokeMethod("onNativeAlarmTimerEvent", payload)
+            } else {
+                pendingRingingPayload = payload
+            }
+        }
+    }
+
+    private fun applyLockScreenFlagsSync(enabled: Boolean) {
+        val action = {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O_MR1) {
                 setShowWhenLocked(enabled)
                 setTurnScreenOn(enabled)
@@ -111,16 +160,21 @@ class MainActivity : FlutterActivity() {
             val legacyFlags = WindowManager.LayoutParams.FLAG_SHOW_WHEN_LOCKED or
                 WindowManager.LayoutParams.FLAG_TURN_SCREEN_ON
             if (enabled) {
-                window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+                window?.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
                 if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O_MR1) {
-                    window.addFlags(legacyFlags)
+                    window?.addFlags(legacyFlags)
                 }
             } else {
-                window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+                window?.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
                 if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O_MR1) {
-                    window.clearFlags(legacyFlags)
+                    window?.clearFlags(legacyFlags)
                 }
             }
+        }
+        if (Looper.myLooper() == Looper.getMainLooper()) {
+            action()
+        } else {
+            runOnUiThread { action() }
         }
     }
 
@@ -239,8 +293,159 @@ class MainActivity : FlutterActivity() {
                     }
                     "setAlarmLockScreenMode" -> {
                         val enabled = call.argument<Boolean>("enabled") ?: false
-                        setAlarmLockScreenMode(enabled)
+                        applyLockScreenFlagsSync(enabled)
                         result.success(true)
+                    }
+                    "consumeInitialRingingLaunch" -> {
+                        val payload = pendingRingingPayload
+                        pendingRingingPayload = null
+                        result.success(payload)
+                    }
+                    "scheduleNativeAlarmClock" -> {
+                        val args = call.arguments as? Map<*, *>
+                        val alarmId = args?.get("id") as? String ?: ""
+                        val triggerAtMs = (args?.get("triggerAtMs") as? Number)?.toLong() ?: 0L
+                        val title = args?.get("title") as? String ?: "Alarm"
+                        val body = args?.get("body") as? String ?: ""
+                        val snoozeMins = (args?.get("snoozeMinutes") as? Number)?.toInt() ?: 9
+                        val canSnooze = args?.get("canSnooze") as? Boolean ?: true
+                        val hasChallenge = args?.get("hasChallenge") as? Boolean ?: false
+                        val snoozeLabel = args?.get("snoozeLabel") as? String ?: "Snooze ${snoozeMins}m"
+                        val dismissLabel = args?.get("dismissLabel") as? String ?: "Dismiss"
+                        val solveLabel = args?.get("solveLabel") as? String ?: "Solve to Dismiss"
+                        val ok = if (alarmId.isNotBlank() && triggerAtMs > 0L) {
+                            NestinAlarmTimerReceiver.scheduleAlarmClock(
+                                context = applicationContext,
+                                alarmId = alarmId,
+                                triggerAtMs = triggerAtMs,
+                                title = title,
+                                body = body,
+                                snoozeMinutes = snoozeMins,
+                                canSnooze = canSnooze,
+                                hasChallenge = hasChallenge,
+                                snoozeLabel = snoozeLabel,
+                                dismissLabel = dismissLabel,
+                                solveLabel = solveLabel
+                            )
+                        } else {
+                            false
+                        }
+                        result.success(ok)
+                    }
+                    "cancelNativeAlarmClock" -> {
+                        val alarmId = call.argument<String>("id") ?: ""
+                        if (alarmId.isNotBlank()) {
+                            NestinAlarmTimerReceiver.cancelAlarmClock(applicationContext, alarmId)
+                        }
+                        result.success(true)
+                    }
+                    "scheduleNativeTimerClock" -> {
+                        val args = call.arguments as? Map<*, *>
+                        val timerId = args?.get("id") as? String ?: ""
+                        val triggerAtMs = (args?.get("triggerAtMs") as? Number)?.toLong() ?: 0L
+                        val title = args?.get("title") as? String ?: "Timer"
+                        val body = args?.get("body") as? String ?: "00:00"
+                        val add1mLabel = args?.get("add1mLabel") as? String ?: "+1m"
+                        val stopLabel = args?.get("stopLabel") as? String ?: "Stop"
+                        val ok = if (timerId.isNotBlank() && triggerAtMs > 0L) {
+                            NestinAlarmTimerReceiver.scheduleTimerClock(
+                                context = applicationContext,
+                                timerId = timerId,
+                                triggerAtMs = triggerAtMs,
+                                title = title,
+                                body = body,
+                                add1mLabel = add1mLabel,
+                                stopLabel = stopLabel
+                            )
+                        } else {
+                            false
+                        }
+                        result.success(ok)
+                    }
+                    "cancelNativeTimerClock" -> {
+                        val timerId = call.argument<String>("id") ?: ""
+                        if (timerId.isNotBlank()) {
+                            NestinAlarmTimerReceiver.cancelTimerClock(applicationContext, timerId)
+                        }
+                        result.success(true)
+                    }
+                    "cancelNativeRingingNotification" -> {
+                        val alarmId = call.argument<String>("alarmId")
+                        val timerId = call.argument<String>("timerId")
+                        NestinAlarmTimerReceiver.cancelRingingNotification(applicationContext, alarmId, timerId)
+                        result.success(true)
+                    }
+                    "showNativePomodoroOngoingNotification" -> {
+                        val args = call.arguments as? Map<*, *>
+                        NestinAlarmTimerReceiver.showPomodoroOngoingNotification(
+                            context = applicationContext,
+                            title = args?.get("title") as? String ?: "Pomodoro",
+                            body = args?.get("body") as? String ?: "",
+                            isPaused = args?.get("isPaused") as? Boolean ?: false,
+                            endAtMs = (args?.get("endAtMs") as? Number)?.toLong() ?: 0L,
+                            totalSeconds = (args?.get("totalSeconds") as? Number)?.toInt() ?: 0,
+                            elapsedSeconds = (args?.get("elapsedSeconds") as? Number)?.toInt() ?: 0,
+                            pauseResumeLabel = args?.get("pauseResumeLabel") as? String ?: "Pause",
+                            skipLabel = args?.get("skipLabel") as? String ?: "Skip",
+                            stopLabel = args?.get("stopLabel") as? String ?: "Stop"
+                        )
+                        result.success(true)
+                    }
+                    "cancelNativePomodoroOngoingNotification" -> {
+                        NestinAlarmTimerReceiver.cancelPomodoroOngoingNotification(applicationContext)
+                        result.success(true)
+                    }
+                    "showNativeCustomTimerOngoingNotification" -> {
+                        val args = call.arguments as? Map<*, *>
+                        val timerId = args?.get("id") as? String ?: ""
+                        if (timerId.isNotBlank()) {
+                            NestinAlarmTimerReceiver.showCustomTimerOngoingNotification(
+                                context = applicationContext,
+                                timerId = timerId,
+                                title = args?.get("title") as? String ?: "Timer",
+                                body = args?.get("body") as? String ?: "",
+                                isPaused = args?.get("isPaused") as? Boolean ?: false,
+                                endAtMs = (args?.get("endAtMs") as? Number)?.toLong() ?: 0L,
+                                totalSeconds = (args?.get("totalSeconds") as? Number)?.toInt() ?: 0,
+                                elapsedSeconds = (args?.get("elapsedSeconds") as? Number)?.toInt() ?: 0,
+                                pauseResumeLabel = args?.get("pauseResumeLabel") as? String ?: "Pause",
+                                add1mLabel = args?.get("add1mLabel") as? String ?: "+1m",
+                                stopLabel = args?.get("stopLabel") as? String ?: "Stop"
+                            )
+                        }
+                        result.success(true)
+                    }
+                    "cancelNativeCustomTimerOngoingNotification" -> {
+                        val timerId = call.argument<String>("id") ?: ""
+                        if (timerId.isNotBlank()) {
+                            NestinAlarmTimerReceiver.cancelCustomTimerOngoingNotification(applicationContext, timerId)
+                        }
+                        result.success(true)
+                    }
+                    "canUseFullScreenIntent" -> {
+                        val granted = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+                            val nm = getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager
+                            nm?.canUseFullScreenIntent() ?: true
+                        } else {
+                            true
+                        }
+                        result.success(granted)
+                    }
+                    "openFullScreenIntentSettings" -> {
+                        val opened = try {
+                            val pkgUri = Uri.parse("package:$packageName")
+                            val intent = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+                                Intent(android.provider.Settings.ACTION_MANAGE_APP_USE_FULL_SCREEN_INTENT, pkgUri)
+                            } else {
+                                Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS, pkgUri)
+                            }
+                            intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                            startActivity(intent)
+                            true
+                        } catch (_: Exception) {
+                            false
+                        }
+                        result.success(opened)
                     }
                     "launchExternalUri" -> {
                         try {
@@ -265,6 +470,15 @@ class MainActivity : FlutterActivity() {
         HydrationWidgetProvider.onWidgetLoggedGlassListener = {
             runOnUiThread {
                 methodChannel?.invokeMethod("onHydrationUpdatedFromWidget", null)
+            }
+        }
+        NestinAlarmTimerReceiver.liveEventListener = { payload ->
+            runOnUiThread {
+                val evt = payload["event"] as? String
+                if (evt == "alarmRinging" || evt == "timerRinging") {
+                    applyLockScreenFlagsSync(true)
+                }
+                methodChannel?.invokeMethod("onNativeAlarmTimerEvent", payload)
             }
         }
         textToSpeech = TextToSpeech(applicationContext) { status ->
@@ -815,6 +1029,7 @@ class MainActivity : FlutterActivity() {
     override fun onDestroy() {
         unregisterTreehouseGyroListener()
         HydrationWidgetProvider.onWidgetLoggedGlassListener = null
+        NestinAlarmTimerReceiver.liveEventListener = null
         unregisterAudioRouteDisconnectListeners()
         unregisterMediaTransportReceiver()
         clearSerenMediaSession()

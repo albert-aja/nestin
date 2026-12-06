@@ -14,7 +14,6 @@ import '../alarms/alarms_list_screen.dart';
 import '../discipline/digital_discipline_screen.dart';
 import '../reminders/reminders_list_screen.dart';
 import '../time/calendar_screen.dart';
-import '../time/routines_screen.dart';
 import '../time/tasks_screen.dart';
 import '../timers/timers_screen.dart';
 import 'bird_house_shared.dart';
@@ -93,19 +92,10 @@ class RooHouseScreen extends StatelessWidget {
                   {'tasks': todayTasksCount, 'routines': routinesCount},
                 ),
                 icon: Icons.checklist_rounded,
-                accentColor: AppColors.orangeDark,
+                accentColor: AppColors.sageAdaptive(context),
                 onTap: () => Navigator.of(context).push(
                   MaterialPageRoute<void>(
-                    builder: (_) => BirdTwoTabPageScaffold(
-                      title: l10n.tr('house_roo_tasks_routines'),
-                      accentColor: rooColor,
-                      firstLabel: l10n.tr('tab_tasks'),
-                      firstIcon: Icons.checklist_rounded,
-                      firstChild: const TasksScreen(),
-                      secondLabel: l10n.tr('tab_routines'),
-                      secondIcon: Icons.repeat_rounded,
-                      secondChild: const RoutinesScreen(),
-                    ),
+                    builder: (_) => const RooTasksRoutinesScreen(),
                   ),
                 ),
               ),
@@ -117,13 +107,10 @@ class RooHouseScreen extends StatelessWidget {
                   {'count': todayEventsCount},
                 ),
                 icon: Icons.calendar_month_rounded,
-                accentColor: AppColors.catWork,
+                accentColor: AppColors.scoutAdaptive(context),
                 onTap: () => Navigator.of(context).push(
                   MaterialPageRoute<void>(
-                    builder: (_) => BirdToolPageScaffold(
-                      title: l10n.tr('tab_calendar'),
-                      child: const CalendarScreen(),
-                    ),
+                    builder: (_) => const CalendarScreen(),
                   ),
                 ),
               ),
@@ -135,7 +122,7 @@ class RooHouseScreen extends StatelessWidget {
                   {'count': pendingRemindersCount},
                 ),
                 icon: Icons.notifications_active_outlined,
-                accentColor: AppColors.accent,
+                accentColor: rooColor,
                 onTap: () => Navigator.of(context).push(
                   MaterialPageRoute<void>(
                     builder: (_) => const RemindersListScreen(),
@@ -147,7 +134,7 @@ class RooHouseScreen extends StatelessWidget {
                 title: l10n.tr('house_roo_timers_title'),
                 subtitle: l10n.tr('house_roo_timers_sub'),
                 icon: Icons.timer_outlined,
-                accentColor: AppColors.orange,
+                accentColor: rooColor,
                 onTap: () => Navigator.of(context).push(
                   MaterialPageRoute<void>(
                     builder: (_) => const TimersScreen(),

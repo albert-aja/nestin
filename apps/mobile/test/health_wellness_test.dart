@@ -12,6 +12,7 @@ import 'package:nestin/data/services/notification_service.dart';
 import 'package:nestin/data/services/storage_service.dart';
 import 'package:nestin/providers/health_wellness_provider.dart';
 import 'package:nestin/providers/hydration_provider.dart';
+import 'package:nestin/ui/screens/seren/seren_breathing_screen.dart';
 import 'package:nestin/ui/widgets/health_wellness_sheet.dart';
 import 'package:nestin/ui/widgets/seren_wellness_summary_card.dart';
 
@@ -417,12 +418,16 @@ void main() {
       expect(healthProvider.vitalLogs.length, equals(1));
       expect(find.text('64 bpm'), findsWidgets);
 
-      // Tab 4: Breathe mode & mindful quick log
+      // Tab 4: Breathe mode launcher & mindful quick log
       await tester.tap(find.text('Breathe'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('Start Guided Breathing'));
-      await tester.pump(const Duration(seconds: 2));
-      await tester.tap(find.text('Stop & Save Mindful Minutes'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
+      expect(find.byType(SerenBreathingScreen), findsOneWidget);
+      Navigator.of(
+        tester.element(find.byType(SerenBreathingScreen)),
+      ).pop();
       await tester.pumpAndSettle();
 
       await tester.ensureVisible(find.text('+5m Calm'));

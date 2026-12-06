@@ -13,6 +13,7 @@ enum ActionExecutionSupport {
 enum NestinPermissionKind {
   notifications,
   exactAlarm,
+  fullScreenIntent,
   usageStats,
   notificationPolicy,
   writeSettings,
@@ -244,5 +245,6 @@ class DeviceCapabilityRegistry {
   static const String actionAppBlockingShield = 'app_blocking_shield';
   static const String actionSystemModesDelegation = 'system_modes_delegation';
   static const String actionExactAlarms = 'exact_alarms';
+  static const String actionFullScreenIntent = 'full_screen_intent';
   static const String actionGeofencing = 'geofencing';
 }

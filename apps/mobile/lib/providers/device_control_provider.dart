@@ -189,6 +189,36 @@ class DeviceControlProvider extends ChangeNotifier
         inspectedAt: DateTime.now(),
       );
     }
+    _syncUsageRulesFireAndForget();
+  }
+
+  void _syncUsageRulesFireAndForget() {
+    final payload = _buildNativeUsageLimitRuleMaps();
+    _service.syncUsageLimitRules(payload).catchError((_) => false);
+  }
+
+  List<Map<String, dynamic>> _buildNativeUsageLimitRuleMaps() {
+    return _appRules
+        .where((r) => r.isEnabled)
+        .map(
+          (r) => <String, dynamic>{
+            'id': r.id,
+            'packageName': r.packageName,
+            'displayName': r.displayName,
+            'dailyLimitMinutes': r.dailyLimitMinutes,
+            'weekdayLimitMinutes': r.weekdayLimitMinutes,
+            'weekendLimitMinutes': r.weekendLimitMinutes,
+            'warningThresholdPercent': r.warningThresholdPercent,
+            'limitAction': r.resolvedLimitAction.name,
+            'interventionLevel': r.interventionLevel.name,
+            'dailyResetHour': r.dailyResetHour,
+            'dailyResetMinute': r.dailyResetMinute,
+            'blockedScheduleStart': r.blockedScheduleStart,
+            'blockedScheduleEnd': r.blockedScheduleEnd,
+            'isEnabled': r.isEnabled,
+          },
+        )
+        .toList();
   }
 
   Future<void> refreshAll({DateTime? now}) async {
@@ -1178,6 +1208,7 @@ class DeviceControlProvider extends ChangeNotifier
       policies,
       focusExpiresAt: _activeFocusSession?.expectedEndAt,
     );
+    await _service.syncUsageLimitRules(_buildNativeUsageLimitRuleMaps());
   }
 
   Future<void> registerExtraRestrictionRule(

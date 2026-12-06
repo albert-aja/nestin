@@ -11,10 +11,12 @@ import 'mascot_milestone_stamp_overlay.dart';
 
 class HydrationSparklineCard extends StatefulWidget {
   final bool isCompact;
+  final bool openCanvasMode;
 
   const HydrationSparklineCard({
     super.key,
     this.isCompact = false,
+    this.openCanvasMode = false,
   });
 
   @override
@@ -39,8 +41,23 @@ class _HydrationSparklineCardState extends State<HydrationSparklineCard> {
         final consistencyPct = hydration.weeklyConsistencyPercentage.round();
         final avgMl = hydration.weeklyAverageMilliliters;
 
+        final isOpenCanvas = widget.openCanvasMode;
+        final isDark = AppColors.isDark(context);
+        final serenAccent = AppColors.adaptive(
+          context,
+          dark: AppColors.serenLight,
+          light: AppColors.seren,
+        );
+        final sageAccent = AppColors.adaptive(
+          context,
+          dark: AppColors.semanticSageLight,
+          light: AppColors.semanticSage,
+        );
+
         Color badgeColor;
-        if (daysMet >= 5) {
+        if (isOpenCanvas) {
+          badgeColor = daysMet >= 5 ? sageAccent : serenAccent;
+        } else if (daysMet >= 5) {
           badgeColor = AppColors.pippin; // Emerald
         } else if (daysMet >= 3) {
           badgeColor = AppColors.sky; // Cyan
@@ -50,16 +67,30 @@ class _HydrationSparklineCardState extends State<HydrationSparklineCard> {
 
         return Container(
           padding: const EdgeInsets.all(18),
-          decoration: BoxDecoration(
-            color: AppColors.cardSurface(context),
-            borderRadius: BorderRadius.circular(20),
-            border: Border.all(
-              color: hydration.isGoalMet
-                  ? AppColors.pippin.withValues(alpha: 0.4)
-                  : AppColors.border(context),
-              width: 1.2,
-            ),
-          ),
+          decoration: isOpenCanvas
+              ? BoxDecoration(
+                  color: AppColors.serenWarmCard(context),
+                  borderRadius: BorderRadius.circular(20),
+                  boxShadow: isDark
+                      ? null
+                      : [
+                          BoxShadow(
+                            color: Colors.black.withValues(alpha: 0.04),
+                            blurRadius: 12,
+                            offset: const Offset(0, 4),
+                          ),
+                        ],
+                )
+              : BoxDecoration(
+                  color: AppColors.cardSurface(context),
+                  borderRadius: BorderRadius.circular(20),
+                  border: Border.all(
+                    color: hydration.isGoalMet
+                        ? AppColors.pippin.withValues(alpha: 0.4)
+                        : AppColors.border(context),
+                    width: 1.2,
+                  ),
+                ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
@@ -70,16 +101,19 @@ class _HydrationSparklineCardState extends State<HydrationSparklineCard> {
                   Container(
                     padding: const EdgeInsets.all(8),
                     decoration: BoxDecoration(
-                      color: AppColors.skyDark.withValues(alpha: 0.18),
+                      color: (isOpenCanvas ? serenAccent : AppColors.skyDark)
+                          .withValues(alpha: 0.16),
                       borderRadius: BorderRadius.circular(12),
                     ),
                     child: Icon(
                       Icons.water_drop_rounded,
-                      color: AppColors.adaptive(
-                        context,
-                        dark: AppColors.sky,
-                        light: AppColors.skyDark,
-                      ),
+                      color: isOpenCanvas
+                          ? serenAccent
+                          : AppColors.adaptive(
+                              context,
+                              dark: AppColors.sky,
+                              light: AppColors.skyDark,
+                            ),
                       size: 20,
                     ),
                   ),
@@ -113,46 +147,52 @@ class _HydrationSparklineCardState extends State<HydrationSparklineCard> {
                     decoration: BoxDecoration(
                       color: badgeColor.withValues(alpha: 0.15),
                       borderRadius: BorderRadius.circular(8),
-                      border: Border.all(
-                        color: badgeColor.withValues(alpha: 0.3),
-                      ),
+                      border: isOpenCanvas
+                          ? null
+                          : Border.all(
+                              color: badgeColor.withValues(alpha: 0.3),
+                            ),
                     ),
                     child: Text(
                       '$daysMet/7d • $consistencyPct%',
                       style: TextStyle(
                         fontSize: 11,
                         fontWeight: FontWeight.w700,
-                        color: AppColors.adaptive(
-                          context,
-                          dark: badgeColor,
-                          light: badgeColor == AppColors.pippin
-                              ? AppColors.pippinDark
-                              : (badgeColor == AppColors.twill
-                                  ? AppColors.twillDark
-                                  : AppColors.skyDeep),
-                        ),
+                        color: isOpenCanvas
+                            ? badgeColor
+                            : AppColors.adaptive(
+                                context,
+                                dark: badgeColor,
+                                light: badgeColor == AppColors.pippin
+                                    ? AppColors.pippinDark
+                                    : (badgeColor == AppColors.twill
+                                        ? AppColors.twillDark
+                                        : AppColors.skyDeep),
+                              ),
                       ),
                     ),
                   ),
-                  const SizedBox(width: 4),
-                  IconButton(
-                    icon: Icon(
-                      hydration.remindersEnabled
-                          ? Icons.notifications_active_rounded
-                          : Icons.notifications_off_outlined,
-                      size: 18,
-                      color: hydration.remindersEnabled
-                          ? AppColors.adaptive(
-                              context,
-                              dark: AppColors.sky,
-                              light: AppColors.skyDark,
-                            )
-                          : AppColors.textSecondary(context),
+                  if (!isOpenCanvas) ...[
+                    const SizedBox(width: 4),
+                    IconButton(
+                      icon: Icon(
+                        hydration.remindersEnabled
+                            ? Icons.notifications_active_rounded
+                            : Icons.notifications_off_outlined,
+                        size: 18,
+                        color: hydration.remindersEnabled
+                            ? AppColors.adaptive(
+                                context,
+                                dark: AppColors.sky,
+                                light: AppColors.skyDark,
+                              )
+                            : AppColors.textSecondary(context),
+                      ),
+                      tooltip: 'Hydration Settings',
+                      visualDensity: VisualDensity.compact,
+                      onPressed: () => HydrationSettingsSheet.show(context),
                     ),
-                    tooltip: 'Hydration Settings',
-                    visualDensity: VisualDensity.compact,
-                    onPressed: () => HydrationSettingsSheet.show(context),
-                  ),
+                  ],
                 ],
               ),
               const SizedBox(height: 16),
@@ -166,7 +206,7 @@ class _HydrationSparklineCardState extends State<HydrationSparklineCard> {
                       value: '${hydration.currentMilliliters}ml',
                       subtitle:
                           '${hydration.glassesConsumed}/$dailyGoal glasses',
-                      color: AppColors.sky,
+                      color: isOpenCanvas ? serenAccent : AppColors.sky,
                     ),
                   ),
                   const SizedBox(width: 8),
@@ -175,7 +215,7 @@ class _HydrationSparklineCardState extends State<HydrationSparklineCard> {
                       label: 'Weekly Average',
                       value: '${avgMl}ml',
                       subtitle: 'daily intake',
-                      color: AppColors.indigoLight,
+                      color: isOpenCanvas ? serenAccent : AppColors.indigoLight,
                     ),
                   ),
                   const SizedBox(width: 8),
@@ -207,9 +247,13 @@ class _HydrationSparklineCardState extends State<HydrationSparklineCard> {
                 padding:
                     const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
                 decoration: BoxDecoration(
-                  color: AppColors.elevatedSurface(context),
+                  color: isOpenCanvas
+                      ? AppColors.serenWarmCanvas(context)
+                      : AppColors.elevatedSurface(context),
                   borderRadius: BorderRadius.circular(10),
-                  border: Border.all(color: AppColors.border(context)),
+                  border: isOpenCanvas
+                      ? null
+                      : Border.all(color: AppColors.border(context)),
                 ),
                 child: Row(
                   children: [
@@ -226,7 +270,9 @@ class _HydrationSparklineCardState extends State<HydrationSparklineCard> {
                         hydration.weeklyInsight,
                         style: TextStyle(
                           fontSize: 11,
-                          color: AppColors.textPrimary(context),
+                          color: isOpenCanvas
+                              ? AppColors.serenWarmTextPrimary(context)
+                              : AppColors.textPrimary(context),
                           height: 1.3,
                         ),
                       ),
@@ -234,115 +280,117 @@ class _HydrationSparklineCardState extends State<HydrationSparklineCard> {
                   ],
                 ),
               ),
-              const SizedBox(height: 14),
+              if (!isOpenCanvas) ...[
+                const SizedBox(height: 14),
 
-              // 5. Quick Water Logging Controls
-              Row(
-                children: [
-                  // Minus Button
-                  IconButton.filledTonal(
-                    onPressed: hydration.glassesConsumed > 0
-                        ? () {
-                            hydration.removeGlass();
-                            Provider.of<WearableProvider>(context,
-                                    listen: false)
-                                .syncHydrationToWearable(
-                                    hydration.currentMilliliters);
-                          }
-                        : null,
-                    icon: const Icon(Icons.remove_rounded, size: 18),
-                    style: IconButton.styleFrom(
-                      backgroundColor: AppColors.elevatedSurface(context),
-                      foregroundColor: AppColors.textPrimary(context),
-                      padding: const EdgeInsets.all(10),
-                    ),
-                  ),
-                  const SizedBox(width: 8),
-
-                  // Progress Tag
-                  Expanded(
-                    child: Container(
-                      height: 42,
-                      decoration: BoxDecoration(
-                        color: AppColors.elevatedSurface(context),
-                        borderRadius: BorderRadius.circular(12),
+                // 5. Quick Water Logging Controls
+                Row(
+                  children: [
+                    // Minus Button
+                    IconButton.filledTonal(
+                      onPressed: hydration.glassesConsumed > 0
+                          ? () {
+                              hydration.removeGlass();
+                              Provider.of<WearableProvider>(context,
+                                      listen: false)
+                                  .syncHydrationToWearable(
+                                      hydration.currentMilliliters);
+                            }
+                          : null,
+                      icon: const Icon(Icons.remove_rounded, size: 18),
+                      style: IconButton.styleFrom(
+                        backgroundColor: AppColors.elevatedSurface(context),
+                        foregroundColor: AppColors.textPrimary(context),
+                        padding: const EdgeInsets.all(10),
                       ),
-                      alignment: Alignment.center,
-                      child: Row(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          Icon(
-                            hydration.isGoalMet
-                                ? Icons.check_circle_rounded
-                                : Icons.local_drink_rounded,
-                            size: 16,
-                            color: hydration.isGoalMet
-                                ? AppColors.pippin
-                                : AppColors.adaptive(
-                                    context,
-                                    dark: AppColors.sky,
-                                    light: AppColors.skyDark,
-                                  ),
-                          ),
-                          const SizedBox(width: 6),
-                          Text(
-                            hydration.isGoalMet
-                                ? 'Daily Target Met! 🌿'
-                                : '${(hydration.progressFraction * 100).toInt()}% of 2,000ml goal',
-                            style: TextStyle(
-                              fontSize: 12,
-                              fontWeight: FontWeight.w700,
+                    ),
+                    const SizedBox(width: 8),
+
+                    // Progress Tag
+                    Expanded(
+                      child: Container(
+                        height: 42,
+                        decoration: BoxDecoration(
+                          color: AppColors.elevatedSurface(context),
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                        alignment: Alignment.center,
+                        child: Row(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            Icon(
+                              hydration.isGoalMet
+                                  ? Icons.check_circle_rounded
+                                  : Icons.local_drink_rounded,
+                              size: 16,
                               color: hydration.isGoalMet
-                                  ? AppColors.adaptive(
+                                  ? AppColors.pippin
+                                  : AppColors.adaptive(
                                       context,
-                                      dark: AppColors.pippin,
-                                      light: AppColors.pippinDark,
-                                    )
-                                  : AppColors.textPrimary(context),
+                                      dark: AppColors.sky,
+                                      light: AppColors.skyDark,
+                                    ),
                             ),
-                          ),
-                        ],
+                            const SizedBox(width: 6),
+                            Text(
+                              hydration.isGoalMet
+                                  ? 'Daily Target Met! 🌿'
+                                  : '${(hydration.progressFraction * 100).toInt()}% of 2,000ml goal',
+                              style: TextStyle(
+                                fontSize: 12,
+                                fontWeight: FontWeight.w700,
+                                color: hydration.isGoalMet
+                                    ? AppColors.adaptive(
+                                        context,
+                                        dark: AppColors.pippin,
+                                        light: AppColors.pippinDark,
+                                      )
+                                    : AppColors.textPrimary(context),
+                              ),
+                            ),
+                          ],
+                        ),
                       ),
                     ),
-                  ),
-                  const SizedBox(width: 8),
+                    const SizedBox(width: 8),
 
-                  // Add Glass Button
-                  ElevatedButton.icon(
-                    onPressed: () async {
-                      final goalJustMet = await hydration.addGlass();
-                      if (!context.mounted) return;
-                      Provider.of<WearableProvider>(context, listen: false)
-                          .syncHydrationToWearable(
-                              hydration.currentMilliliters);
-                      if (goalJustMet) {
-                        MascotMilestoneStampOverlay.showSerenRefreshed(
-                          context,
-                          currentMl: hydration.currentMilliliters,
-                          targetMl: hydration.targetMilliliters,
-                        );
-                      }
-                    },
-                    icon: const Icon(Icons.add_rounded, size: 18),
-                    label: const Text(
-                      '+250ml',
-                      style: TextStyle(
-                        fontWeight: FontWeight.w800,
-                        fontSize: 12,
+                    // Add Glass Button
+                    ElevatedButton.icon(
+                      onPressed: () async {
+                        final goalJustMet = await hydration.addGlass();
+                        if (!context.mounted) return;
+                        Provider.of<WearableProvider>(context, listen: false)
+                            .syncHydrationToWearable(
+                                hydration.currentMilliliters);
+                        if (goalJustMet) {
+                          MascotMilestoneStampOverlay.showSerenRefreshed(
+                            context,
+                            currentMl: hydration.currentMilliliters,
+                            targetMl: hydration.targetMilliliters,
+                          );
+                        }
+                      },
+                      icon: const Icon(Icons.add_rounded, size: 18),
+                      label: const Text(
+                        '+250ml',
+                        style: TextStyle(
+                          fontWeight: FontWeight.w800,
+                          fontSize: 12,
+                        ),
+                      ),
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: AppColors.skyDark,
+                        foregroundColor: Colors.white,
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 14, vertical: 12),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(12),
+                        ),
                       ),
                     ),
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: AppColors.skyDark,
-                      foregroundColor: Colors.white,
-                      padding: const EdgeInsets.symmetric(
-                          horizontal: 14, vertical: 12),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(12),
-                      ),
-                    ),
-                  ),
-                ],
-              ),
+                  ],
+                ),
+              ],
             ],
           ),
         );
@@ -356,12 +404,17 @@ class _HydrationSparklineCardState extends State<HydrationSparklineCard> {
     required String subtitle,
     required Color color,
   }) {
+    final isOpenCanvas = widget.openCanvasMode;
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
       decoration: BoxDecoration(
-        color: AppColors.elevatedSurface(context),
+        color: isOpenCanvas
+            ? AppColors.serenWarmCanvas(context)
+            : AppColors.elevatedSurface(context),
         borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: AppColors.border(context)),
+        border: isOpenCanvas
+            ? null
+            : Border.all(color: AppColors.border(context)),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -415,15 +468,23 @@ class _HydrationSparklineCardState extends State<HydrationSparklineCard> {
         Row(
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
-            Text(
-              '7-DAY INTAKE TREND',
-              style: TextStyle(
-                fontSize: 10,
-                fontWeight: FontWeight.w800,
-                letterSpacing: 0.6,
-                color: AppColors.textSecondary(context),
+            Flexible(
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                alignment: Alignment.centerLeft,
+                child: Text(
+                  '7-DAY INTAKE TREND',
+                  maxLines: 1,
+                  style: TextStyle(
+                    fontSize: 10,
+                    fontWeight: FontWeight.w800,
+                    letterSpacing: 0.6,
+                    color: AppColors.textSecondary(context),
+                  ),
+                ),
               ),
             ),
+            const SizedBox(width: 8),
             Row(
               children: [
                 Container(
@@ -469,7 +530,26 @@ class _HydrationSparklineCardState extends State<HydrationSparklineCard> {
               final barHeight = chartHeight * fraction;
 
               Color barColor;
-              if (isMet) {
+              if (widget.openCanvasMode) {
+                final serenAccent = AppColors.adaptive(
+                  context,
+                  dark: AppColors.serenLight,
+                  light: AppColors.seren,
+                );
+                final sageAccent = AppColors.adaptive(
+                  context,
+                  dark: AppColors.semanticSageLight,
+                  light: AppColors.semanticSage,
+                );
+                if (isMet) {
+                  barColor = sageAccent;
+                } else if (glasses > 0) {
+                  barColor = serenAccent;
+                } else {
+                  barColor = AppColors.serenWarmTextSecondary(context)
+                      .withValues(alpha: 0.18);
+                }
+              } else if (isMet) {
                 barColor = AppColors.pippin; // Emerald target reached
               } else if (glasses > 0) {
                 barColor = AppColors.sky; // Active blue/cyan intake
@@ -555,19 +635,30 @@ class _HydrationSparklineCardState extends State<HydrationSparklineCard> {
                                 : Colors.transparent,
                             borderRadius: BorderRadius.circular(4),
                           ),
-                          child: Text(
-                            isToday ? 'Today' : dayLetter,
-                            style: TextStyle(
-                              fontSize: 10,
-                              fontWeight:
-                                  isToday ? FontWeight.w800 : FontWeight.w600,
-                              color: isToday
-                                  ? AppColors.adaptive(
-                                      context,
-                                      dark: AppColors.sky,
-                                      light: AppColors.skyDark,
-                                    )
-                                  : AppColors.textSecondary(context),
+                          child: FittedBox(
+                            fit: BoxFit.scaleDown,
+                            child: Text(
+                              isToday ? 'Today' : dayLetter,
+                              maxLines: 1,
+                              style: TextStyle(
+                                fontSize: 10,
+                                fontWeight: isToday
+                                    ? FontWeight.w800
+                                    : FontWeight.w600,
+                                color: isToday
+                                    ? (widget.openCanvasMode
+                                        ? AppColors.adaptive(
+                                            context,
+                                            dark: AppColors.serenLight,
+                                            light: AppColors.seren,
+                                          )
+                                        : AppColors.adaptive(
+                                            context,
+                                            dark: AppColors.sky,
+                                            light: AppColors.skyDark,
+                                          ))
+                                    : AppColors.textSecondary(context),
+                              ),
                             ),
                           ),
                         ),

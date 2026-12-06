@@ -3,13 +3,91 @@ import 'package:flutter/services.dart';
 import 'app_colors.dart';
 
 class AppTheme {
+  static const List<String> fontFallbacks = [
+    'Plus Jakarta Sans',
+    'DM Sans',
+    'Roboto',
+  ];
+
+  static TextTheme _buildTextTheme(Color primary, Color secondary, Color muted) {
+    return TextTheme(
+      headlineMedium: TextStyle(
+        fontSize: 22,
+        fontWeight: FontWeight.w600,
+        letterSpacing: -0.4,
+        color: primary,
+        fontFamilyFallback: fontFallbacks,
+      ),
+      titleLarge: TextStyle(
+        fontSize: 17.5,
+        fontWeight: FontWeight.w600,
+        letterSpacing: -0.25,
+        color: primary,
+        fontFamilyFallback: fontFallbacks,
+      ),
+      titleMedium: TextStyle(
+        fontSize: 14,
+        fontWeight: FontWeight.w500,
+        color: primary,
+        fontFamilyFallback: fontFallbacks,
+      ),
+      titleSmall: TextStyle(
+        fontSize: 13,
+        fontWeight: FontWeight.w500,
+        color: primary,
+        fontFamilyFallback: fontFallbacks,
+      ),
+      bodyLarge: TextStyle(
+        fontSize: 14,
+        fontWeight: FontWeight.w400,
+        color: primary,
+        fontFamilyFallback: fontFallbacks,
+      ),
+      bodyMedium: TextStyle(
+        fontSize: 13,
+        fontWeight: FontWeight.w400,
+        color: secondary,
+        fontFamilyFallback: fontFallbacks,
+      ),
+      bodySmall: TextStyle(
+        fontSize: 11.5,
+        fontWeight: FontWeight.w400,
+        color: muted,
+        fontFamilyFallback: fontFallbacks,
+      ),
+      labelLarge: TextStyle(
+        fontSize: 13,
+        fontWeight: FontWeight.w500,
+        color: primary,
+        fontFamilyFallback: fontFallbacks,
+      ),
+      labelMedium: TextStyle(
+        fontSize: 11.5,
+        fontWeight: FontWeight.w500,
+        color: secondary,
+        fontFamilyFallback: fontFallbacks,
+      ),
+      labelSmall: TextStyle(
+        fontSize: 11,
+        fontWeight: FontWeight.w400,
+        color: muted,
+        fontFamilyFallback: fontFallbacks,
+      ),
+    );
+  }
+
   static ThemeData get darkTheme {
     return ThemeData(
       useMaterial3: true,
       brightness: Brightness.dark,
       scaffoldBackgroundColor: AppColors.darkBg,
-      canvasColor: AppColors.darkCardElevated,
-      dividerColor: AppColors.darkBorder,
+      canvasColor: AppColors.darkCard,
+      dividerColor: AppColors.darkHairline,
+      textTheme: _buildTextTheme(
+        AppColors.darkTextPrimary,
+        AppColors.darkTextSecondary,
+        AppColors.darkTextMuted,
+      ),
       colorScheme: const ColorScheme.dark(
         primary: AppColors.primaryLight,
         secondary: AppColors.accent,
@@ -19,18 +97,18 @@ class AppTheme {
         surfaceContainer: AppColors.darkPanel,
         surfaceContainerHigh: AppColors.darkCardElevated,
         surfaceContainerHighest: AppColors.darkTrack,
-        outline: AppColors.darkBorder,
-        outlineVariant: AppColors.darkBorder,
-        error: AppColors.error,
+        outline: AppColors.darkHairline,
+        outlineVariant: AppColors.darkHairline,
+        error: AppColors.errorLight,
         onPrimary: Colors.white,
         onSecondary: Colors.black,
         onSurface: AppColors.darkTextPrimary,
         onSurfaceVariant: AppColors.darkTextSecondary,
       ),
       dividerTheme: const DividerThemeData(
-        color: AppColors.darkBorder,
-        thickness: 1,
-        space: 1,
+        color: AppColors.darkHairline,
+        thickness: 0.5,
+        space: 0.5,
       ),
       bottomSheetTheme: const BottomSheetThemeData(
         backgroundColor: AppColors.darkSheet,
@@ -43,13 +121,15 @@ class AppTheme {
         backgroundColor: AppColors.darkPanel,
         selectedColor: AppColors.primaryLight,
         secondarySelectedColor: AppColors.primaryLight,
-        side: const BorderSide(color: AppColors.darkBorder),
+        side: const BorderSide(color: AppColors.darkHairline, width: 0.5),
         labelStyle: WidgetStateTextStyle.resolveWith((states) {
           return TextStyle(
+            fontSize: 12,
             color: states.contains(WidgetState.selected)
                 ? Colors.white
                 : AppColors.darkTextPrimary,
-            fontWeight: FontWeight.w600,
+            fontWeight: FontWeight.w500,
+            fontFamilyFallback: fontFallbacks,
           );
         }),
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
@@ -60,13 +140,13 @@ class AppTheme {
         centerTitle: false,
         scrolledUnderElevation: 0,
         systemOverlayStyle: SystemUiOverlayStyle.light,
-        iconTheme: IconThemeData(color: AppColors.darkTextPrimary),
+        iconTheme: IconThemeData(color: AppColors.darkTextPrimary, size: 21),
         titleTextStyle: TextStyle(
-          fontSize: 20,
+          fontSize: 17.5,
           fontWeight: FontWeight.w600,
           color: AppColors.darkTextPrimary,
-          letterSpacing: -0.3,
-          fontFamilyFallback: ['Plus Jakarta Sans', 'DM Sans', 'Roboto'],
+          letterSpacing: -0.25,
+          fontFamilyFallback: fontFallbacks,
         ),
       ),
       cardTheme: CardThemeData(
@@ -78,8 +158,23 @@ class AppTheme {
         margin: EdgeInsets.zero,
       ),
       dialogTheme: DialogThemeData(
-        backgroundColor: AppColors.darkCard,
+        backgroundColor: AppColors.serenWarmCardDark,
+        surfaceTintColor: Colors.transparent,
+        elevation: 0,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
+        titleTextStyle: TextStyle(
+          fontSize: 18,
+          fontWeight: FontWeight.w600,
+          letterSpacing: -0.25,
+          color: AppColors.darkTextPrimary,
+          fontFamilyFallback: fontFallbacks,
+        ),
+        contentTextStyle: TextStyle(
+          fontSize: 14,
+          fontWeight: FontWeight.w400,
+          color: AppColors.darkTextSecondary,
+          fontFamilyFallback: fontFallbacks,
+        ),
       ),
       bottomNavigationBarTheme: const BottomNavigationBarThemeData(
         backgroundColor: AppColors.darkCard,
@@ -87,39 +182,38 @@ class AppTheme {
         unselectedItemColor: AppColors.darkTextSecondary,
         type: BottomNavigationBarType.fixed,
         elevation: 12,
-        selectedLabelStyle: TextStyle(fontWeight: FontWeight.w600, fontSize: 12),
-        unselectedLabelStyle: TextStyle(fontWeight: FontWeight.w500, fontSize: 12),
+        selectedLabelStyle: TextStyle(fontWeight: FontWeight.w500, fontSize: 11.5),
+        unselectedLabelStyle: TextStyle(fontWeight: FontWeight.w400, fontSize: 11.5),
       ),
       inputDecorationTheme: InputDecorationTheme(
         filled: true,
-        fillColor: AppColors.darkCardElevated,
+        fillColor: const Color(0xFF2C2B29),
+        labelStyle: const TextStyle(color: AppColors.darkTextSecondary),
+        hintStyle: const TextStyle(color: AppColors.darkTextMuted),
         border: OutlineInputBorder(
           borderRadius: BorderRadius.circular(14),
-          borderSide: const BorderSide(color: AppColors.darkBorder),
+          borderSide: BorderSide.none,
         ),
         enabledBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(14),
-          borderSide: const BorderSide(color: AppColors.darkBorder),
+          borderSide: BorderSide.none,
         ),
         focusedBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(14),
-          borderSide: const BorderSide(color: AppColors.primaryLight, width: 1.5),
+          borderSide: const BorderSide(color: AppColors.primaryLight, width: 1.2),
         ),
-        contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+        contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 13),
       ),
       switchTheme: SwitchThemeData(
         thumbColor: WidgetStateProperty.resolveWith((states) {
           if (states.contains(WidgetState.selected)) return Colors.white;
-          return AppColors.darkSwitchThumb;
+          return Colors.white.withValues(alpha: 0.85);
         }),
         trackColor: WidgetStateProperty.resolveWith((states) {
           if (states.contains(WidgetState.selected)) return AppColors.primaryLight;
           return AppColors.darkSwitchTrack;
         }),
-        trackOutlineColor: WidgetStateProperty.resolveWith((states) {
-          if (states.contains(WidgetState.selected)) return Colors.transparent;
-          return AppColors.darkBorder;
-        }),
+        trackOutlineColor: WidgetStateProperty.all(Colors.transparent),
       ),
     );
   }
@@ -130,7 +224,12 @@ class AppTheme {
       brightness: Brightness.light,
       scaffoldBackgroundColor: AppColors.lightBg,
       canvasColor: AppColors.lightCard,
-      dividerColor: AppColors.lightBorder,
+      dividerColor: AppColors.lightHairline,
+      textTheme: _buildTextTheme(
+        AppColors.lightTextPrimary,
+        AppColors.lightTextSecondary,
+        AppColors.lightTextMuted,
+      ),
       colorScheme: const ColorScheme.light(
         primary: AppColors.primary,
         secondary: AppColors.accent,
@@ -140,8 +239,8 @@ class AppTheme {
         surfaceContainer: AppColors.lightPanel,
         surfaceContainerHigh: AppColors.lightCardElevated,
         surfaceContainerHighest: AppColors.lightTrack,
-        outline: AppColors.lightBorder,
-        outlineVariant: AppColors.lightBorder,
+        outline: AppColors.lightHairline,
+        outlineVariant: AppColors.lightHairline,
         error: AppColors.error,
         onPrimary: Colors.white,
         onSecondary: Colors.black,
@@ -149,9 +248,9 @@ class AppTheme {
         onSurfaceVariant: AppColors.lightTextSecondary,
       ),
       dividerTheme: const DividerThemeData(
-        color: AppColors.lightBorder,
-        thickness: 1,
-        space: 1,
+        color: AppColors.lightHairline,
+        thickness: 0.5,
+        space: 0.5,
       ),
       bottomSheetTheme: const BottomSheetThemeData(
         backgroundColor: AppColors.lightSheet,
@@ -164,13 +263,15 @@ class AppTheme {
         backgroundColor: AppColors.lightPanel,
         selectedColor: AppColors.primary,
         secondarySelectedColor: AppColors.primary,
-        side: const BorderSide(color: AppColors.lightBorder),
+        side: const BorderSide(color: AppColors.lightHairline, width: 0.5),
         labelStyle: WidgetStateTextStyle.resolveWith((states) {
           return TextStyle(
+            fontSize: 12,
             color: states.contains(WidgetState.selected)
                 ? Colors.white
                 : AppColors.lightTextPrimary,
-            fontWeight: FontWeight.w600,
+            fontWeight: FontWeight.w500,
+            fontFamilyFallback: fontFallbacks,
           );
         }),
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
@@ -181,13 +282,13 @@ class AppTheme {
         centerTitle: false,
         scrolledUnderElevation: 0,
         systemOverlayStyle: SystemUiOverlayStyle.dark,
-        iconTheme: IconThemeData(color: AppColors.lightTextPrimary),
+        iconTheme: IconThemeData(color: AppColors.lightTextPrimary, size: 21),
         titleTextStyle: TextStyle(
-          fontSize: 20,
+          fontSize: 17.5,
           fontWeight: FontWeight.w600,
           color: AppColors.lightTextPrimary,
-          letterSpacing: -0.3,
-          fontFamilyFallback: ['Plus Jakarta Sans', 'DM Sans', 'Roboto'],
+          letterSpacing: -0.25,
+          fontFamilyFallback: fontFallbacks,
         ),
       ),
       cardTheme: CardThemeData(
@@ -199,8 +300,23 @@ class AppTheme {
         margin: EdgeInsets.zero,
       ),
       dialogTheme: DialogThemeData(
-        backgroundColor: AppColors.lightCard,
+        backgroundColor: AppColors.serenWarmCardLight,
+        surfaceTintColor: Colors.transparent,
+        elevation: 0,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
+        titleTextStyle: TextStyle(
+          fontSize: 18,
+          fontWeight: FontWeight.w600,
+          letterSpacing: -0.25,
+          color: AppColors.lightTextPrimary,
+          fontFamilyFallback: fontFallbacks,
+        ),
+        contentTextStyle: TextStyle(
+          fontSize: 14,
+          fontWeight: FontWeight.w400,
+          color: AppColors.lightTextSecondary,
+          fontFamilyFallback: fontFallbacks,
+        ),
       ),
       bottomNavigationBarTheme: const BottomNavigationBarThemeData(
         backgroundColor: AppColors.lightCard,
@@ -208,41 +324,35 @@ class AppTheme {
         unselectedItemColor: AppColors.lightTextSecondary,
         type: BottomNavigationBarType.fixed,
         elevation: 12,
-        selectedLabelStyle: TextStyle(fontWeight: FontWeight.w600, fontSize: 12),
-        unselectedLabelStyle: TextStyle(fontWeight: FontWeight.w500, fontSize: 12),
+        selectedLabelStyle: TextStyle(fontWeight: FontWeight.w500, fontSize: 11.5),
+        unselectedLabelStyle: TextStyle(fontWeight: FontWeight.w400, fontSize: 11.5),
       ),
       inputDecorationTheme: InputDecorationTheme(
         filled: true,
-        fillColor: AppColors.lightPanel,
+        fillColor: const Color(0xFFF3F0EA),
         labelStyle: const TextStyle(color: AppColors.lightTextSecondary),
         hintStyle: const TextStyle(color: AppColors.lightTextMuted),
         border: OutlineInputBorder(
           borderRadius: BorderRadius.circular(14),
-          borderSide: const BorderSide(color: AppColors.lightBorder),
+          borderSide: BorderSide.none,
         ),
         enabledBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(14),
-          borderSide: const BorderSide(color: AppColors.lightBorder),
+          borderSide: BorderSide.none,
         ),
         focusedBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(14),
-          borderSide: const BorderSide(color: AppColors.primary, width: 1.5),
+          borderSide: const BorderSide(color: AppColors.primary, width: 1.2),
         ),
-        contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+        contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 13),
       ),
       switchTheme: SwitchThemeData(
-        thumbColor: WidgetStateProperty.resolveWith((states) {
-          if (states.contains(WidgetState.selected)) return Colors.white;
-          return AppColors.lightSwitchThumb;
-        }),
+        thumbColor: WidgetStateProperty.all(Colors.white),
         trackColor: WidgetStateProperty.resolveWith((states) {
           if (states.contains(WidgetState.selected)) return AppColors.primary;
           return AppColors.lightSwitchTrack;
         }),
-        trackOutlineColor: WidgetStateProperty.resolveWith((states) {
-          if (states.contains(WidgetState.selected)) return Colors.transparent;
-          return AppColors.lightBorder;
-        }),
+        trackOutlineColor: WidgetStateProperty.all(Colors.transparent),
       ),
     );
   }

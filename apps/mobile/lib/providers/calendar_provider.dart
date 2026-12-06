@@ -91,6 +91,20 @@ class CalendarProvider extends ChangeNotifier {
     }
   }
 
+  int indexOfEvent(String id) => _events.indexWhere((e) => e.id == id);
+
+  Future<void> restoreEvent(CalendarEvent snapshot, {int? index}) async {
+    final existingIdx = _events.indexWhere((e) => e.id == snapshot.id);
+    if (existingIdx != -1) {
+      _events[existingIdx] = snapshot;
+    } else if (index != null && index >= 0 && index <= _events.length) {
+      _events.insert(index, snapshot);
+    } else {
+      _events.add(snapshot);
+    }
+    await _save();
+  }
+
   Future<void> deleteEvent(String id) async {
     _events.removeWhere((e) => e.id == id);
     await _save();

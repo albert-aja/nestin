@@ -15,7 +15,7 @@ import 'package:nestin/providers/break_the_cycle_provider.dart';
 import 'package:nestin/providers/journal_provider.dart';
 import 'package:nestin/providers/routine_provider.dart';
 import 'package:nestin/providers/settings_provider.dart';
-import 'package:nestin/ui/screens/seren/mental_wellness_screen.dart';
+import 'package:nestin/ui/screens/seren/comfort_and_habits_screen.dart';
 import 'package:nestin/ui/widgets/security_pin_gate_sheet.dart';
 
 Future<StorageService> _initFreshStorage() async {
@@ -390,7 +390,7 @@ void main() {
             journal: journal,
             btc: btc,
             routines: routines,
-            home: const MentalWellnessScreen(),
+            home: const ComfortAndHabitsScreen(initialTabIndex: 0),
           ),
         );
         await tester.pumpAndSettle();
@@ -451,12 +451,16 @@ void main() {
             journal: journal,
             btc: btc,
             routines: routines,
-            home: const MentalWellnessScreen(),
+            home: const ComfortAndHabitsScreen(initialTabIndex: 0),
           ),
         );
         await tester.pumpAndSettle();
 
-        // Add Trusted Contact
+        // Open Trusted Contacts sheet & Add Trusted Contact
+        await _scrollAndTap(
+          tester,
+          find.byKey(const Key('ch_row_trusted_contacts')),
+        );
         await _scrollAndTap(
           tester,
           find.byKey(const Key('mw_gs_add_contact_btn')),
@@ -475,7 +479,15 @@ void main() {
         expect(btc.trustedContacts.length, 1);
         final contactId = btc.trustedContacts.single.id;
 
-        // Add custom template ("+ Write My Own Template")
+        // Close Trusted Contacts sheet
+        await tester.tap(find.byIcon(Icons.close_rounded).last);
+        await tester.pumpAndSettle();
+
+        // Open Message Templates sheet & add custom template
+        await _scrollAndTap(
+          tester,
+          find.byKey(const Key('ch_row_message_templates')),
+        );
         await _scrollAndTap(
           tester,
           find.byKey(const Key('mw_gs_add_template_btn')),
@@ -496,6 +508,10 @@ void main() {
           isTrue,
         );
 
+        // Close Message Templates sheet
+        await tester.tap(find.byIcon(Icons.close_rounded).last);
+        await tester.pumpAndSettle();
+
         // Open non-stigmatizing GS-06 guidance modal
         await _scrollAndTap(
           tester,
@@ -507,7 +523,7 @@ void main() {
           ),
           findsOneWidget,
         );
-        await tester.tap(find.byIcon(Icons.close_rounded));
+        await tester.tap(find.byIcon(Icons.close_rounded).last);
         await tester.pumpAndSettle();
 
         // Enable DiaryLock so private records require PIN
@@ -518,6 +534,10 @@ void main() {
         expect(settings.isDiaryUnlocked, isFalse);
 
         // QuickReachOutSheet MUST open directly even while DiaryLock is locked!
+        await _scrollAndTap(
+          tester,
+          find.byKey(const Key('ch_row_trusted_contacts')),
+        );
         await _scrollAndTap(
           tester,
           find.byKey(Key('mw_gs_reach_out_$contactId')),
@@ -547,7 +567,9 @@ void main() {
           isTrue,
         );
 
-        await tester.tap(find.byIcon(Icons.close_rounded));
+        await tester.tap(find.byIcon(Icons.close_rounded).last);
+        await tester.pumpAndSettle();
+        await tester.tap(find.byIcon(Icons.close_rounded).last);
         await tester.pumpAndSettle();
 
         // Personal Support Plan IS protected by SecurityPinGateSheet when locked
@@ -603,7 +625,7 @@ void main() {
             journal: journal,
             btc: btc,
             routines: routines,
-            home: const MentalWellnessScreen(),
+            home: const ComfortAndHabitsScreen(initialTabIndex: 0),
           ),
         );
         await tester.pumpAndSettle();
@@ -635,7 +657,13 @@ void main() {
           isTrue,
         );
 
-        // Link Seren Calm Ritual to Roo (`HL-03`)
+        // Link Seren Calm Ritual to Roo (`HL-03` inside Habits & Guides -> Roo Calm Rituals)
+        await tester.tap(find.byKey(const Key('ch_tab_habits_guides')));
+        await tester.pumpAndSettle();
+        await _scrollAndTap(
+          tester,
+          find.byKey(const Key('ch_row_roo_rituals')),
+        );
         final initialRoutinesCount = routines.routines.length;
         await _scrollAndTap(
           tester,

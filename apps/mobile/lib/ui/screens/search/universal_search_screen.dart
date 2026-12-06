@@ -553,7 +553,10 @@ class _UniversalSearchScreenState extends State<UniversalSearchScreen> {
                               Navigator.of(context).push(
                                 MaterialPageRoute(
                                   builder: (_) =>
-                                      const DigitalDisciplineScreen(initialTab: 1),
+                                      const DigitalDisciplineScreen(
+                                    initialTab: 2,
+                                    initialLocksSubTab: 1,
+                                  ),
                                 ),
                               );
                             },
@@ -568,7 +571,7 @@ class _UniversalSearchScreenState extends State<UniversalSearchScreen> {
                               Navigator.of(context).push(
                                 MaterialPageRoute(
                                   builder: (_) =>
-                                      const DigitalDisciplineScreen(initialTab: 3),
+                                      const DigitalDisciplineScreen(initialTab: 1),
                                 ),
                               );
                             },

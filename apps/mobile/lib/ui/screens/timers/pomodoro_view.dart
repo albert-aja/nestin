@@ -1,929 +1,1180 @@
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
-import 'package:intl/intl.dart';
+
 import '../../../core/l10n/app_localizations.dart';
 import '../../../core/theme/app_colors.dart';
-import '../../../data/models/app_restriction.dart';
 import '../../../data/models/focus_session_log.dart';
 import '../../../data/services/ambient_sound_service.dart';
 import '../../../providers/device_control_provider.dart';
 import '../../../providers/timer_provider.dart';
+import '../../widgets/sanctuary_roo_controls.dart';
 import '../discipline/digital_discipline_screen.dart';
+import '../nest/bird_house_shared.dart';
 
-class PomodoroView extends StatelessWidget {
+/// Full-Screen Open-Canvas Pomodoro Sanctuary (`Focus` | `Progress` | `Settings`).
+class PomodoroView extends StatefulWidget {
   const PomodoroView({super.key});
 
-  Color _getPhaseColor(FocusPhase phase) {
-    switch (phase) {
-      case FocusPhase.work:
-        return AppColors.primary;
-      case FocusPhase.shortBreak:
-        return AppColors.pippin; // Emerald
-      case FocusPhase.longBreak:
-        return AppColors.cyan; // Cyan
-    }
-  }
-
-  void _showTaskLabelDialog(BuildContext context, TimerProvider provider) {
-    final controller = TextEditingController(text: provider.pomodoroTaskLabel);
-    showDialog(
+  /// Calm Ambient Sound Bottom Sheet triggered from the top-right AppBar icon.
+  static Future<void> showAmbientSoundSheet(BuildContext context) {
+    return showModalBottomSheet<void>(
       context: context,
-      builder: (ctx) => AlertDialog(
-        backgroundColor: AppColors.cardSurface(ctx),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-        title: const Text('Focus Task Label', style: TextStyle(fontWeight: FontWeight.w700)),
-        content: TextField(
-          controller: controller,
-          autofocus: true,
-          decoration: const InputDecoration(
-            hintText: 'e.g. Deep Coding, Reading, Writing',
-            prefixIcon: Icon(Icons.psychology_rounded),
-          ),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx),
-            child: const Text('Cancel'),
-          ),
-          ElevatedButton(
-            onPressed: () {
-              provider.setPomodoroTaskLabel(controller.text);
-              Navigator.pop(ctx);
-            },
-            style: ElevatedButton.styleFrom(
-              backgroundColor: AppColors.primary,
-              foregroundColor: Colors.white,
-            ),
-            child: const Text('Save'),
-          ),
-        ],
-      ),
+      backgroundColor: AppColors.sheetSurface(context),
+      builder: (sheetCtx) {
+        return Consumer<TimerProvider>(
+          builder: (ctx, provider, _) {
+            final l10n = ctx.l10n;
+            final coral = AppColors.rooAdaptive(ctx);
+
+            return SafeArea(
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(20, 12, 20, 20),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Center(
+                      child: Container(
+                        width: 36,
+                        height: 4,
+                        margin: const EdgeInsets.only(bottom: 12),
+                        decoration: BoxDecoration(
+                          color: AppColors.scrimHandle(ctx),
+                          borderRadius: BorderRadius.circular(999),
+                        ),
+                      ),
+                    ),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: Text(
+                            l10n.tr('roo_pomodoro_ambient_title'),
+                            style: TextStyle(
+                              fontSize: 16.5,
+                              fontWeight: FontWeight.w600,
+                              color: AppColors.textPrimary(ctx),
+                            ),
+                          ),
+                        ),
+                        TextButton(
+                          onPressed: () => Navigator.pop(ctx),
+                          style: TextButton.styleFrom(
+                            foregroundColor: coral,
+                            minimumSize: const Size(48, 42),
+                          ),
+                          child: Text(
+                            l10n.tr('done'),
+                            style: TextStyle(
+                              fontSize: 14,
+                              fontWeight: FontWeight.w600,
+                              color: coral,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 6),
+                    for (final type in AmbientSoundType.values) ...[
+                      InkWell(
+                        key: Key('pomodoro_ambient_row_${type.name}'),
+                        onTap: () {
+                          HapticFeedback.selectionClick();
+                          provider.setAmbientSound(type);
+                        },
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(vertical: 12),
+                          child: Row(
+                            children: [
+                              Icon(
+                                type.icon,
+                                size: 19,
+                                color: provider.selectedAmbientSound == type
+                                    ? coral
+                                    : AppColors.textMuted(ctx),
+                              ),
+                              const SizedBox(width: 12),
+                              Expanded(
+                                child: Text(
+                                  type.localizedLabel(l10n),
+                                  style: TextStyle(
+                                    fontSize: 14,
+                                    fontWeight:
+                                        provider.selectedAmbientSound == type
+                                            ? FontWeight.w600
+                                            : FontWeight.w400,
+                                    color: provider.selectedAmbientSound == type
+                                        ? coral
+                                        : AppColors.textPrimary(ctx),
+                                  ),
+                                ),
+                              ),
+                              if (provider.selectedAmbientSound == type)
+                                Icon(
+                                  Icons.check_rounded,
+                                  size: 18,
+                                  color: coral,
+                                ),
+                            ],
+                          ),
+                        ),
+                      ),
+                      if (type != AmbientSoundType.values.last)
+                        const OpenCanvasHairline(indent: 31),
+                    ],
+                    if (provider.selectedAmbientSound !=
+                        AmbientSoundType.none) ...[
+                      const SizedBox(height: 10),
+                      Row(
+                        children: [
+                          Icon(
+                            Icons.volume_down_rounded,
+                            size: 18,
+                            color: AppColors.textSecondary(ctx),
+                          ),
+                          Expanded(
+                            child: Slider(
+                              value: provider.ambientVolume,
+                              onChanged: provider.setAmbientVolume,
+                              activeColor: coral,
+                              inactiveColor: AppColors.trackSurface(ctx),
+                            ),
+                          ),
+                          SizedBox(
+                            width: 38,
+                            child: Text(
+                              '${(provider.ambientVolume * 100).round()}%',
+                              textAlign: TextAlign.right,
+                              style: TextStyle(
+                                fontSize: 12,
+                                fontWeight: FontWeight.w500,
+                                color: AppColors.textSecondary(ctx),
+                                fontFeatures: const [
+                                  FontFeature.tabularFigures(),
+                                ],
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+            );
+          },
+        );
+      },
     );
   }
 
-  void _showDurationsDialog(BuildContext context, TimerProvider provider) {
-    int work = provider.pomodoroTotalSeconds ~/ 60;
-    if (provider.pomodoroPhase != FocusPhase.work) work = 25;
-    int shortB = 5;
-    int longB = 15;
+  @override
+  State<PomodoroView> createState() => _PomodoroViewState();
+}
 
-    showModalBottomSheet(
+class _PomodoroViewState extends State<PomodoroView> {
+  /// 0 = Focus, 1 = Progress, 2 = Settings
+  int _innerTab = 0;
+  String? _expandedSettingKey;
+
+  void _showTaskLabelSheet(BuildContext context, TimerProvider provider) {
+    final l10n = context.l10n;
+    final coral = AppColors.rooAdaptive(context);
+    final controller = TextEditingController(text: provider.pomodoroTaskLabel);
+
+    showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
-      backgroundColor: Colors.transparent,
-      builder: (ctx) => StatefulBuilder(
-        builder: (context, setState) => Container(
-          padding: const EdgeInsets.all(24),
-          decoration: BoxDecoration(
-            color: AppColors.sheetSurface(context),
-            borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
+      backgroundColor: AppColors.sheetSurface(context),
+      builder: (ctx) {
+        return Padding(
+          padding: EdgeInsets.fromLTRB(
+            20,
+            14,
+            20,
+            MediaQuery.viewInsetsOf(ctx).bottom + 20,
           ),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              const Text(
-                'Customize Pomodoro Intervals',
-                style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800),
-              ),
-              const SizedBox(height: 8),
-              Text(
-                'Standard cycle is 25m work followed by 5m break.',
-                style: TextStyle(
-                    color: AppColors.textSecondary(context), fontSize: 13),
-              ),
-              const SizedBox(height: 20),
-              _buildDurationRow(
-                'Work Sprint',
-                work,
-                (val) => setState(() => work = val),
-                color: AppColors.primary,
-              ),
-              const SizedBox(height: 14),
-              _buildDurationRow(
-                'Short Break',
-                shortB,
-                (val) => setState(() => shortB = val),
-                color: AppColors.pippin,
-              ),
-              const SizedBox(height: 14),
-              _buildDurationRow(
-                'Long Break',
-                longB,
-                (val) => setState(() => longB = val),
-                color: AppColors.cyan,
-              ),
-              const SizedBox(height: 24),
-              ElevatedButton(
-                onPressed: () {
-                  provider.setCustomPomodoroDurations(
-                    workMinutes: work,
-                    shortBreakMinutes: shortB,
-                    longBreakMinutes: longB,
-                  );
-                  Navigator.pop(ctx);
-                },
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: AppColors.primary,
-                  padding: const EdgeInsets.symmetric(vertical: 14),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(14),
+          child: SafeArea(
+            top: false,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        l10n.tr('roo_pomodoro_task_label_title'),
+                        style: TextStyle(
+                          fontSize: 16.5,
+                          fontWeight: FontWeight.w600,
+                          color: AppColors.textPrimary(ctx),
+                        ),
+                      ),
+                    ),
+                    TextButton(
+                      onPressed: () {
+                        provider.setPomodoroTaskLabel(controller.text);
+                        Navigator.pop(ctx);
+                      },
+                      style: TextButton.styleFrom(
+                        foregroundColor: coral,
+                        minimumSize: const Size(48, 44),
+                      ),
+                      child: Text(
+                        l10n.tr('save'),
+                        style: TextStyle(
+                          fontSize: 14,
+                          fontWeight: FontWeight.w600,
+                          color: coral,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 8),
+                TextField(
+                  controller: controller,
+                  autofocus: true,
+                  style: const TextStyle(fontSize: 14),
+                  decoration: InputDecoration(
+                    hintText: l10n.tr('roo_pomodoro_task_label_hint'),
                   ),
+                  onSubmitted: (val) {
+                    provider.setPomodoroTaskLabel(val);
+                    Navigator.pop(ctx);
+                  },
                 ),
-                child: const Text(
-                  'Apply Intervals',
-                  style: TextStyle(
-                    fontSize: 16,
-                    fontWeight: FontWeight.w700,
-                    color: Colors.white,
-                  ),
-                ),
-              ),
-            ],
+              ],
+            ),
           ),
-        ),
-      ),
-    );
-  }
-
-  Widget _buildDurationRow(
-    String label,
-    int value,
-    ValueChanged<int> onChanged, {
-    required Color color,
-  }) {
-    return Builder(
-      builder: (context) => Container(
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
-        decoration: BoxDecoration(
-          color: AppColors.elevatedSurface(context),
-          borderRadius: BorderRadius.circular(14),
-        ),
-      child: Row(
-        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-        children: [
-          Row(
-            children: [
-              Container(
-                width: 10,
-                height: 10,
-                decoration: BoxDecoration(color: color, shape: BoxShape.circle),
-              ),
-              const SizedBox(width: 10),
-              Text(
-                label,
-                style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 14),
-              ),
-            ],
-          ),
-          Row(
-            children: [
-              IconButton(
-                icon: const Icon(Icons.remove_circle_outline_rounded, size: 22),
-                onPressed: value > 1 ? () => onChanged(value - 5 > 0 ? value - 5 : 1) : null,
-              ),
-              Container(
-                width: 48,
-                alignment: Alignment.center,
-                child: Text(
-                  '${value}m',
-                  style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 16),
-                ),
-              ),
-              IconButton(
-                icon: const Icon(Icons.add_circle_outline_rounded, size: 22),
-                onPressed: value < 90 ? () => onChanged(value + 5) : null,
-              ),
-            ],
-          ),
-        ],
-      ),
-      ),
+        );
+      },
     );
   }
 
   @override
   Widget build(BuildContext context) {
+    final l10n = context.l10n;
     final timerProvider = Provider.of<TimerProvider>(context);
-    final phaseColor = _getPhaseColor(timerProvider.pomodoroPhase);
-    DeviceControlProvider? dcProvider;
-    try {
-      dcProvider = Provider.of<DeviceControlProvider>(context);
-    } catch (_) {
-      dcProvider = null;
-    }
+    final dcProvider = tryWatchProvider<DeviceControlProvider>(context);
+    final canvasBg = AppColors.openCanvas(context);
 
-    return SingleChildScrollView(
-      padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
+    return ColoredBox(
+      color: canvasBg,
+      child: Stack(
+        fit: StackFit.expand,
         children: [
-          // 1. Hero Pomodoro Timer Card
-          _buildHeroCard(context, timerProvider, phaseColor),
-          if (dcProvider != null) ...[
-            const SizedBox(height: 12),
-            _buildRooFocusLockStrip(context, dcProvider),
-          ],
-          const SizedBox(height: 20),
-
-          // 2. Ambient Noise Controls Bar
-          _buildAmbientSoundBar(context, timerProvider),
-          const SizedBox(height: 20),
-
-          // 3. Today's Focus Metrics
-          _buildMetricsStrip(timerProvider),
-          const SizedBox(height: 20),
-
-          // 4. Focus History Logs
-          _buildHistoryLogs(context, timerProvider),
+          Positioned.fill(
+            child: switch (_innerTab) {
+              0 => _buildOpenFocusCanvas(context, l10n, timerProvider, dcProvider),
+              1 => _buildProgressCanvas(context, l10n, timerProvider),
+              _ => _buildSettingsCanvas(context, l10n, timerProvider),
+            },
+          ),
+          Positioned(
+            left: 24,
+            right: 24,
+            bottom: MediaQuery.paddingOf(context).bottom + 14,
+            child: Center(
+              child: _buildBottomThreePillSwitcher(context, l10n),
+            ),
+          ),
         ],
       ),
     );
   }
 
-  Widget _buildRooFocusLockStrip(
+  Widget _buildOpenFocusCanvas(
     BuildContext context,
-    DeviceControlProvider dc,
+    AppLocalizations l10n,
+    TimerProvider provider,
+    DeviceControlProvider? dc,
   ) {
-    final l10n = context.l10n;
+    final coral = AppColors.rooAdaptive(context);
+    final sage = AppColors.sageAdaptive(context);
+    final isWork = provider.pomodoroPhase == FocusPhase.work;
+    final phaseColor = isWork ? coral : sage;
+
+    final String rooAsset;
+    if (!isWork) {
+      rooAsset = 'assets/mascots/sprites/roo/quiet_day.png';
+    } else if (provider.isPomodoroRunning && !provider.isPomodoroPaused) {
+      rooAsset = 'assets/mascots/sprites/roo/momentum.png';
+    } else {
+      rooAsset = 'assets/mascots/sprites/roo/planning.png';
+    }
+
+    final totalDots = provider.pomodoroSessionsPerRound.clamp(2, 8);
+
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        return SingleChildScrollView(
+          padding: const EdgeInsets.fromLTRB(22, 6, 22, 92),
+          child: ConstrainedBox(
+            constraints: BoxConstraints(
+              minHeight:
+                  (constraints.maxHeight - 98).clamp(0.0, double.infinity),
+            ),
+            child: IntrinsicHeight(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  // Subtle top-left Focus Lock caption/pill
+                  if (dc != null)
+                    Align(
+                      alignment: Alignment.centerLeft,
+                      child: _buildFocusLockCaption(context, l10n, dc, coral),
+                    ),
+                  const Spacer(flex: 2),
+
+                  // Open Roo companion stage (zero outer card border)
+                  Center(
+                    child: SizedBox(
+                      key: const Key('pomodoro_roo_sprite'),
+                      width: 112,
+                      height: 112,
+                      child: Image.asset(
+                        rooAsset,
+                        fit: BoxFit.contain,
+                        errorBuilder: (_, _, _) => Icon(
+                          isWork ? Icons.timer_outlined : Icons.coffee_outlined,
+                          size: 48,
+                          color: phaseColor,
+                        ),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 18),
+
+                  // Huge crisp tabular countdown (60sp)
+                  Center(
+                    child: Text(
+                      provider.formattedPomodoroRemaining(),
+                      key: const Key('pomodoro_countdown_text'),
+                      style: TextStyle(
+                        fontSize: 60,
+                        height: 1.04,
+                        fontWeight: FontWeight.w500,
+                        letterSpacing: -1.8,
+                        color: AppColors.textPrimary(context),
+                        fontFeatures: const [FontFeature.tabularFigures()],
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 14),
+
+                  // Minimalist cycle progress dots
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: List.generate(totalDots, (index) {
+                      final cycleNum = index + 1;
+                      final filled = cycleNum <= provider.pomodoroCycle;
+                      return AnimatedContainer(
+                        duration: const Duration(milliseconds: 180),
+                        margin: const EdgeInsets.symmetric(horizontal: 4),
+                        width: 7,
+                        height: 7,
+                        decoration: BoxDecoration(
+                          shape: BoxShape.circle,
+                          color: filled ? phaseColor : Colors.transparent,
+                          border: Border.all(
+                            color: filled
+                                ? phaseColor
+                                : AppColors.textMuted(context)
+                                    .withValues(alpha: 0.45),
+                            width: 1.3,
+                          ),
+                        ),
+                      );
+                    }),
+                  ),
+                  const SizedBox(height: 14),
+
+                  // Quiet tappable task label
+                  Center(
+                    child: InkWell(
+                      key: const Key('pomodoro_task_label_btn'),
+                      onTap: () => _showTaskLabelSheet(context, provider),
+                      borderRadius: BorderRadius.circular(999),
+                      child: ConstrainedBox(
+                        constraints: const BoxConstraints(minHeight: 40),
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 12,
+                            vertical: 8,
+                          ),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Flexible(
+                                child: Text(
+                                  isWork
+                                      ? provider.pomodoroTaskLabel
+                                      : (provider.pomodoroPhase ==
+                                              FocusPhase.shortBreak
+                                          ? l10n.tr('roo_pomodoro_short_break')
+                                          : l10n.tr('roo_pomodoro_long_break')),
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: TextStyle(
+                                    fontSize: 13.5,
+                                    fontWeight: FontWeight.w500,
+                                    color: AppColors.textSecondary(context),
+                                  ),
+                                ),
+                              ),
+                              if (isWork) ...[
+                                const SizedBox(width: 5),
+                                Icon(
+                                  Icons.edit_outlined,
+                                  size: 13,
+                                  color: AppColors.textMuted(context),
+                                ),
+                              ],
+                            ],
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+
+                  const Spacer(flex: 2),
+
+                  // Minimalist 3-icon horizontal transport (Reset · Play/Pause · Skip)
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      IconButton(
+                        key: const Key('pomodoro_reset_btn'),
+                        tooltip: l10n.tr('reset'),
+                        constraints: const BoxConstraints(
+                          minWidth: 48,
+                          minHeight: 48,
+                        ),
+                        icon: Icon(
+                          Icons.replay_rounded,
+                          size: 22,
+                          color: AppColors.textSecondary(context),
+                        ),
+                        onPressed: () {
+                          HapticFeedback.selectionClick();
+                          provider.resetPomodoro();
+                        },
+                      ),
+                      const SizedBox(width: 24),
+                      Semantics(
+                        button: true,
+                        label: !provider.isPomodoroRunning ||
+                                provider.isPomodoroPaused
+                            ? l10n.tr('start')
+                            : l10n.tr('pause'),
+                        child: InkWell(
+                          key: const Key('pomodoro_play_pause_btn'),
+                          onTap: () {
+                            HapticFeedback.mediumImpact();
+                            if (!provider.isPomodoroRunning) {
+                              provider.startPomodoro();
+                            } else if (provider.isPomodoroPaused) {
+                              provider.resumePomodoro();
+                            } else {
+                              provider.pausePomodoro();
+                            }
+                          },
+                          borderRadius: BorderRadius.circular(999),
+                          child: Container(
+                            width: 64,
+                            height: 64,
+                            decoration: BoxDecoration(
+                              shape: BoxShape.circle,
+                              color: phaseColor,
+                            ),
+                            child: Icon(
+                              !provider.isPomodoroRunning ||
+                                      provider.isPomodoroPaused
+                                  ? Icons.play_arrow_rounded
+                                  : Icons.pause_rounded,
+                              size: 30,
+                              color: Colors.white,
+                            ),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 24),
+                      IconButton(
+                        key: const Key('pomodoro_skip_btn'),
+                        tooltip: l10n.tr('skip'),
+                        constraints: const BoxConstraints(
+                          minWidth: 48,
+                          minHeight: 48,
+                        ),
+                        icon: Icon(
+                          Icons.skip_next_rounded,
+                          size: 24,
+                          color: AppColors.textSecondary(context),
+                        ),
+                        onPressed: () {
+                          HapticFeedback.selectionClick();
+                          provider.skipPomodoroPhase();
+                        },
+                      ),
+                    ],
+                  ),
+                  const Spacer(flex: 1),
+                ],
+              ),
+            ),
+          ),
+        );
+      },
+    );
+  }
+
+  Widget _buildFocusLockCaption(
+    BuildContext context,
+    AppLocalizations l10n,
+    DeviceControlProvider dc,
+    Color coral,
+  ) {
     final active = dc.activeFocusSession;
     final config = dc.focusLockConfig;
     final count = active?.restrictedPackages.length ??
         config.restrictedPackages.length;
-    final isRestrictingNow =
-        active != null && active.isRestrictingPhaseNow(DateTime.now());
-    final accent = isRestrictingNow
-        ? AppColors.pippin
-        : (config.enabled ? AppColors.accent : AppColors.textMuted(context));
+    final isArmed =
+        (active != null && active.isRestrictingPhaseNow(DateTime.now())) ||
+            config.enabled;
+    final label = isArmed
+        ? l10n.tr('roo_pomodoro_focus_lock_apps', {'count': count})
+        : l10n.tr('roo_pomodoro_focus_lock_off');
 
     return InkWell(
+      key: const Key('pomodoro_focus_lock_pill'),
       onTap: () {
         Navigator.of(context).push(
-          MaterialPageRoute(
+          MaterialPageRoute<void>(
             builder: (_) => const DigitalDisciplineScreen(initialTab: 2),
           ),
         );
       },
-      borderRadius: BorderRadius.circular(14),
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-        decoration: BoxDecoration(
-          color: AppColors.cardSurface(context),
-          borderRadius: BorderRadius.circular(14),
-          border: Border.all(color: accent.withValues(alpha: 0.32)),
-        ),
-        child: Row(
-          children: [
-            Icon(
-              isRestrictingNow
-                  ? Icons.lock_clock_rounded
-                  : Icons.shield_outlined,
-              size: 18,
-              color: accent,
-            ),
-            const SizedBox(width: 10),
-            Expanded(
-              child: Text(
-                isRestrictingNow
-                    ? l10n.tr('roo_focus_lock_active_count', {
-                        'count': count,
-                        'mode': active.enforcementMode.label,
-                      })
-                    : config.enabled
-                        ? l10n.tr('roo_focus_lock_armed_count', {'count': count})
-                        : l10n.tr('roo_focus_lock_disabled_tap'),
-                style: TextStyle(
-                  fontSize: 12,
-                  fontWeight: FontWeight.w600,
-                  color: AppColors.textPrimary(context),
+      borderRadius: BorderRadius.circular(999),
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(minHeight: 40),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 8),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Container(
+                width: 6,
+                height: 6,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  color: isArmed ? coral : AppColors.textMuted(context),
                 ),
               ),
-            ),
-            Icon(
-              Icons.chevron_right_rounded,
-              size: 18,
-              color: AppColors.textSecondary(context),
-            ),
-          ],
+              const SizedBox(width: 7),
+              Flexible(
+                child: Text(
+                  label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w500,
+                    color: AppColors.textSecondary(context),
+                    fontFeatures: const [FontFeature.tabularFigures()],
+                  ),
+                ),
+              ),
+              const SizedBox(width: 2),
+              Icon(
+                Icons.chevron_right_rounded,
+                size: 15,
+                color: AppColors.textMuted(context),
+              ),
+            ],
+          ),
         ),
       ),
     );
   }
 
-  Widget _buildHeroCard(
+  Widget _buildProgressCanvas(
     BuildContext context,
+    AppLocalizations l10n,
     TimerProvider provider,
-    Color phaseColor,
   ) {
-    return Container(
-      padding: const EdgeInsets.all(24),
-      decoration: BoxDecoration(
-        color: AppColors.cardSurface(context),
-        borderRadius: BorderRadius.circular(24),
-        border: Border.all(
-          color: provider.isPomodoroRunning
-              ? phaseColor.withValues(alpha: 0.4)
-              : AppColors.border(context),
-          width: 1.5,
-        ),
-        boxShadow: [
-          if (provider.isPomodoroRunning)
-            BoxShadow(
-              color: phaseColor.withValues(alpha: 0.12),
-              blurRadius: 24,
-              offset: const Offset(0, 8),
+    final coral = AppColors.rooAdaptive(context);
+    final now = DateTime.now();
+    final today = DateTime(now.year, now.month, now.day);
+
+    // Aggregate daily focus minutes across the last 84 days (12 weeks x 7 days)
+    final Map<String, int> minutesByDayKey = {};
+    for (final log in provider.focusLogs) {
+      if (log.phase != FocusPhase.work) continue;
+      final d = log.completedAt;
+      final key = '${d.year}-${d.month}-${d.day}';
+      minutesByDayKey[key] = (minutesByDayKey[key] ?? 0) + log.durationMinutes;
+    }
+
+    int minutesFor(DateTime d) =>
+        minutesByDayKey['${d.year}-${d.month}-${d.day}'] ?? 0;
+
+    // 12-week Monday-aligned Activity Map
+    final currentWeekMonday =
+        today.subtract(Duration(days: today.weekday - DateTime.monday));
+    final gridStartMonday =
+        currentWeekMonday.subtract(const Duration(days: 11 * 7));
+
+    // Weekly 7-day bar chart (Mon..Sun of current week)
+    final weekDays = List<DateTime>.generate(
+      7,
+      (i) => currentWeekMonday.add(Duration(days: i)),
+    );
+    final weekMinutes = weekDays.map(minutesFor).toList();
+    final maxWeekMin = weekMinutes.fold<int>(
+      30,
+      (prev, el) => el > prev ? el : prev,
+    );
+    final weekTotalMinutes = weekMinutes.fold<int>(0, (s, m) => s + m);
+
+    final dayLetters = l10n.isIndonesian
+        ? const ['S', 'S', 'R', 'K', 'J', 'S', 'M']
+        : const ['M', 'T', 'W', 'T', 'F', 'S', 'S'];
+
+    return ListView(
+      key: const Key('pomodoro_progress_view'),
+      padding: const EdgeInsets.fromLTRB(22, 12, 22, 100),
+      children: [
+        // Summary strip (open canvas, zero boxes)
+        Row(
+          children: [
+            Expanded(
+              child: _OpenMetricColumn(
+                label: l10n.tr('roo_pomodoro_today_focus'),
+                value: '${provider.todayFocusMinutes}m',
+              ),
             ),
-        ],
-      ),
-      child: Column(
-        children: [
-          // Top Bar: Phase Pill & Settings button
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-                decoration: BoxDecoration(
-                  color: phaseColor.withValues(alpha: 0.15),
-                  borderRadius: BorderRadius.circular(20),
-                  border: Border.all(color: phaseColor.withValues(alpha: 0.3)),
-                ),
-                child: Row(
+            Expanded(
+              child: _OpenMetricColumn(
+                label: l10n.tr('roo_pomodoro_sessions_done'),
+                value: '${provider.todayCompletedPomodoros}',
+              ),
+            ),
+            Expanded(
+              child: _OpenMetricColumn(
+                label: l10n.tr('roo_pomodoro_total_focus'),
+                value: '${provider.totalFocusMinutes}m',
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 16),
+        const OpenCanvasHairline(),
+        const SizedBox(height: 18),
+
+        // 12-Week Activity Map
+        Text(
+          l10n.tr('roo_pomodoro_activity_map').toUpperCase(),
+          style: TextStyle(
+            fontSize: 11,
+            fontWeight: FontWeight.w600,
+            letterSpacing: 0.7,
+            color: AppColors.textMuted(context),
+          ),
+        ),
+        const SizedBox(height: 12),
+        LayoutBuilder(
+          builder: (context, constraints) {
+            const cols = 12;
+            const gap = 4.0;
+            final cellSize =
+                ((constraints.maxWidth - (gap * (cols - 1))) / cols)
+                    .clamp(14.0, 24.0);
+            return Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: List.generate(cols, (w) {
+                return Column(
                   mainAxisSize: MainAxisSize.min,
+                  children: List.generate(7, (d) {
+                    final cellDate =
+                        gridStartMonday.add(Duration(days: w * 7 + d));
+                    final mins = minutesFor(cellDate);
+                    final isFuture = cellDate.isAfter(today);
+                    final Color cellColor;
+                    if (isFuture || mins <= 0) {
+                      cellColor = AppColors.inactiveIconFill(context);
+                    } else if (mins < 25) {
+                      cellColor = coral.withValues(alpha: 0.28);
+                    } else if (mins < 50) {
+                      cellColor = coral.withValues(alpha: 0.52);
+                    } else if (mins < 100) {
+                      cellColor = coral.withValues(alpha: 0.76);
+                    } else {
+                      cellColor = coral;
+                    }
+                    return Container(
+                      width: cellSize,
+                      height: cellSize,
+                      margin: EdgeInsets.only(bottom: d < 6 ? gap : 0),
+                      decoration: BoxDecoration(
+                        color: cellColor,
+                        borderRadius: BorderRadius.circular(4),
+                      ),
+                    );
+                  }),
+                );
+              }),
+            );
+          },
+        ),
+        const SizedBox(height: 22),
+        const OpenCanvasHairline(),
+        const SizedBox(height: 18),
+
+        // Weekly Usage 7-Day Bar Chart
+        Row(
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          children: [
+            Text(
+              l10n.tr('roo_pomodoro_weekly_usage').toUpperCase(),
+              style: TextStyle(
+                fontSize: 11,
+                fontWeight: FontWeight.w600,
+                letterSpacing: 0.7,
+                color: AppColors.textMuted(context),
+              ),
+            ),
+            Text(
+              '${weekTotalMinutes}m',
+              style: TextStyle(
+                fontSize: 12,
+                fontWeight: FontWeight.w500,
+                color: AppColors.textSecondary(context),
+                fontFeatures: const [FontFeature.tabularFigures()],
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 16),
+        SizedBox(
+          height: 120,
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.end,
+            children: List.generate(7, (i) {
+              final mins = weekMinutes[i];
+              final ratio = (mins / maxWeekMin).clamp(0.0, 1.0);
+              final isToday = weekDays[i].year == today.year &&
+                  weekDays[i].month == today.month &&
+                  weekDays[i].day == today.day;
+
+              return Expanded(
+                child: Column(
+                  mainAxisAlignment: MainAxisAlignment.end,
                   children: [
-                    Icon(
-                      provider.pomodoroPhase == FocusPhase.work
-                          ? Icons.local_fire_department_rounded
-                          : Icons.coffee_rounded,
-                      size: 16,
-                      color: phaseColor,
-                    ),
-                    const SizedBox(width: 6),
                     Text(
-                      provider.pomodoroPhase.displayName.toUpperCase(),
+                      mins > 0 ? '${mins}m' : '',
                       style: TextStyle(
-                        color: phaseColor,
-                        fontWeight: FontWeight.w800,
-                        fontSize: 12,
-                        letterSpacing: 0.5,
+                        fontSize: 10,
+                        color: AppColors.textMuted(context),
+                        fontFeatures: const [FontFeature.tabularFigures()],
+                      ),
+                    ),
+                    const SizedBox(height: 4),
+                    Expanded(
+                      child: Align(
+                        alignment: Alignment.bottomCenter,
+                        child: FractionallySizedBox(
+                          heightFactor: mins > 0 ? ratio.clamp(0.08, 1.0) : 0.04,
+                          child: Container(
+                            width: 14,
+                            decoration: BoxDecoration(
+                              color: mins > 0
+                                  ? (isToday
+                                      ? coral
+                                      : coral.withValues(alpha: 0.55))
+                                  : AppColors.inactiveIconFill(context),
+                              borderRadius: BorderRadius.circular(999),
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 6),
+                    Text(
+                      dayLetters[i],
+                      style: TextStyle(
+                        fontSize: 11,
+                        fontWeight:
+                            isToday ? FontWeight.w600 : FontWeight.w400,
+                        color: isToday
+                            ? coral
+                            : AppColors.textMuted(context),
                       ),
                     ),
                   ],
                 ),
-              ),
-              IconButton(
-                icon: const Icon(Icons.tune_rounded, size: 20),
-                tooltip: 'Customize Intervals',
-                color: AppColors.textSecondary(context),
-                onPressed: () => _showDurationsDialog(context, provider),
-              ),
-            ],
+              );
+            }),
           ),
-          const SizedBox(height: 16),
+        ),
 
-          // Large Circular Countdown Display
-          SizedBox(
-            width: 220,
-            height: 220,
-            child: Stack(
-              fit: StackFit.expand,
+        if (provider.focusLogs.isNotEmpty) ...[
+          const SizedBox(height: 22),
+          const OpenCanvasHairline(),
+          const SizedBox(height: 14),
+          ...provider.focusLogs.take(8).map((log) {
+            return Column(
+              mainAxisSize: MainAxisSize.min,
               children: [
-                CircularProgressIndicator(
-                  value: provider.pomodoroProgress,
-                  strokeWidth: 8,
-                  backgroundColor: AppColors.trackSurface(context),
-                  valueColor: AlwaysStoppedAnimation<Color>(phaseColor),
-                  strokeCap: StrokeCap.round,
-                ),
-                Center(
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Text(
-                        provider.formattedPomodoroRemaining(),
-                        style: const TextStyle(
-                          fontSize: 48,
-                          fontWeight: FontWeight.w900,
-                          letterSpacing: -1.5,
-                        ),
-                      ),
-                      const SizedBox(height: 4),
-                      Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: List.generate(4, (index) {
-                          final cycleNumber = index + 1;
-                          final isCompleted = cycleNumber < provider.pomodoroCycle;
-                          final isCurrent = cycleNumber == provider.pomodoroCycle;
-                          return Container(
-                            margin: const EdgeInsets.symmetric(horizontal: 3),
-                            width: isCurrent ? 14 : 8,
-                            height: 8,
-                            decoration: BoxDecoration(
-                              color: isCompleted
-                                  ? phaseColor
-                                  : (isCurrent
-                                      ? phaseColor
-                                      : AppColors.trackSurface(context)),
-                              borderRadius: BorderRadius.circular(4),
-                            ),
-                          );
-                        }),
-                      ),
-                      const SizedBox(height: 4),
-                      Text(
-                        'Cycle ${provider.pomodoroCycle} of 4',
-                        style: TextStyle(
-                          fontSize: 11,
-                          fontWeight: FontWeight.w600,
-                          color: AppColors.textSecondary(context),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(height: 18),
-
-          // Task Label Tag with Quick Edit
-          InkWell(
-            onTap: () => _showTaskLabelDialog(context, provider),
-            borderRadius: BorderRadius.circular(12),
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Icon(Icons.edit_note_rounded,
-                      size: 18, color: AppColors.textSecondary(context)),
-                  const SizedBox(width: 6),
-                  Flexible(
-                    child: Text(
-                      provider.pomodoroTaskLabel,
-                      style: TextStyle(
-                        fontSize: 14,
-                        fontWeight: FontWeight.w700,
-                        color: AppColors.adaptive(
-                          context,
-                          dark: AppColors.gray300,
-                          light: AppColors.lightTextPrimary,
-                        ),
-                      ),
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                  ),
-                  const SizedBox(width: 4),
-                  const Icon(Icons.edit_rounded,
-                      size: 12, color: AppColors.darkTextMuted),
-                ],
-              ),
-            ),
-          ),
-          const SizedBox(height: 16),
-
-          // Primary Controls Bar
-          Row(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              // Reset Button
-              IconButton.filledTonal(
-                icon: const Icon(Icons.replay_rounded),
-                tooltip: 'Reset Phase',
-                onPressed: () => provider.resetPomodoro(),
-                style: IconButton.styleFrom(
-                  backgroundColor: AppColors.elevatedSurface(context),
-                  foregroundColor: AppColors.textPrimary(context),
-                  padding: const EdgeInsets.all(12),
-                ),
-              ),
-              const SizedBox(width: 16),
-
-              // Play / Pause Hero Button
-              ElevatedButton.icon(
-                onPressed: () {
-                  if (!provider.isPomodoroRunning) {
-                    provider.startPomodoro();
-                  } else if (provider.isPomodoroPaused) {
-                    provider.resumePomodoro();
-                  } else {
-                    provider.pausePomodoro();
-                  }
-                },
-                icon: Icon(
-                  !provider.isPomodoroRunning || provider.isPomodoroPaused
-                      ? Icons.play_arrow_rounded
-                      : Icons.pause_rounded,
-                  size: 26,
-                  color: Colors.white,
-                ),
-                label: Text(
-                  !provider.isPomodoroRunning
-                      ? 'START FOCUS'
-                      : (provider.isPomodoroPaused ? 'RESUME' : 'PAUSE'),
-                  style: const TextStyle(
-                    fontSize: 15,
-                    fontWeight: FontWeight.w800,
-                    letterSpacing: 0.5,
-                    color: Colors.white,
-                  ),
-                ),
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: phaseColor,
-                  padding: const EdgeInsets.symmetric(horizontal: 28, vertical: 16),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(18),
-                  ),
-                  elevation: 4,
-                ),
-              ),
-              const SizedBox(width: 16),
-
-              // Skip Phase Button
-              IconButton.filledTonal(
-                icon: const Icon(Icons.skip_next_rounded),
-                tooltip: 'Skip to Next Phase',
-                onPressed: () => provider.skipPomodoroPhase(),
-                style: IconButton.styleFrom(
-                  backgroundColor: AppColors.elevatedSurface(context),
-                  foregroundColor: AppColors.textPrimary(context),
-                  padding: const EdgeInsets.all(12),
-                ),
-              ),
-            ],
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildAmbientSoundBar(
-    BuildContext context,
-    TimerProvider provider,
-  ) {
-    final ambientAccent = AppColors.adaptive(
-      context,
-      dark: AppColors.accent,
-      light: AppColors.twillDark,
-    );
-    return Container(
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: AppColors.cardSurface(context),
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: AppColors.border(context)),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Row(
-                children: [
-                  Icon(Icons.graphic_eq_rounded,
-                      size: 18, color: ambientAccent),
-                  const SizedBox(width: 8),
-                  const Text(
-                    'Ambient White Noise',
-                    style: TextStyle(fontWeight: FontWeight.w700, fontSize: 13),
-                  ),
-                ],
-              ),
-              if (provider.selectedAmbientSound != AmbientSoundType.none)
-                Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                  decoration: BoxDecoration(
-                    color: AppColors.accent.withValues(alpha: 0.15),
-                    borderRadius: BorderRadius.circular(8),
-                  ),
+                Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 10),
                   child: Row(
-                    mainAxisSize: MainAxisSize.min,
                     children: [
-                      Container(
-                        width: 6,
-                        height: 6,
-                        decoration: BoxDecoration(
-                          color: provider.isPomodoroRunning && !provider.isPomodoroPaused
-                              ? ambientAccent
-                              : Colors.grey,
-                          shape: BoxShape.circle,
+                      Expanded(
+                        child: Text(
+                          log.taskLabel,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            fontSize: 13.5,
+                            fontWeight: FontWeight.w500,
+                            color: AppColors.textPrimary(context),
+                          ),
                         ),
                       ),
-                      const SizedBox(width: 4),
+                      const SizedBox(width: 12),
                       Text(
-                        provider.selectedAmbientSound.label,
+                        '${log.durationMinutes}m',
                         style: TextStyle(
-                          fontSize: 10,
-                          fontWeight: FontWeight.w700,
-                          color: ambientAccent,
+                          fontSize: 12.5,
+                          fontWeight: FontWeight.w500,
+                          color: AppColors.textSecondary(context),
+                          fontFeatures: const [FontFeature.tabularFigures()],
                         ),
                       ),
                     ],
                   ),
                 ),
-            ],
-          ),
-          const SizedBox(height: 12),
-
-          // Ambient Sound Chips
-          SingleChildScrollView(
-            scrollDirection: Axis.horizontal,
-            child: Row(
-              children: AmbientSoundType.values.map((type) {
-                final isSelected = provider.selectedAmbientSound == type;
-                return Padding(
-                  padding: const EdgeInsets.only(right: 8),
-                  child: FilterChip(
-                    selected: isSelected,
-                    showCheckmark: false,
-                    avatar: Icon(
-                      type.icon,
-                      size: 16,
-                      color: isSelected
-                          ? ambientAccent
-                          : AppColors.textSecondary(context),
-                    ),
-                    label: Text(type.label),
-                    labelStyle: TextStyle(
-                      fontSize: 12,
-                      fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,
-                      color: isSelected
-                          ? AppColors.textPrimary(context)
-                          : AppColors.textSecondary(context),
-                    ),
-                    backgroundColor: AppColors.elevatedSurface(context),
-                    selectedColor: AppColors.trackSurface(context),
-                    side: BorderSide(
-                      color: isSelected
-                          ? ambientAccent
-                          : AppColors.border(context),
-                      width: isSelected ? 1.5 : 1,
-                    ),
-                    onSelected: (_) => provider.setAmbientSound(type),
-                  ),
-                );
-              }).toList(),
-            ),
-          ),
-
-          // Volume Slider (only when noise is selected)
-          if (provider.selectedAmbientSound != AmbientSoundType.none) ...[
-            const SizedBox(height: 10),
-            Row(
-              children: [
-                Icon(Icons.volume_down_rounded,
-                    size: 16, color: AppColors.textSecondary(context)),
-                Expanded(
-                  child: Slider(
-                    value: provider.ambientVolume,
-                    onChanged: (val) => provider.setAmbientVolume(val),
-                    activeColor: AppColors.accent,
-                    inactiveColor: AppColors.trackSurface(context),
-                  ),
-                ),
-                Text(
-                  '${(provider.ambientVolume * 100).toInt()}%',
-                  style: TextStyle(
-                    fontSize: 11,
-                    fontWeight: FontWeight.w700,
-                    color: AppColors.textSecondary(context),
-                  ),
-                ),
+                const OpenCanvasHairline(),
               ],
-            ),
-          ],
+            );
+          }),
         ],
-      ),
-    );
-  }
-
-  Widget _buildMetricsStrip(TimerProvider provider) {
-    return Row(
-      children: [
-        Expanded(
-          child: _metricCard(
-            label: "Today's Focus",
-            value: '${provider.todayFocusMinutes}m',
-            icon: Icons.access_time_filled_rounded,
-            color: AppColors.primary,
-          ),
-        ),
-        const SizedBox(width: 10),
-        Expanded(
-          child: _metricCard(
-            label: "Pomodoros Done",
-            value: '${provider.todayCompletedPomodoros}',
-            icon: Icons.check_circle_rounded,
-            color: AppColors.pippin,
-          ),
-        ),
-        const SizedBox(width: 10),
-        Expanded(
-          child: _metricCard(
-            label: "Total Minutes",
-            value: '${provider.totalFocusMinutes}m',
-            icon: Icons.insights_rounded,
-            color: AppColors.cyan,
-          ),
-        ),
       ],
     );
   }
 
-  Widget _metricCard({
-    required String label,
-    required String value,
-    required IconData icon,
-    required Color color,
-  }) {
-    return Builder(
-      builder: (context) => Container(
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 14),
-        decoration: BoxDecoration(
-          color: AppColors.cardSurface(context),
-          borderRadius: BorderRadius.circular(16),
-          border: Border.all(color: AppColors.border(context)),
-        ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              children: [
-                Icon(icon, size: 14, color: color),
-                const SizedBox(width: 6),
-                Flexible(
-                  child: Text(
-                    label,
-                    style: TextStyle(
-                      fontSize: 10,
-                      fontWeight: FontWeight.w600,
-                      color: AppColors.textSecondary(context),
-                    ),
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 6),
-            Text(
-              value,
-              style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
+  Widget _buildSettingsCanvas(
+    BuildContext context,
+    AppLocalizations l10n,
+    TimerProvider provider,
+  ) {
+    final coral = AppColors.rooAdaptive(context);
 
-  Widget _buildHistoryLogs(BuildContext context, TimerProvider provider) {
-    final logs = provider.focusLogs;
-    final accent = AppColors.adaptive(
-      context,
-      dark: AppColors.accent,
-      light: AppColors.twillDark,
-    );
-
-    return Container(
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: AppColors.cardSurface(context),
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: AppColors.border(context)),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+    Widget sliderRow({
+      required String id,
+      required String title,
+      required String valueText,
+      required double value,
+      required double min,
+      required double max,
+      required int divisions,
+      required ValueChanged<double> onChanged,
+    }) {
+      final expanded = _expandedSettingKey == id;
+      return Column(
+        mainAxisSize: MainAxisSize.min,
         children: [
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Row(
-                children: [
-                  Icon(Icons.history_rounded,
-                      size: 18, color: AppColors.textSecondary(context)),
-                  const SizedBox(width: 8),
-                  const Text(
-                    'Focus Session Log',
-                    style: TextStyle(fontWeight: FontWeight.w700, fontSize: 13),
-                  ),
-                ],
-              ),
-              if (logs.isNotEmpty)
-                TextButton(
-                  onPressed: () => provider.clearFocusLogs(),
-                  style: TextButton.styleFrom(
-                    visualDensity: VisualDensity.compact,
-                    foregroundColor: AppColors.textSecondary(context),
-                  ),
-                  child: const Text('Clear', style: TextStyle(fontSize: 12)),
-                ),
-            ],
-          ),
-          const SizedBox(height: 8),
-
-          if (logs.isEmpty)
-            Padding(
-              padding: const EdgeInsets.symmetric(vertical: 24),
-              child: Center(
-                child: Text(
-                  'No completed focus sessions yet.\nStart a 25m sprint above!',
-                  textAlign: TextAlign.center,
-                  style: TextStyle(
-                      color: AppColors.textSecondary(context), fontSize: 12),
-                ),
-              ),
-            )
-          else
-            ListView.separated(
-              shrinkWrap: true,
-              physics: const NeverScrollableScrollPhysics(),
-              itemCount: logs.length > 5 ? 5 : logs.length,
-              separatorBuilder: (_, _) => Divider(
-                color: AppColors.border(context),
-                height: 12,
-              ),
-              itemBuilder: (context, index) {
-                final log = logs[index];
-                final timeFormatted =
-                    DateFormat('h:mm a • MMM d').format(log.completedAt);
-                return Row(
+          InkWell(
+            key: Key('pomodoro_setting_$id'),
+            onTap: () {
+              HapticFeedback.selectionClick();
+              setState(() {
+                _expandedSettingKey = expanded ? null : id;
+              });
+            },
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(minHeight: 50),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(vertical: 12),
+                child: Row(
                   children: [
-                    Container(
-                      width: 32,
-                      height: 32,
-                      decoration: BoxDecoration(
-                        color: log.phase == FocusPhase.work
-                            ? AppColors.primary.withValues(alpha: 0.15)
-                            : AppColors.pippin.withValues(alpha: 0.15),
-                        shape: BoxShape.circle,
-                      ),
-                      child: Icon(
-                        log.phase == FocusPhase.work
-                            ? Icons.check_circle_outline_rounded
-                            : Icons.coffee_rounded,
-                        size: 16,
-                        color: log.phase == FocusPhase.work
-                            ? AppColors.primary
-                            : AppColors.pippin,
-                      ),
-                    ),
-                    const SizedBox(width: 12),
                     Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            log.taskLabel,
-                            style: const TextStyle(
-                              fontSize: 13,
-                              fontWeight: FontWeight.w700,
-                            ),
-                          ),
-                          const SizedBox(height: 2),
-                          Text(
-                            timeFormatted,
-                            style: TextStyle(
-                              fontSize: 11,
-                              color: AppColors.textSecondary(context),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                    if (log.ambientSoundUsed != null)
-                      Padding(
-                        padding: const EdgeInsets.only(right: 8),
-                        child: Text(
-                          log.ambientSoundUsed!,
-                          style: TextStyle(
-                            fontSize: 10,
-                            color: accent,
-                            fontWeight: FontWeight.w600,
-                          ),
-                        ),
-                      ),
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                          horizontal: 8, vertical: 3),
-                      decoration: BoxDecoration(
-                        color: AppColors.trackSurface(context),
-                        borderRadius: BorderRadius.circular(8),
-                      ),
                       child: Text(
-                        '${log.durationMinutes}m',
+                        title,
                         style: TextStyle(
-                          fontSize: 11,
-                          fontWeight: FontWeight.w700,
+                          fontSize: 14,
+                          fontWeight: FontWeight.w500,
                           color: AppColors.textPrimary(context),
                         ),
                       ),
                     ),
+                    Text(
+                      valueText,
+                      style: TextStyle(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w500,
+                        color: expanded
+                            ? coral
+                            : AppColors.textSecondary(context),
+                        fontFeatures: const [FontFeature.tabularFigures()],
+                      ),
+                    ),
+                    const SizedBox(width: 4),
+                    Icon(
+                      expanded
+                          ? Icons.keyboard_arrow_up_rounded
+                          : Icons.keyboard_arrow_down_rounded,
+                      size: 18,
+                      color: AppColors.textMuted(context),
+                    ),
                   ],
-                );
-              },
+                ),
+              ),
             ),
+          ),
+          if (expanded)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 8),
+              child: SliderTheme(
+                data: SliderTheme.of(context).copyWith(
+                  trackHeight: 3,
+                  activeTrackColor: coral,
+                  inactiveTrackColor: AppColors.trackSurface(context),
+                  thumbColor: coral,
+                ),
+                child: Slider(
+                  value: value.clamp(min, max),
+                  min: min,
+                  max: max,
+                  divisions: divisions,
+                  onChanged: onChanged,
+                ),
+              ),
+            ),
+          const OpenCanvasHairline(),
         ],
+      );
+    }
+
+    return ListView(
+      key: const Key('pomodoro_settings_view'),
+      padding: const EdgeInsets.fromLTRB(22, 8, 22, 100),
+      children: [
+        sliderRow(
+          id: 'focus',
+          title: l10n.tr('roo_pomodoro_tab_focus'),
+          valueText: '${provider.pomodoroWorkMinutes}m',
+          value: provider.pomodoroWorkMinutes.toDouble(),
+          min: 5,
+          max: 90,
+          divisions: 17,
+          onChanged: (v) => provider.setCustomPomodoroDurations(
+            workMinutes: v.round(),
+          ),
+        ),
+        sliderRow(
+          id: 'short_break',
+          title: l10n.tr('roo_pomodoro_short_break'),
+          valueText: '${provider.pomodoroShortBreakMinutes}m',
+          value: provider.pomodoroShortBreakMinutes.toDouble(),
+          min: 1,
+          max: 30,
+          divisions: 29,
+          onChanged: (v) => provider.setCustomPomodoroDurations(
+            shortBreakMinutes: v.round(),
+          ),
+        ),
+        sliderRow(
+          id: 'long_break',
+          title: l10n.tr('roo_pomodoro_long_break'),
+          valueText: '${provider.pomodoroLongBreakMinutes}m',
+          value: provider.pomodoroLongBreakMinutes.toDouble(),
+          min: 5,
+          max: 45,
+          divisions: 8,
+          onChanged: (v) => provider.setCustomPomodoroDurations(
+            longBreakMinutes: v.round(),
+          ),
+        ),
+        sliderRow(
+          id: 'sessions',
+          title: l10n.tr('roo_pomodoro_sessions_label'),
+          valueText: '${provider.pomodoroSessionsPerRound}',
+          value: provider.pomodoroSessionsPerRound.toDouble(),
+          min: 2,
+          max: 8,
+          divisions: 6,
+          onChanged: (v) => provider.setCustomPomodoroDurations(
+            sessionsPerRound: v.round(),
+          ),
+        ),
+        ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: 52),
+          child: Row(
+            children: [
+              Expanded(
+                child: Text(
+                  l10n.tr('roo_pomodoro_auto_start'),
+                  style: TextStyle(
+                    fontSize: 14,
+                    fontWeight: FontWeight.w500,
+                    color: AppColors.textPrimary(context),
+                  ),
+                ),
+              ),
+              OpenCanvasRooSwitch(
+                switchKey: const Key('pomodoro_auto_start_switch'),
+                value: provider.autoStartNextCycle,
+                onChanged: provider.setAutoStartNextCycle,
+              ),
+            ],
+          ),
+        ),
+        const OpenCanvasHairline(),
+        ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: 52),
+          child: Row(
+            children: [
+              Expanded(
+                child: Text(
+                  l10n.tr('roo_pomodoro_silent_notif'),
+                  style: TextStyle(
+                    fontSize: 14,
+                    fontWeight: FontWeight.w500,
+                    color: AppColors.textPrimary(context),
+                  ),
+                ),
+              ),
+              OpenCanvasRooSwitch(
+                switchKey: const Key('pomodoro_silent_notif_switch'),
+                value: provider.silentCountdownNotification,
+                onChanged: provider.setSilentCountdownNotification,
+              ),
+            ],
+          ),
+        ),
+        const OpenCanvasHairline(),
+      ],
+    );
+  }
+
+  Widget _buildBottomThreePillSwitcher(
+    BuildContext context,
+    AppLocalizations l10n,
+  ) {
+    final isDark = AppColors.isDark(context);
+    final coral = AppColors.rooAdaptive(context);
+    final labels = [
+      l10n.tr('roo_pomodoro_tab_focus'),
+      l10n.tr('roo_pomodoro_tab_progress'),
+      l10n.tr('roo_pomodoro_tab_settings'),
+    ];
+
+    return Container(
+      key: const Key('pomodoro_bottom_pill_switcher'),
+      constraints: const BoxConstraints(maxWidth: 320),
+      padding: const EdgeInsets.all(4),
+      decoration: BoxDecoration(
+        color: isDark ? AppColors.darkCard : AppColors.lightRecessed,
+        borderRadius: BorderRadius.circular(999),
+        boxShadow: isDark
+            ? null
+            : [
+                BoxShadow(
+                  color: Colors.black.withValues(alpha: 0.05),
+                  blurRadius: 12,
+                  offset: const Offset(0, 3),
+                ),
+              ],
       ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: List.generate(labels.length, (i) {
+          final selected = _innerTab == i;
+          return Expanded(
+            child: InkWell(
+              key: Key('pomodoro_inner_tab_$i'),
+              onTap: () {
+                if (_innerTab != i) {
+                  HapticFeedback.selectionClick();
+                  setState(() => _innerTab = i);
+                }
+              },
+              borderRadius: BorderRadius.circular(999),
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(minHeight: 40),
+                child: AnimatedContainer(
+                  duration: const Duration(milliseconds: 160),
+                  alignment: Alignment.center,
+                  padding: const EdgeInsets.symmetric(horizontal: 8),
+                  decoration: BoxDecoration(
+                    color: selected
+                        ? (isDark
+                            ? AppColors.darkCardElevated
+                            : AppColors.lightCanvas)
+                        : Colors.transparent,
+                    borderRadius: BorderRadius.circular(999),
+                  ),
+                  child: Text(
+                    labels[i],
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontSize: 12,
+                      fontWeight:
+                          selected ? FontWeight.w600 : FontWeight.w400,
+                      color: selected
+                          ? coral
+                          : AppColors.textSecondary(context),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          );
+        }),
+      ),
+    );
+  }
+}
+
+class _OpenMetricColumn extends StatelessWidget {
+  final String label;
+  final String value;
+
+  const _OpenMetricColumn({
+    required this.label,
+    required this.value,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          value,
+          style: TextStyle(
+            fontSize: 24,
+            fontWeight: FontWeight.w600,
+            letterSpacing: -0.5,
+            color: AppColors.textPrimary(context),
+            fontFeatures: const [FontFeature.tabularFigures()],
+          ),
+        ),
+        const SizedBox(height: 2),
+        Text(
+          label,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: TextStyle(
+            fontSize: 11.5,
+            color: AppColors.textMuted(context),
+          ),
+        ),
+      ],
     );
   }
 }

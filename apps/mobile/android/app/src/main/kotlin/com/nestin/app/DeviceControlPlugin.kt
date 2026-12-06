@@ -97,6 +97,11 @@ class DeviceControlPlugin(
                 val focusExpiresAtMs = (call.argument<Number>("focusExpiresAtMs")?.toLong()) ?: 0L
                 result.success(syncRestrictionPolicy(policies, focusExpiresAtMs))
             }
+            "syncUsageLimitRules" -> {
+                @Suppress("UNCHECKED_CAST")
+                val rules = call.argument<List<Map<String, Any?>>>("rules") ?: emptyList()
+                result.success(syncUsageLimitRules(rules))
+            }
             "syncMindfulAppPauseConfig" -> {
                 @Suppress("UNCHECKED_CAST")
                 val configMap = call.arguments as? Map<String, Any?> ?: emptyMap()
@@ -187,6 +192,12 @@ class DeviceControlPlugin(
         return am.canScheduleExactAlarms()
     }
 
+    private fun canUseFullScreenIntent(): Boolean {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.UPSIDE_DOWN_CAKE) return true
+        val nm = context.getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager ?: return true
+        return nm.canUseFullScreenIntent()
+    }
+
     private fun hasNotificationsPermission(): Boolean {
         val nm = context.getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager ?: return false
         val enabledInSystem = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
@@ -267,6 +278,7 @@ class DeviceControlPlugin(
             "hasOverlayPermission" to hasOverlayPermission(),
             "hasAccessibilityService" to hasAccessibilityServiceEnabled(),
             "hasExactAlarm" to hasExactAlarmPermission(),
+            "canUseFullScreenIntent" to canUseFullScreenIntent(),
             "hasNotifications" to hasNotificationsPermission(),
             "isBatteryOptimizationExempt" to isBatteryOptimizationExempt(),
             "hasFamilyControlsEntitlement" to false
@@ -525,6 +537,11 @@ class DeviceControlPlugin(
             } else {
                 Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, pkgUri)
             }
+            "fullScreenIntent" -> if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+                Intent(Settings.ACTION_MANAGE_APP_USE_FULL_SCREEN_INTENT, pkgUri)
+            } else {
+                Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, pkgUri)
+            }
             "notifications" -> if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
                 Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).apply {
                     putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)
@@ -665,6 +682,27 @@ class DeviceControlPlugin(
         }
     }
 
+    private fun syncUsageLimitRules(rules: List<Map<String, Any?>>): Boolean {
+        return try {
+            val arr = JSONArray()
+            for (rule in rules) {
+                val obj = JSONObject()
+                for ((k, v) in rule) {
+                    obj.put(k, v)
+                }
+                arr.put(obj)
+            }
+            val prefs = context.getSharedPreferences(NestinAppShieldService.PREFS_NAME, Context.MODE_PRIVATE)
+            prefs.edit()
+                .putString("usage_limit_rules_json", arr.toString())
+                .apply()
+            syncBackgroundWatcher()
+            true
+        } catch (_: Exception) {
+            false
+        }
+    }
+
     private fun syncMindfulAppPauseConfig(configMap: Map<String, Any?>): Boolean {
         return try {
             val obj = JSONObject()
@@ -754,6 +792,8 @@ class DeviceControlPlugin(
             val prefs = context.getSharedPreferences(NestinAppShieldService.PREFS_NAME, Context.MODE_PRIVATE)
             val policiesJson = prefs.getString(NestinAppShieldService.KEY_POLICIES_JSON, null)
             val hasRooPolicies = !policiesJson.isNullOrBlank() && policiesJson != "[]"
+            val rulesJson = prefs.getString("usage_limit_rules_json", null)
+            val hasUsageRules = !rulesJson.isNullOrBlank() && rulesJson != "[]"
             val btcJson = prefs.getString(NestinAppShieldService.KEY_BTC_MINDFUL_PAUSE_JSON, null)
             val hasBtc = if (!btcJson.isNullOrBlank()) {
                 val obj = JSONObject(btcJson)
@@ -762,7 +802,7 @@ class DeviceControlPlugin(
             } else {
                 false
             }
-            val shouldRun = hasRooPolicies || hasBtc
+            val shouldRun = hasRooPolicies || hasUsageRules || hasBtc
             if (shouldRun && !watcherRunning) {
                 watcherRunning = true
                 watcherHandler.postDelayed(watcherRunnable, 1000L)

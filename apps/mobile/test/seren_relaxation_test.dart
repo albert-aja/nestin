@@ -8,6 +8,8 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:nestin/core/l10n/app_language.dart';
 import 'package:nestin/core/l10n/app_localizations.dart';
 import 'package:nestin/core/l10n/app_translations.dart';
+import 'package:nestin/core/theme/app_colors.dart';
+import 'package:nestin/core/theme/app_theme.dart';
 import 'package:nestin/data/models/seren_relaxation_models.dart';
 import 'package:nestin/data/services/ambient_sound_service.dart';
 import 'package:nestin/data/services/seren_tts_service.dart';
@@ -669,7 +671,7 @@ void main() {
   });
 
   group('SerenRelaxationScreen Widget Tests (EN & ID)', () {
-    testWidgets('Renders all 5 tabs in English and Bahasa Indonesia', (tester) async {
+    testWidgets('Renders all 4 rooms in English and Bahasa Indonesia', (tester) async {
       final settingsProvider = SettingsProvider(storageService);
       await tester.pumpWidget(
         MultiProvider(
@@ -685,35 +687,48 @@ void main() {
       );
       await tester.pump();
 
-      expect(find.text('Seren Daily Relaxation'), findsOneWidget);
-      expect(find.text('Multi-Track Ambient Sound Mixer'), findsOneWidget);
+      expect(find.text('Relax & Unwind'), findsOneWidget);
+      expect(find.byKey(const Key('seren_active_mix_bar')), findsOneWidget);
+      expect(find.byKey(const Key('seren_mixer_expand_toggle')), findsOneWidget);
 
-      // Navigate across tabs
-      await tester.tap(find.text('Guided Calm'));
+      // Navigate across the 4 bottom-switched rooms
+      await tester.tap(find.byKey(const Key('seren_room_tab_scenes')));
       await tester.pump();
-      await tester.pump(const Duration(milliseconds: 400));
-      expect(find.text('Slow Coherent Breathing'), findsWidgets);
-
-      await tester.tap(find.text('Visuals'));
-      await tester.pump();
-      await tester.pump(const Duration(milliseconds: 400));
+      await tester.pump(const Duration(milliseconds: 200));
       expect(find.text('Low-Motion / Static Visuals'), findsOneWidget);
 
-      await tester.tap(find.text('Stories & TTS'));
+      await tester.tap(find.byKey(const Key('seren_room_tab_read')));
       await tester.pump();
-      await tester.pump(const Duration(milliseconds: 400));
+      await tester.pump(const Duration(milliseconds: 200));
       expect(find.text('The Lantern by the Quiet Cove'), findsWidgets);
+      final readScrollable = find.descendant(
+        of: find.byKey(const Key('seren_read_room_list')),
+        matching: find.byWidgetPredicate(
+          (w) => w is Scrollable && w.axisDirection == AxisDirection.down,
+        ),
+      );
+      final mindfulPrompt = find.text('Quiet Morning Intention');
+      await tester.scrollUntilVisible(
+        mindfulPrompt,
+        300,
+        scrollable: readScrollable,
+      );
+      expect(mindfulPrompt, findsWidgets);
 
-      await tester.tap(find.text('Mindful'));
+      await tester.tap(find.byKey(const Key('seren_room_tab_guided')));
       await tester.pump();
-      await tester.pump(const Duration(milliseconds: 400));
-      expect(find.text('Quiet Morning Intention'), findsWidgets);
+      await tester.pump(const Duration(milliseconds: 200));
+      expect(find.text('Slow Coherent Breathing'), findsWidgets);
 
       // Switch to Bahasa Indonesia and verify localized labels
       await settingsProvider.setLanguage(AppLanguage.id);
       provider.setTimeOfDayMode(RelaxationTimeOfDayMode.evening);
       await tester.pump();
-      expect(find.text('Relaksasi Harian Seren'), findsOneWidget);
+      expect(find.text('Relaksasi & Tenang'), findsOneWidget);
+      expect(find.text('Suara'), findsOneWidget);
+      expect(find.text('Visual'), findsOneWidget);
+      expect(find.text('Baca'), findsOneWidget);
+      expect(find.text('Panduan'), findsOneWidget);
     });
 
     testWidgets('Per-track Warmth EQ slider & 1.5s crossfade badge update interactively in EN & ID', (tester) async {
@@ -732,7 +747,16 @@ void main() {
       );
       await tester.pump();
 
-      expect(find.text('1.5s Crossfade Loop'), findsOneWidget);
+      // Expand collapsible Mixer first
+      expect(find.byKey(const Key('seren_spatial_eq_toggle_rain')), findsNothing);
+      await tester.tap(find.byKey(const Key('seren_mixer_expand_toggle')));
+      await tester.pump();
+
+      // Progressive disclosure: Spatial & EQ controls hidden until toggled
+      expect(find.byKey(const Key('seren_track_warmth_rain')), findsNothing);
+      await tester.tap(find.byKey(const Key('seren_spatial_eq_toggle_rain')));
+      await tester.pump();
+
       expect(find.byKey(const Key('seren_track_warmth_rain')), findsOneWidget);
       final badgeFinder = find.byKey(const Key('seren_track_warmth_badge_rain'));
       expect(badgeFinder, findsOneWidget);
@@ -746,10 +770,9 @@ void main() {
       await tester.pump();
       expect(find.text('Bright'), findsOneWidget);
 
-      // Switch to Bahasa Indonesia and verify localized tone & crossfade labels
+      // Switch to Bahasa Indonesia and verify localized tone & Audio Guard crossfade label
       await settingsProvider.setLanguage(AppLanguage.id);
       await tester.pump();
-      expect(find.text('Putaran Crossfade 1,5 dtk'), findsOneWidget);
       expect(find.text('Cerah'), findsOneWidget);
 
       // Scroll badge into view and tap to reset tone back to balanced/seimbang
@@ -759,6 +782,14 @@ void main() {
       await tester.pump();
       expect(provider.activeTracks.first.toneWarmth, 0.0);
       expect(find.text('Seimbang'), findsWidgets);
+
+      // Open Sleep Timer & Audio Guard sheet to verify 1.5s Crossfade Loop badge
+      await tester.tap(find.byKey(const Key('seren_sleep_timer_btn')));
+      await tester.pumpAndSettle();
+      expect(find.text('Putaran Crossfade 1,5 dtk'), findsOneWidget);
+      await settingsProvider.setLanguage(AppLanguage.en);
+      await tester.pump();
+      expect(find.text('1.5s Crossfade Loop'), findsOneWidget);
     });
 
     testWidgets('Headphone/Bluetooth disconnect banner & preference switch render in EN & ID', (tester) async {
@@ -806,19 +837,26 @@ void main() {
       await tester.pump();
       expect(find.byKey(const Key('seren_headphone_disconnect_banner')), findsNothing);
 
-      // Active playback shows localized lock-screen media controls badge in ID and EN
+      // Active playback shows 6dp indicator dot on bell icon & status inside Audio Guard sheet
       await provider.startMixerPlayback();
       await tester.pump();
+      expect(find.byKey(const Key('seren_media_session_active_dot')), findsOneWidget);
+      expect(find.byKey(const Key('seren_media_session_active_badge')), findsNothing);
+
+      await tester.tap(find.byKey(const Key('seren_sleep_timer_btn')));
+      await tester.pumpAndSettle();
       expect(find.byKey(const Key('seren_media_session_active_badge')), findsOneWidget);
       expect(find.text('Kontrol layar kunci aktif'), findsOneWidget);
 
       await settingsProvider.setLanguage(AppLanguage.en);
       await tester.pump();
       expect(find.text('Lock-screen controls active'), findsOneWidget);
+      Navigator.of(tester.element(find.byKey(const Key('seren_media_session_active_badge')))).pop();
+      await tester.pumpAndSettle();
 
       await provider.stopAllPlayback();
       await tester.pump();
-      expect(find.byKey(const Key('seren_media_session_active_badge')), findsNothing);
+      expect(find.byKey(const Key('seren_media_session_active_dot')), findsNothing);
     });
 
     testWidgets('Anthology filter chips and multi-chapter reader controls work in EN and ID', (tester) async {
@@ -837,44 +875,210 @@ void main() {
       );
       await tester.pump();
 
-      await tester.tap(find.text('Stories & TTS'));
+      await tester.tap(find.byKey(const Key('seren_room_tab_read')));
       await tester.pump();
-      await tester.pump(const Duration(milliseconds: 400));
+      await tester.pump(const Duration(milliseconds: 300));
 
-      // Open multi-chapter anthology story via provider and jump chapter via UI pill
-      await provider.openReadingItem('travelogue_java_night_express');
-      await tester.pump();
-      await tester.pump(const Duration(milliseconds: 200));
+      final readScrollable = find.descendant(
+        of: find.byKey(const Key('seren_read_room_list')),
+        matching: find.byWidgetPredicate(
+          (w) => w is Scrollable && w.axisDirection == AxisDirection.down,
+        ),
+      );
 
-      expect(find.text('Across the Mist of Java by Midnight Local Train'), findsWidgets);
-      expect(find.byKey(const Key('seren_active_chapter_badge')), findsOneWidget);
-      expect(find.text('Chapter 1 of 3'), findsOneWidget);
-      expect(find.byKey(const Key('seren_chapter_heading_travelogue_java_night_express_0')), findsOneWidget);
-
-      final ch2Pill = find.byKey(const Key('seren_chapter_pill_travelogue_java_night_express_1'));
-      await tester.ensureVisible(ch2Pill);
-      await tester.pump();
-      await tester.tap(ch2Pill);
-      await tester.pump();
-      await tester.pump(const Duration(milliseconds: 200));
-      expect(provider.activeReadingChapterIndex, 1);
-      expect(find.text('Chapter 2 of 3'), findsOneWidget);
-
-      // Filter by Travelogues & switch locale to Bahasa Indonesia
+      // Filter by Travelogues in Read library, then tap story to push SerenStoryReaderScreen
       final travelFilter = find.byKey(const Key('seren_reading_filter_travelogues'));
-      await tester.drag(find.byType(ListView).first, const Offset(0, -1400));
-      await tester.pump();
       await tester.ensureVisible(travelFilter);
       await tester.pump();
       await tester.tap(travelFilter);
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 200));
-      expect(find.byKey(const Key('seren_reading_tile_travelogue_java_night_express')), findsOneWidget);
+
+      final javaTile = find.byKey(const Key('seren_reading_tile_travelogue_java_night_express'));
+      await tester.scrollUntilVisible(
+        javaTile,
+        300,
+        scrollable: readScrollable,
+      );
+      expect(javaTile, findsOneWidget);
+      await tester.tap(javaTile);
+      await tester.pumpAndSettle();
+
+      // Distraction-free SerenStoryReaderScreen shows title, chapter badge, chapter heading, & chapter pills
+      expect(find.byKey(const Key('seren_story_reader_screen')), findsOneWidget);
+      expect(find.text('Across the Mist of Java by Midnight Local Train'), findsWidgets);
+      expect(find.byKey(const Key('seren_active_chapter_badge')), findsOneWidget);
+      expect(find.text('Chapter 1 of 3'), findsOneWidget);
+
+      final readerScrollable = find.descendant(
+        of: find.byKey(const Key('seren_story_reader_list')),
+        matching: find.byWidgetPredicate(
+          (w) => w is Scrollable && w.axisDirection == AxisDirection.down,
+        ),
+      );
+      final ch1Heading = find.byKey(
+        const Key('seren_chapter_heading_travelogue_java_night_express_0'),
+      );
+      await tester.scrollUntilVisible(
+        ch1Heading,
+        200,
+        scrollable: readerScrollable,
+      );
+      expect(ch1Heading, findsOneWidget);
+
+      final ch2Pill = find.byKey(const Key('seren_chapter_pill_travelogue_java_night_express_1'));
+      await tester.scrollUntilVisible(
+        ch2Pill,
+        -200,
+        scrollable: readerScrollable,
+      );
+      await tester.pump();
+      await tester.tap(ch2Pill);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 200));
+      expect(provider.activeReadingChapterIndex, 1);
+      await tester.scrollUntilVisible(
+        find.byKey(const Key('seren_active_chapter_badge')),
+        -200,
+        scrollable: readerScrollable,
+      );
+      await tester.pump();
+      expect(find.text('Chapter 2 of 3'), findsOneWidget);
 
       await settingsProvider.setLanguage(AppLanguage.id);
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 200));
       expect(find.text('Bab 2 dari 3'), findsOneWidget);
+
+      // Navigate back and verify Continue Reading banner appears in Read room
+      await tester.tap(find.byKey(const Key('seren_screen_back_btn')));
+      await tester.pumpAndSettle();
+      await tester.scrollUntilVisible(
+        find.byKey(const Key('seren_continue_reading_card')),
+        -300,
+        scrollable: readScrollable,
+      );
+      expect(find.byKey(const Key('seren_continue_reading_card')), findsOneWidget);
+      expect(find.text('Lanjut Membaca'), findsOneWidget);
+    });
+
+    testWidgets('360dp Light & Dark mode 1-tap sound grid, 1-tap scene pairing, and Warm Sanctuary dialog render with zero overflow', (tester) async {
+      tester.view.physicalSize = const Size(360, 780);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.resetPhysicalSize);
+
+      final settingsProvider = SettingsProvider(storageService);
+      for (final mode in [ThemeMode.light, ThemeMode.dark]) {
+        await provider.stopAllPlayback();
+        if (!provider.isSoundInMix('rain')) {
+          await provider.toggleTrackInMix('rain');
+        }
+        await tester.pumpWidget(
+          MultiProvider(
+            providers: [
+              ChangeNotifierProvider.value(value: settingsProvider),
+              ChangeNotifierProvider.value(value: provider),
+              ChangeNotifierProvider.value(value: journalProvider),
+            ],
+            child: MaterialApp(
+              theme: AppTheme.lightTheme,
+              darkTheme: AppTheme.darkTheme,
+              themeMode: mode,
+              home: const SerenRelaxationScreen(),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        final soundsScrollable = find.descendant(
+          of: find.byKey(const Key('seren_sounds_room_list')),
+          matching: find.byWidgetPredicate(
+            (w) => w is Scrollable && w.axisDirection == AxisDirection.down,
+          ),
+        );
+
+        // 1-tap sound grid toggles sound in/out of mix
+        final wasForestInMix = provider.isSoundInMix('forest');
+        final forestTile = find.byKey(const Key('seren_mix_toggle_forest'));
+        await tester.scrollUntilVisible(
+          forestTile,
+          200,
+          scrollable: soundsScrollable,
+        );
+        await Scrollable.ensureVisible(
+          tester.element(forestTile),
+          alignment: 0.5,
+        );
+        await tester.pumpAndSettle();
+        await tester.tap(forestTile);
+        await tester.pump();
+        expect(provider.isSoundInMix('forest'), !wasForestInMix);
+
+        // Open Save Mix dialog and verify Warm Sanctuary styling (no Leaf Green)
+        await tester.scrollUntilVisible(
+          find.byKey(const Key('seren_mixer_expand_toggle')),
+          -200,
+          scrollable: soundsScrollable,
+        );
+        await Scrollable.ensureVisible(
+          tester.element(find.byKey(const Key('seren_mixer_expand_toggle'))),
+          alignment: 0.5,
+        );
+        await tester.pumpAndSettle();
+        await tester.tap(find.byKey(const Key('seren_mixer_expand_toggle')));
+        await tester.pump();
+        await tester.ensureVisible(find.byKey(const Key('seren_save_mix_button')));
+        await tester.tap(find.byKey(const Key('seren_save_mix_button')));
+        await tester.pumpAndSettle();
+        final alert = tester.widget<AlertDialog>(find.byType(AlertDialog));
+        expect(
+          alert.backgroundColor,
+          mode == ThemeMode.light
+              ? AppColors.serenWarmCardLight
+              : AppColors.serenWarmCardDark,
+        );
+        await tester.tap(find.text('Cancel'));
+        await tester.pumpAndSettle();
+        // Collapse mixer back for next iteration
+        await Scrollable.ensureVisible(
+          tester.element(find.byKey(const Key('seren_mixer_expand_toggle'))),
+          alignment: 0.5,
+        );
+        await tester.pumpAndSettle();
+        await tester.tap(find.byKey(const Key('seren_mixer_expand_toggle')));
+        await tester.pump();
+
+        // Scenes tab: tapping scene card itself activates and pairs audio
+        await tester.tap(find.byKey(const Key('seren_room_tab_scenes')));
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 200));
+        final scenesScrollable = find.descendant(
+          of: find.byKey(const Key('seren_scenes_room_list')),
+          matching: find.byWidgetPredicate(
+            (w) => w is Scrollable && w.axisDirection == AxisDirection.down,
+          ),
+        );
+        final forestSceneCard = find.byKey(const Key('seren_pair_visual_forestBreeze'));
+        await tester.scrollUntilVisible(
+          forestSceneCard,
+          200,
+          scrollable: scenesScrollable,
+        );
+        await Scrollable.ensureVisible(
+          tester.element(forestSceneCard),
+          alignment: 0.5,
+        );
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 200));
+        await tester.tap(forestSceneCard);
+        await tester.pump();
+        expect(provider.activeVisualId, 'forestBreeze');
+
+        await provider.stopAllPlayback();
+        await tester.tap(find.byKey(const Key('seren_room_tab_sounds')));
+        await tester.pump();
+        expect(tester.takeException(), isNull);
+      }
     });
   });
 }

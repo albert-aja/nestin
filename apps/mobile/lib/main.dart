@@ -48,6 +48,7 @@ import 'data/services/oem_hardening_service.dart';
 import 'ui/screens/main_navigation_screen.dart';
 import 'ui/screens/onboarding/mascot_onboarding_screen.dart';
 import 'ui/screens/splash/splash_screen.dart';
+import 'ui/widgets/nestin_root_overlay.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -102,6 +103,8 @@ class NestinApp extends StatefulWidget {
 }
 
 class _NestinAppState extends State<NestinApp> {
+  final GlobalKey<NavigatorState> _rootNavigatorKey =
+      GlobalKey<NavigatorState>();
   late bool _splashFinished;
 
   @override
@@ -302,6 +305,7 @@ class _NestinAppState extends State<NestinApp> {
           }
 
           return MaterialApp(
+            navigatorKey: _rootNavigatorKey,
             title: 'Nestin',
             debugShowCheckedModeBanner: false,
             theme: AppTheme.lightTheme,
@@ -310,6 +314,11 @@ class _NestinAppState extends State<NestinApp> {
             locale: settings.locale,
             supportedLocales: AppLocalizations.supportedLocales,
             localizationsDelegates: AppLocalizations.localizationsDelegates,
+            builder: (context, child) => NestinRootOverlay(
+              rootNavigatorKey: _rootNavigatorKey,
+              suppressTimerChip: !_splashFinished,
+              child: child ?? const SizedBox.shrink(),
+            ),
             home: AnimatedSwitcher(
               duration: const Duration(milliseconds: 280),
               child: homeWidget,

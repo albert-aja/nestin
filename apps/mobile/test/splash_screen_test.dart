@@ -740,10 +740,10 @@ void main() {
       final fetchedPacks = await settings.refreshRemoteSplashCatalog(
         gateway: fakeGateway,
       );
-      expect(fetchedPacks.length, 38);
+      expect(fetchedPacks.length, 41);
       expect(RemoteHolidayWallpaperCatalog.everydayPacks.length, 17);
       expect(RemoteHolidayWallpaperCatalog.seasonalPacks.length, 4);
-      expect(RemoteHolidayWallpaperCatalog.lockScreenPacks.length, 17);
+      expect(RemoteHolidayWallpaperCatalog.lockScreenPacks.length, 20);
 
       // Verify every downloadable pack asset exists on disk and pubspec registers everyday directory
       final pubspecText = File('pubspec.yaml').readAsStringSync();

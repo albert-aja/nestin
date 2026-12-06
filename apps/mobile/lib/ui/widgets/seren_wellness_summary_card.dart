@@ -1,12 +1,15 @@
-import 'package:material_ui/material_ui.dart';
 import 'package:intl/intl.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
-import '../../core/theme/app_colors.dart';
+
 import '../../core/l10n/app_localizations.dart';
+import '../../core/theme/app_colors.dart';
 import '../../providers/health_wellness_provider.dart';
 import '../../providers/hydration_provider.dart';
-import '../screens/seren/seren_relaxation_screen.dart';
+import '../screens/nest/bird_house_shared.dart';
 import '../screens/seren/mental_wellness_screen.dart';
+import '../screens/seren/seren_breathing_screen.dart';
+import '../screens/seren/seren_relaxation_screen.dart';
 import 'health_wellness_sheet.dart';
 
 class SerenWellnessSummaryCard extends StatelessWidget {
@@ -16,11 +19,6 @@ class SerenWellnessSummaryCard extends StatelessWidget {
     super.key,
     this.isCompact = false,
   });
-
-  static const Color _serenPurple = AppColors.seren;
-  static const Color _serenLight = AppColors.serenLight;
-  static const Color _emerald = AppColors.pippin;
-  static const Color _skyBlue = AppColors.sky;
 
   double _readHydrationFraction(BuildContext context) {
     try {
@@ -33,15 +31,15 @@ class SerenWellnessSummaryCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
+    final serenAccent = AppColors.serenAdaptive(context);
+    final sageAccent = AppColors.sageAdaptive(context);
+
     return Consumer<HealthWellnessProvider>(
       builder: (context, health, _) {
         final today = health.todayActivity;
         final latestSleep = health.latestSleepLog;
         final goals = health.goals;
         final hydrationFrac = _readHydrationFraction(context);
-        final score = health.computeDailyWellnessScore(
-          hydrationFraction: hydrationFrac,
-        );
         final insight = health.wellnessInsight(
           hydrationFraction: hydrationFrac,
         );
@@ -52,13 +50,7 @@ class SerenWellnessSummaryCard extends StatelessWidget {
 
         return Container(
           padding: EdgeInsets.all(isCompact ? 14 : 16),
-          decoration: BoxDecoration(
-            color: AppColors.cardSurface(context),
-            borderRadius: BorderRadius.circular(18),
-            border: Border.all(
-              color: _serenPurple.withValues(alpha: 0.35),
-            ),
-          ),
+          decoration: birdHouseCardDecoration(context, radius: 20),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
@@ -66,81 +58,54 @@ class SerenWellnessSummaryCard extends StatelessWidget {
               InkWell(
                 onTap: () => HealthWellnessSheet.show(context),
                 borderRadius: BorderRadius.circular(12),
-                child: Row(
-                  children: [
-                    Container(
-                      padding: const EdgeInsets.all(8),
-                      decoration: BoxDecoration(
-                        color: _serenPurple.withValues(alpha: 0.18),
-                        borderRadius: BorderRadius.circular(10),
-                      ),
-                      child: Icon(
-                        Icons.spa_rounded,
-                        color: AppColors.adaptive(
-                          context,
-                          dark: _serenLight,
-                          light: _serenPurple,
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(minHeight: 48),
+                  child: Row(
+                    children: [
+                      Container(
+                        padding: const EdgeInsets.all(9),
+                        decoration: BoxDecoration(
+                          color: serenAccent.withValues(alpha: 0.14),
+                          borderRadius: BorderRadius.circular(12),
                         ),
-                        size: 20,
-                      ),
-                    ),
-                    const SizedBox(width: 10),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            l10n.tr('seren_health_activity'),
-                            style: TextStyle(
-                              fontSize: 14,
-                              fontWeight: FontWeight.w800,
-                              color: AppColors.textPrimary(context),
-                            ),
-                          ),
-                          Text(
-                            l10n.tr('steps_sleep_cycles_vitals_breathing'),
-                            style: TextStyle(
-                              fontSize: 11,
-                              color: AppColors.textSecondary(context),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                          horizontal: 8, vertical: 4),
-                      decoration: BoxDecoration(
-                        color: (score >= 70 ? _emerald : _serenPurple)
-                            .withValues(alpha: 0.18),
-                        borderRadius: BorderRadius.circular(8),
-                      ),
-                      child: Text(
-                        'Wellness $score',
-                        style: TextStyle(
-                          fontSize: 11,
-                          fontWeight: FontWeight.w800,
-                          color: score >= 70
-                              ? AppColors.adaptive(
-                                  context,
-                                  dark: _emerald,
-                                  light: AppColors.pippinDark,
-                                )
-                              : AppColors.adaptive(
-                                  context,
-                                  dark: _serenLight,
-                                  light: _serenPurple,
-                                ),
+                        child: Icon(
+                          Icons.spa_rounded,
+                          color: serenAccent,
+                          size: 20,
                         ),
                       ),
-                    ),
-                    const SizedBox(width: 4),
-                    Icon(
-                      Icons.chevron_right_rounded,
-                      color: AppColors.textSecondary(context),
-                      size: 18,
-                    ),
-                  ],
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              l10n.tr('seren_health_activity'),
+                              style: TextStyle(
+                                fontSize: 14.5,
+                                fontWeight: FontWeight.w600,
+                                color: AppColors.textPrimary(context),
+                              ),
+                            ),
+                            Text(
+                              l10n.tr('steps_sleep_cycles_vitals_breathing'),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                fontSize: 11.5,
+                                color: AppColors.textSecondary(context),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      Icon(
+                        Icons.chevron_right_rounded,
+                        color: AppColors.textSecondary(context),
+                        size: 18,
+                      ),
+                    ],
+                  ),
                 ),
               ),
               const SizedBox(height: 12),
@@ -154,8 +119,8 @@ class SerenWellnessSummaryCard extends StatelessWidget {
                       onTap: () =>
                           HealthWellnessSheet.show(context, initialTabIndex: 0),
                       icon: Icons.directions_walk_rounded,
-                      accent: today.isStepGoalMet ? _emerald : _serenPurple,
-                      label: 'Daily Steps',
+                      accent: today.isStepGoalMet ? sageAccent : serenAccent,
+                      label: l10n.tr('seren_summary_daily_steps'),
                       value: NumberFormat('#,###').format(today.steps),
                       sub:
                           '${today.distanceKmWithStride(goals.strideLengthMeters).toStringAsFixed(1)}km / ${NumberFormat('#,###').format(today.stepGoal)}',
@@ -169,16 +134,15 @@ class SerenWellnessSummaryCard extends StatelessWidget {
                       onTap: () =>
                           HealthWellnessSheet.show(context, initialTabIndex: 1),
                       icon: Icons.bedtime_rounded,
-                      accent: AppColors.adaptive(
-                        context,
-                        dark: AppColors.indigoLight,
-                        light: AppColors.indigoDark,
-                      ),
-                      label: 'Last Sleep',
-                      value: latestSleep?.formattedDuration ?? 'Log Sleep',
+                      accent: serenAccent,
+                      label: l10n.tr('seren_summary_last_sleep'),
+                      value: latestSleep?.formattedDuration ??
+                          l10n.tr('seren_summary_log_sleep'),
                       sub: latestSleep != null
-                          ? '${latestSleep.qualityRating.emoji} Score ${latestSleep.qualityScore}'
-                          : 'Target ${goals.formattedSleepTarget}',
+                          ? latestSleep.qualityRating.label
+                          : l10n.tr('seren_summary_target_sleep', {
+                              'target': goals.formattedSleepTarget,
+                            }),
                       progress: latestSleep != null
                           ? (latestSleep.durationMinutes /
                                   goals.sleepTargetMinutes)
@@ -193,14 +157,12 @@ class SerenWellnessSummaryCard extends StatelessWidget {
                       onTap: () =>
                           HealthWellnessSheet.show(context, initialTabIndex: 2),
                       icon: Icons.favorite_rounded,
-                      accent: AppColors.adaptive(
-                        context,
-                        dark: _skyBlue,
-                        light: AppColors.skyDark,
-                      ),
-                      label: 'Vitals & Calm',
+                      accent: sageAccent,
+                      label: l10n.tr('seren_summary_vitals_calm'),
                       value: hrDisplay,
-                      sub: '${today.mindfulMinutes}m calm today',
+                      sub: l10n.tr('seren_summary_calm_today', {
+                        'minutes': today.mindfulMinutes,
+                      }),
                       progress: today.mindfulProgress,
                     ),
                   ),
@@ -212,16 +174,16 @@ class SerenWellnessSummaryCard extends StatelessWidget {
               if (!isCompact) ...[
                 Container(
                   padding:
-                      const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+                      const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
                   decoration: BoxDecoration(
-                    color: AppColors.elevatedSurface(context),
-                    borderRadius: BorderRadius.circular(10),
+                    color: AppColors.recessedSurface(context),
+                    borderRadius: BorderRadius.circular(12),
                   ),
                   child: Text(
                     insight,
                     style: TextStyle(
-                      fontSize: 11,
-                      color: AppColors.textPrimary(context),
+                      fontSize: 12,
+                      color: AppColors.textSecondary(context),
                     ),
                   ),
                 ),
@@ -232,123 +194,92 @@ class SerenWellnessSummaryCard extends StatelessWidget {
               Row(
                 children: [
                   Expanded(
-                    child: OutlinedButton.icon(
-                      onPressed: () => health.addSteps(1000),
-                      icon: Icon(Icons.add_rounded,
-                          size: 14,
-                          color: AppColors.adaptive(
-                            context,
-                            dark: _serenLight,
-                            light: _serenPurple,
-                          )),
-                      label: const Text(
-                        '+1,000 Steps',
-                        style: TextStyle(
-                            fontSize: 11, fontWeight: FontWeight.w700),
-                      ),
-                      style: OutlinedButton.styleFrom(
-                        foregroundColor: AppColors.textPrimary(context),
-                        side: BorderSide(color: AppColors.border(context)),
-                        padding: const EdgeInsets.symmetric(vertical: 8),
-                        shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(10)),
-                      ),
+                    child: _quickPillButton(
+                      context,
+                      icon: Icons.add_rounded,
+                      accent: serenAccent,
+                      label: l10n.tr('seren_summary_add_1k_steps'),
+                      onTap: () => health.addSteps(1000),
                     ),
                   ),
                   const SizedBox(width: 8),
                   Expanded(
-                    child: OutlinedButton.icon(
-                      onPressed: () =>
+                    child: _quickPillButton(
+                      context,
+                      icon: Icons.nightlight_round,
+                      accent: serenAccent,
+                      label: l10n.tr('seren_summary_log_sleep'),
+                      onTap: () =>
                           HealthWellnessSheet.show(context, initialTabIndex: 1),
-                      icon: Icon(Icons.nightlight_round,
-                          size: 14,
-                          color: AppColors.adaptive(
-                            context,
-                            dark: AppColors.indigoLight,
-                            light: AppColors.indigoDark,
-                          )),
-                      label: const Text(
-                        'Log Sleep',
-                        style: TextStyle(
-                            fontSize: 11, fontWeight: FontWeight.w700),
-                      ),
-                      style: OutlinedButton.styleFrom(
-                        foregroundColor: AppColors.textPrimary(context),
-                        side: BorderSide(color: AppColors.border(context)),
-                        padding: const EdgeInsets.symmetric(vertical: 8),
-                        shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(10)),
-                      ),
                     ),
                   ),
                   const SizedBox(width: 8),
                   Expanded(
-                    child: OutlinedButton.icon(
-                      onPressed: () =>
-                          HealthWellnessSheet.show(context, initialTabIndex: 3),
-                      icon: const Icon(Icons.air_rounded,
-                          size: 14, color: _emerald),
-                      label: const Text(
-                        'Breathe',
-                        style: TextStyle(
-                            fontSize: 11, fontWeight: FontWeight.w700),
-                      ),
-                      style: OutlinedButton.styleFrom(
-                        foregroundColor: AppColors.textPrimary(context),
-                        side: BorderSide(color: AppColors.border(context)),
-                        padding: const EdgeInsets.symmetric(vertical: 8),
-                        shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(10)),
-                      ),
+                    child: _quickPillButton(
+                      context,
+                      icon: Icons.air_rounded,
+                      accent: sageAccent,
+                      label: l10n.tr('seren_summary_breathe'),
+                      onTap: () => SerenBreathingScreen.open(context),
                     ),
                   ),
                 ],
               ),
-              const SizedBox(height: 8),
-              SizedBox(
-                width: double.infinity,
-                child: FilledButton.icon(
-                  key: const Key('seren_summary_open_mental_wellness_btn'),
-                  onPressed: () {
-                    Navigator.of(context).push(
-                      MaterialPageRoute<void>(
-                        builder: (_) => const MentalWellnessScreen(),
-                      ),
-                    );
-                  },
-                  style: FilledButton.styleFrom(
-                    backgroundColor: _serenPurple,
-                    foregroundColor: Colors.white,
-                  ),
-                  icon: const Icon(Icons.spa_rounded, size: 16),
-                  label: Text(
-                    l10n.tr('seren_summary_open_mental_wellness'),
-                    style: const TextStyle(
-                      fontSize: 12,
-                      fontWeight: FontWeight.w700,
+              const SizedBox(height: 10),
+              FilledButton.icon(
+                key: const Key('seren_summary_open_mental_wellness_btn'),
+                onPressed: () {
+                  Navigator.of(context).push(
+                    MaterialPageRoute<void>(
+                      builder: (_) => const MentalWellnessScreen(),
                     ),
+                  );
+                },
+                style: FilledButton.styleFrom(
+                  backgroundColor: serenAccent,
+                  foregroundColor: Colors.white,
+                  minimumSize: const Size(48, 48),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(999),
+                  ),
+                ),
+                icon: const Icon(Icons.spa_rounded, size: 16),
+                label: Text(
+                  l10n.tr('seren_summary_open_mental_wellness'),
+                  style: const TextStyle(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w600,
                   ),
                 ),
               ),
-              const SizedBox(height: 6),
-              SizedBox(
-                width: double.infinity,
-                child: FilledButton.tonalIcon(
-                  key: const Key('seren_summary_open_relaxation_btn'),
-                  onPressed: () {
-                    Navigator.of(context).push(
-                      MaterialPageRoute<void>(
-                        builder: (_) => const SerenRelaxationScreen(),
-                      ),
-                    );
-                  },
-                  icon: const Icon(Icons.surround_sound_rounded, size: 16),
-                  label: Text(
-                    l10n.tr('seren_open_relaxation_sanctuary'),
-                    style: const TextStyle(
-                      fontSize: 12,
-                      fontWeight: FontWeight.w700,
+              const SizedBox(height: 8),
+              TextButton.icon(
+                key: const Key('seren_summary_open_relaxation_btn'),
+                onPressed: () {
+                  Navigator.of(context).push(
+                    MaterialPageRoute<void>(
+                      builder: (_) => const SerenRelaxationScreen(),
                     ),
+                  );
+                },
+                style: TextButton.styleFrom(
+                  backgroundColor: serenAccent.withValues(alpha: 0.12),
+                  foregroundColor: AppColors.textPrimary(context),
+                  minimumSize: const Size(48, 48),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(999),
+                  ),
+                ),
+                icon: Icon(
+                  Icons.surround_sound_rounded,
+                  size: 16,
+                  color: serenAccent,
+                ),
+                label: Text(
+                  l10n.tr('seren_open_relaxation_sanctuary'),
+                  style: const TextStyle(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w600,
                   ),
                 ),
               ),
@@ -356,6 +287,46 @@ class SerenWellnessSummaryCard extends StatelessWidget {
           ),
         );
       },
+    );
+  }
+
+  Widget _quickPillButton(
+    BuildContext context, {
+    required IconData icon,
+    required Color accent,
+    required String label,
+    required VoidCallback onTap,
+  }) {
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(12),
+      child: Container(
+        constraints: const BoxConstraints(minHeight: 48),
+        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
+        decoration: BoxDecoration(
+          color: AppColors.recessedSurface(context),
+          borderRadius: BorderRadius.circular(12),
+        ),
+        child: Row(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Icon(icon, size: 14, color: accent),
+            const SizedBox(width: 4),
+            Flexible(
+              child: Text(
+                label,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  fontSize: 11.5,
+                  fontWeight: FontWeight.w600,
+                  color: AppColors.textPrimary(context),
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
     );
   }
 
@@ -371,13 +342,12 @@ class SerenWellnessSummaryCard extends StatelessWidget {
   }) {
     return InkWell(
       onTap: onTap,
-      borderRadius: BorderRadius.circular(12),
+      borderRadius: BorderRadius.circular(14),
       child: Container(
         padding: const EdgeInsets.all(10),
         decoration: BoxDecoration(
-          color: AppColors.elevatedSurface(context),
-          borderRadius: BorderRadius.circular(12),
-          border: Border.all(color: AppColors.border(context)),
+          color: AppColors.recessedSurface(context),
+          borderRadius: BorderRadius.circular(14),
         ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -390,34 +360,41 @@ class SerenWellnessSummaryCard extends StatelessWidget {
                   child: Text(
                     label,
                     style: TextStyle(
-                        fontSize: 10, color: AppColors.textSecondary(context)),
+                      fontSize: 10.5,
+                      color: AppColors.textSecondary(context),
+                    ),
                     overflow: TextOverflow.ellipsis,
                   ),
                 ),
               ],
             ),
-            const SizedBox(height: 5),
+            const SizedBox(height: 6),
             Text(
               value,
               style: TextStyle(
                 fontSize: 13,
-                fontWeight: FontWeight.w800,
+                fontWeight: FontWeight.w600,
                 color: AppColors.textPrimary(context),
+                fontFeatures: const [FontFeature.tabularFigures()],
               ),
               overflow: TextOverflow.ellipsis,
             ),
             const SizedBox(height: 2),
             Text(
               sub,
-              style: TextStyle(fontSize: 9, color: AppColors.textSecondary(context)),
+              style: TextStyle(
+                fontSize: 10,
+                color: AppColors.textSecondary(context),
+                fontFeatures: const [FontFeature.tabularFigures()],
+              ),
               overflow: TextOverflow.ellipsis,
             ),
             const SizedBox(height: 6),
             ClipRRect(
-              borderRadius: BorderRadius.circular(3),
+              borderRadius: BorderRadius.circular(999),
               child: LinearProgressIndicator(
                 value: progress,
-                minHeight: 4,
+                minHeight: 3,
                 backgroundColor: AppColors.trackSurface(context),
                 valueColor: AlwaysStoppedAnimation<Color>(accent),
               ),
@@ -428,4 +405,3 @@ class SerenWellnessSummaryCard extends StatelessWidget {
     );
   }
 }
-

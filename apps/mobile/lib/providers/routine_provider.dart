@@ -129,6 +129,14 @@ class RoutineProvider extends ChangeNotifier {
     await _save();
   }
 
+  Future<void> updateRoutine(RoutineItem routine) async {
+    final idx = _routines.indexWhere((r) => r.id == routine.id);
+    if (idx >= 0) {
+      _routines[idx] = routine;
+      await _save();
+    }
+  }
+
   Future<void> deleteRoutine(String id) async {
     _routines.removeWhere((r) => r.id == id);
     await _save();

@@ -9,7 +9,6 @@ import '../../core/theme/app_colors.dart';
 import '../../data/models/medication_snooze.dart';
 import '../../data/services/notification_service.dart';
 import '../../data/services/widget_sync_service.dart';
-import '../../providers/alarm_provider.dart';
 import '../../providers/before_you_go_provider.dart';
 import '../../providers/break_the_cycle_provider.dart';
 import '../../providers/device_control_provider.dart';
@@ -21,16 +20,15 @@ import '../../providers/seren_relaxation_provider.dart';
 import '../../providers/settings_provider.dart';
 import '../widgets/before_you_go_sheet.dart';
 import '../widgets/fade_through_indexed_stack.dart';
-import '../widgets/health_wellness_sheet.dart';
-import '../widgets/hydration_settings_sheet.dart';
 import '../widgets/location_reminders_sheet.dart';
-import '../widgets/medication_tracker_sheet.dart';
 import '../widgets/quick_capture_sheet.dart';
 import '../widgets/reading_tracker_sheet.dart';
 import '../widgets/seren/mindful_app_pause_dialog.dart';
-import '../widgets/sleep_cycle_sheet.dart';
-import 'alarms/active_alarm_screen.dart';
 import 'alarms/alarm_edit_screen.dart';
+import 'seren/seren_health_screen.dart';
+import 'seren/seren_hydration_screen.dart';
+import 'seren/seren_medication_screen.dart';
+import 'seren/seren_sleep_screen.dart';
 import 'alarms/alarms_list_screen.dart';
 import 'automation/automation_hub_screen.dart';
 import 'discipline/digital_discipline_screen.dart';
@@ -51,11 +49,11 @@ import 'organize/wishlist_screen.dart';
 import 'reminders/reminders_list_screen.dart';
 import 'scout/phone_modes_screen.dart';
 import 'search/universal_search_screen.dart';
+import 'seren/comfort_and_habits_screen.dart';
 import 'seren/mental_wellness_screen.dart';
 import 'seren/seren_relaxation_screen.dart';
 import 'settings/permission_center_screen.dart';
 import 'time/calendar_screen.dart';
-import 'time/routines_screen.dart';
 import 'time/tasks_screen.dart';
 import 'timers/timers_screen.dart';
 
@@ -112,10 +110,18 @@ class _MainNavigationScreenState extends State<MainNavigationScreen>
           if (!mounted) return;
           if (payload == 'wind_down_ambient' || payload == 'wind_down') {
             _selectDockTab(1);
-            SleepCycleSheet.show(context);
+            Navigator.of(context).push(
+              MaterialPageRoute<void>(
+                builder: (_) => const SerenSleepScreen(),
+              ),
+            );
           } else if (payload == 'seren_health_move') {
             _selectDockTab(1);
-            HealthWellnessSheet.show(context);
+            Navigator.of(context).push(
+              MaterialPageRoute<void>(
+                builder: (_) => const SerenHealthScreen(),
+              ),
+            );
           } else if (payload == 'location_reminders') {
             _selectDockTab(1);
             LocationRemindersSheet.show(context);
@@ -130,7 +136,11 @@ class _MainNavigationScreenState extends State<MainNavigationScreen>
             );
           } else if (payload.startsWith(MedicationSnooze.payloadPrefix)) {
             _selectDockTab(1);
-            MedicationTrackerSheet.show(context);
+            Navigator.of(context).push(
+              MaterialPageRoute<void>(
+                builder: (_) => const SerenMedicationScreen(),
+              ),
+            );
           } else if (payload == ReadingProvider.reminderPayload ||
               payload == 'nestin://reading') {
             _selectDockTab(1);
@@ -192,7 +202,6 @@ class _MainNavigationScreenState extends State<MainNavigationScreen>
                 Navigator.of(context).push(
                   MaterialPageRoute<void>(
                     builder: (_) => const MentalWellnessScreen(
-                      initialLayer: 3,
                       openUrgeSupportOnInit: true,
                     ),
                   ),
@@ -255,32 +264,9 @@ class _MainNavigationScreenState extends State<MainNavigationScreen>
         final target = switch (subTab) {
           0 => const AlarmsListScreen(),
           1 => const RemindersListScreen(),
-          2 => BirdToolPageScaffold(
-              title: l10n.tr('tab_calendar'),
-              child: const CalendarScreen(),
-            ),
-          3 => BirdTwoTabPageScaffold(
-              title: l10n.tr('house_roo_tasks_routines'),
-              accentColor: RooHouseScreen.rooColor,
-              firstLabel: l10n.tr('tab_tasks'),
-              firstIcon: Icons.checklist_rounded,
-              firstChild: const TasksScreen(),
-              secondLabel: l10n.tr('tab_routines'),
-              secondIcon: Icons.repeat_rounded,
-              secondChild: const RoutinesScreen(),
-              initialIndex: 0,
-            ),
-          4 => BirdTwoTabPageScaffold(
-              title: l10n.tr('house_roo_tasks_routines'),
-              accentColor: RooHouseScreen.rooColor,
-              firstLabel: l10n.tr('tab_tasks'),
-              firstIcon: Icons.checklist_rounded,
-              firstChild: const TasksScreen(),
-              secondLabel: l10n.tr('tab_routines'),
-              secondIcon: Icons.repeat_rounded,
-              secondChild: const RoutinesScreen(),
-              initialIndex: 1,
-            ),
+          2 => const CalendarScreen(),
+          3 => const RooTasksRoutinesScreen(initialIndex: 0),
+          4 => const RooTasksRoutinesScreen(initialIndex: 1),
           5 => const TimersScreen(),
           6 => const DigitalDisciplineScreen(),
           _ => const RooHouseScreen(),
@@ -325,28 +311,25 @@ class _MainNavigationScreenState extends State<MainNavigationScreen>
 
   void _handleDeepLink(Uri uri) {
     if (!mounted) return;
-    final l10n = context.l10n;
 
     if (uri.host == 'alarms') {
       _selectDockTab(1);
       Navigator.of(context).push(
         MaterialPageRoute<void>(builder: (_) => const AlarmsListScreen()),
       );
+    } else if (uri.host == 'timers') {
+      final seg = int.tryParse(uri.queryParameters['tab'] ?? '') ?? 0;
+      _selectDockTab(1);
+      Navigator.of(context).push(
+        MaterialPageRoute<void>(
+          builder: (_) => TimersScreen(initialSegment: seg),
+        ),
+      );
     } else if (uri.host == 'habits') {
       _selectDockTab(1);
       Navigator.of(context).push(
         MaterialPageRoute<void>(
-          builder: (_) => BirdTwoTabPageScaffold(
-            title: l10n.tr('house_roo_tasks_routines'),
-            accentColor: RooHouseScreen.rooColor,
-            firstLabel: l10n.tr('tab_tasks'),
-            firstIcon: Icons.checklist_rounded,
-            firstChild: const TasksScreen(),
-            secondLabel: l10n.tr('tab_routines'),
-            secondIcon: Icons.repeat_rounded,
-            secondChild: const RoutinesScreen(),
-            initialIndex: 1,
-          ),
+          builder: (_) => const RooTasksRoutinesScreen(initialIndex: 1),
         ),
       );
     } else if (uri.host == 'new_alarm') {
@@ -356,16 +339,28 @@ class _MainNavigationScreenState extends State<MainNavigationScreen>
       );
     } else if (uri.host == 'wind_down' || uri.host == 'ambient_wind_down') {
       _selectDockTab(1);
-      SleepCycleSheet.show(context);
+      Navigator.of(context).push(
+        MaterialPageRoute<void>(
+          builder: (_) => const SerenSleepScreen(),
+        ),
+      );
     } else if (uri.host == 'health') {
       _selectDockTab(1);
-      HealthWellnessSheet.show(context);
+      Navigator.of(context).push(
+        MaterialPageRoute<void>(
+          builder: (_) => const SerenHealthScreen(),
+        ),
+      );
     } else if (uri.host == 'hydration') {
       _selectDockTab(1);
       if (uri.queryParameters['action'] == 'add_glass') {
         _logQuickGlass();
       } else {
-        HydrationSettingsSheet.show(context);
+        Navigator.of(context).push(
+          MaterialPageRoute<void>(
+            builder: (_) => const SerenHydrationScreen(),
+          ),
+        );
       }
     } else if (uri.host == 'play_sound') {
       _playQuickSound(
@@ -379,20 +374,40 @@ class _MainNavigationScreenState extends State<MainNavigationScreen>
       );
     } else if (uri.host == 'medication') {
       _selectDockTab(1);
-      MedicationTrackerSheet.show(context);
+      Navigator.of(context).push(
+        MaterialPageRoute<void>(
+          builder: (_) => const SerenMedicationScreen(),
+        ),
+      );
     } else if (uri.host == 'mental_aid' || uri.host == 'mental_wellness') {
       _selectDockTab(1);
       final layer = int.tryParse(uri.queryParameters['layer'] ?? '') ??
           (uri.host == 'mental_aid' ? 1 : 0);
       final openUrgeSupport = uri.queryParameters['urge_support'] == '1';
-      Navigator.of(context).push(
-        MaterialPageRoute<void>(
-          builder: (_) => MentalWellnessScreen(
-            initialLayer: layer,
-            openUrgeSupportOnInit: openUrgeSupport,
+      if (uri.host == 'mental_wellness' && !openUrgeSupport && layer == 2) {
+        Navigator.of(context).push(
+          MaterialPageRoute<void>(
+            builder: (_) => const ComfortAndHabitsScreen(initialTabIndex: 0),
           ),
-        ),
-      );
+        );
+      } else if (uri.host == 'mental_wellness' &&
+          !openUrgeSupport &&
+          layer == 3) {
+        Navigator.of(context).push(
+          MaterialPageRoute<void>(
+            builder: (_) => const ComfortAndHabitsScreen(initialTabIndex: 1),
+          ),
+        );
+      } else {
+        Navigator.of(context).push(
+          MaterialPageRoute<void>(
+            builder: (_) => MentalWellnessScreen(
+              initialLayer: layer,
+              openUrgeSupportOnInit: openUrgeSupport,
+            ),
+          ),
+        );
+      }
     } else if (uri.host == 'reading') {
       _selectDockTab(1);
       ReadingTrackerSheet.show(context);
@@ -524,14 +539,6 @@ class _MainNavigationScreenState extends State<MainNavigationScreen>
 
   @override
   Widget build(BuildContext context) {
-    final alarmProvider = Provider.of<AlarmProvider>(context);
-    final ringingAlarm = alarmProvider.ringingAlarm;
-
-    // Full-screen Active Alarm Trigger Overlay (Preserved)
-    if (ringingAlarm != null) {
-      return ActiveAlarmScreen(alarm: ringingAlarm);
-    }
-
     final bottomSafeInset = MediaQuery.paddingOf(context).bottom;
     final overlayClearance =
         bottomSafeInset + MainNavigationScreen.floatingDockClearance;

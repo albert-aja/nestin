@@ -10,25 +10,21 @@ import android.net.Uri
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
+import android.util.TypedValue
 import android.view.Gravity
-import android.view.View
 import android.widget.Button
+import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.TextView
 
 /**
- * Native intervention screen displayed by [NestinAppShieldService] or the
- * foreground watcher when a user opens an app paused in Seren's Break the Cycle
- * (`BTC-02` Mindful App Pause) or restricted by Roo's App Fast / Focus Lock / Usage Limits.
+ * Calm, borderless True Neutral Charcoal sanctuary intervention screen displayed by
+ * [NestinAppShieldService] or the foreground watcher when a user opens an app paused in
+ * Seren's Break the Cycle (`BTC-02` Mindful App Pause) or restricted by Roo Digital Discipline
+ * (Focus Lock, App Fast, or Daily Usage Limits).
  *
- * - For **Seren Break the Cycle (`btc_mindful_pause`)**: Displays Seren's calming
- *   lavender warning card with the user's *"My Why"*, an active 3–5 second intention
- *   countdown before unlocking *"I have a clear purpose — Continue"* (with zero guilt
- *   or failure penalty), a 1-tap *"Step Back — Open Urge Support in Nestin"* button,
- *   *"Go to Home Screen"*, and *"Snooze Mindful Pause for 1 hour"* (or complete block
- *   when `strictBlockMode` is enabled).
- * - For **Roo Digital Discipline (`roo_discipline`)**: Enforces Reminder Mode (5m grace)
- *   or Strict Mode.
+ * Surface palette: `#1C1C1F` borderless card on `#101012` neutral charcoal backdrop,
+ * Roo Clean Coral (`#E8725E`) primary pill, and quiet borderless ghost actions.
  */
 class NestinShieldActivity : Activity() {
 
@@ -43,6 +39,7 @@ class NestinShieldActivity : Activity() {
         const val EXTRA_CAN_CONTINUE = "canContinue"
         const val EXTRA_PAUSE_SECONDS = "pauseDurationSeconds"
         const val EXTRA_GRACE_MINUTES = "cooldownGraceMinutes"
+        const val EXTRA_HAS_APP_FAST = "hasActiveAppFast"
     }
 
     private var canContinue = false
@@ -82,23 +79,33 @@ class NestinShieldActivity : Activity() {
         goHome()
     }
 
+    private fun dp(value: Int): Int =
+        TypedValue.applyDimension(
+            TypedValue.COMPLEX_UNIT_DIP,
+            value.toFloat(),
+            resources.displayMetrics
+        ).toInt()
+
     private fun renderFromIntent(intent: Intent) {
         stopCountdown()
         targetPackage = intent.getStringExtra(EXTRA_PACKAGE_NAME) ?: ""
-        val appName = intent.getStringExtra(EXTRA_APP_NAME) ?: targetPackage
+        val appName = intent.getStringExtra(EXTRA_APP_NAME)?.takeIf { it.isNotBlank() }
+            ?: targetPackage
         interventionKind = intent.getStringExtra(EXTRA_INTERVENTION_KIND) ?: "roo_discipline"
         val isBtc = interventionKind == "btc_mindful_pause"
         val sourceLabel = intent.getStringExtra(EXTRA_SOURCE_LABEL)
-            ?: if (isBtc) "Break the Cycle • Mindful App Pause" else "Roo Digital Discipline"
+            ?: if (isBtc) "Break the Cycle · Mindful Pause" else "Digital Discipline"
         val ruleTitle = intent.getStringExtra(EXTRA_TITLE)
-            ?: if (isBtc) "Mindful Pause Check-In" else "Restriction Active"
+            ?: if (isBtc) "Mindful Pause Check-In" else "Focus Guard Active"
         val reason = intent.getStringExtra(EXTRA_REASON)
             ?: if (isBtc) {
                 "Take one gentle breath before stepping in. Does opening this right now support how you want to feel?"
             } else {
-                "This app is currently restricted by Roo."
+                "Take a calm pause and return to what matters right now."
             }
         val motivation = intent.getStringExtra(EXTRA_MOTIVATION) ?: ""
+        val hasAppFast = intent.getBooleanExtra(EXTRA_HAS_APP_FAST, false) ||
+            sourceLabel.contains("App Fast", ignoreCase = true)
         canContinue = intent.getBooleanExtra(EXTRA_CAN_CONTINUE, false)
         pauseSecondsLeft = if (canContinue) {
             intent.getIntExtra(EXTRA_PAUSE_SECONDS, if (isBtc) 4 else 0).coerceAtLeast(0)
@@ -107,126 +114,139 @@ class NestinShieldActivity : Activity() {
         }
         graceMinutes = intent.getIntExtra(EXTRA_GRACE_MINUTES, if (isBtc) 15 else 5).coerceAtLeast(1)
 
-        val primaryAccentHex = if (isBtc) {
-            "#8B5CF6"
-        } else if (canContinue) {
-            "#F59E0B"
-        } else {
-            "#E04A3A"
-        }
-        val badgeTextHex = if (isBtc) {
-            "#A78BFA"
-        } else if (canContinue) {
-            "#FBBF24"
-        } else {
-            "#FF6B5B"
-        }
+        // True Neutral Charcoal open-canvas tokens (#101012 backdrop, #1C1C1F borderless card)
+        val primaryPillHex = if (isBtc) "#9B8AFB" else "#E8725E"
+        val subtleCaptionHex = if (isBtc) "#B4A9FC" else "#9A9AA2"
 
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER
-            setBackgroundColor(Color.parseColor("#111215"))
-            setPadding(56, 72, 56, 72)
+            setBackgroundColor(Color.parseColor("#101012"))
+            setPadding(dp(24), dp(32), dp(24), dp(32))
         }
 
         val card = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(48, 52, 48, 52)
+            gravity = Gravity.CENTER_HORIZONTAL
+            setPadding(dp(26), dp(28), dp(26), dp(22))
             background = GradientDrawable().apply {
-                setColor(Color.parseColor("#1A1B20"))
-                cornerRadius = 36f
-                setStroke(2, Color.parseColor(primaryAccentHex))
+                setColor(Color.parseColor("#1C1C1F"))
+                cornerRadius = dp(24).toFloat()
             }
         }
 
-        val mascotPrefix = if (isBtc) "SEREN" else "ROO"
-        val badge = TextView(this).apply {
-            text = "$mascotPrefix · ${sourceLabel.uppercase()}"
-            textSize = 11f
-            setTypeface(typeface, Typeface.BOLD)
-            setTextColor(Color.parseColor(badgeTextHex))
+        val mascotView = ImageView(this).apply {
+            setImageResource(
+                if (isBtc) {
+                    R.drawable.mascot_widget_seren_you_go
+                } else {
+                    R.drawable.mascot_widget_roo_planning
+                }
+            )
+            scaleType = ImageView.ScaleType.FIT_CENTER
         }
+        card.addView(
+            mascotView,
+            LinearLayout.LayoutParams(dp(72), dp(72)).apply {
+                bottomMargin = dp(14)
+            }
+        )
 
         val heading = TextView(this).apply {
             text = "$appName is paused"
-            textSize = 23f
-            setTypeface(typeface, Typeface.BOLD)
-            setTextColor(Color.parseColor("#F1F3F5"))
-            setPadding(0, 16, 0, 8)
+            textSize = 20f
+            gravity = Gravity.CENTER
+            setTypeface(Typeface.SANS_SERIF, Typeface.BOLD)
+            setTextColor(Color.parseColor("#F2F2F4"))
         }
+        card.addView(
+            heading,
+            LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+            ).apply { bottomMargin = dp(6) }
+        )
 
-        val subHeading = TextView(this).apply {
+        val contextLine = TextView(this).apply {
             text = ruleTitle
-            textSize = 15f
-            setTypeface(typeface, Typeface.BOLD)
-            setTextColor(Color.parseColor("#CBD5E1"))
-            setPadding(0, 0, 0, 10)
+            textSize = 14f
+            gravity = Gravity.CENTER
+            setTypeface(Typeface.SANS_SERIF, Typeface.NORMAL)
+            setTextColor(Color.parseColor(subtleCaptionHex))
         }
+        card.addView(
+            contextLine,
+            LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+            ).apply { bottomMargin = dp(10) }
+        )
 
         val body = TextView(this).apply {
             text = reason
-            textSize = 14f
-            setTextColor(Color.parseColor("#9CA3AF"))
-            setPadding(0, 0, 0, 16)
+            textSize = 13f
+            gravity = Gravity.CENTER
+            setTextColor(Color.parseColor("#9A9AA2"))
         }
-
-        card.addView(badge)
-        card.addView(heading)
-        card.addView(subHeading)
-        card.addView(body)
-
-        if (motivation.isNotBlank()) {
-            val quoteText = if (isBtc) "Remember your Why:\n“$motivation”" else "“$motivation”"
-            val quoteView = TextView(this).apply {
-                text = quoteText
-                textSize = 13f
-                setTypeface(typeface, Typeface.ITALIC)
-                setTextColor(Color.parseColor(if (isBtc) "#DDD6FE" else "#FDE68A"))
-                setPadding(24, 18, 24, 18)
-                background = GradientDrawable().apply {
-                    setColor(Color.parseColor("#252834"))
-                    cornerRadius = 20f
-                    if (isBtc) {
-                        setStroke(1, Color.parseColor("#6D28D9"))
-                    }
-                }
-            }
-            val quoteParams = LinearLayout.LayoutParams(
+        card.addView(
+            body,
+            LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT,
                 LinearLayout.LayoutParams.WRAP_CONTENT
-            ).apply {
-                bottomMargin = 20
-            }
-            card.addView(quoteView, quoteParams)
-        }
+            ).apply { bottomMargin = dp(16) }
+        )
 
-        val modeNote = TextView(this).apply {
-            text = if (isBtc) {
-                if (canContinue) {
-                    "Mindful Pause · Zero URL/content inspection and zero guilt counters. Step back for support or continue after a brief breath."
-                } else {
-                    "Strict Pause Active · Opening $appName is blocked while Break the Cycle Strict Block is enabled."
+        if (motivation.isNotBlank()) {
+            val quoteText = if (isBtc) "“$motivation”" else "“$motivation”"
+            val quoteView = TextView(this).apply {
+                text = quoteText
+                textSize = 12.5f
+                gravity = Gravity.CENTER
+                setTypeface(Typeface.SANS_SERIF, Typeface.ITALIC)
+                setTextColor(Color.parseColor("#F2F2F4"))
+                setPadding(dp(16), dp(12), dp(16), dp(12))
+                background = GradientDrawable().apply {
+                    setColor(Color.parseColor("#232328"))
+                    cornerRadius = dp(14).toFloat()
                 }
-            } else if (canContinue) {
-                "Reminder Mode · Pause for a breath, return to Nestin, or continue if intentional."
-            } else {
-                "Strict Mode · Active until schedule/timer ends or you change the rule in Nestin."
             }
-            textSize = 12f
-            setTextColor(Color.parseColor("#6B7280"))
-            setPadding(0, 0, 0, 24)
+            card.addView(
+                quoteView,
+                LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.MATCH_PARENT,
+                    LinearLayout.LayoutParams.WRAP_CONTENT
+                ).apply { bottomMargin = dp(16) }
+            )
         }
-        card.addView(modeNote)
 
-        val returnBtn = Button(this).apply {
-            text = if (isBtc) "Step Back — Open Urge Support in Nestin" else "Return to Nestin"
+        if (!isBtc && canContinue && hasAppFast) {
+            val fastWarn = TextView(this).apply {
+                text = "Continuing breaks your active App Fast and marks it as FAILED."
+                textSize = 11.5f
+                gravity = Gravity.CENTER
+                setTextColor(Color.parseColor("#E8725E"))
+            }
+            card.addView(
+                fastWarn,
+                LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.MATCH_PARENT,
+                    LinearLayout.LayoutParams.WRAP_CONTENT
+                ).apply { bottomMargin = dp(14) }
+            )
+        }
+
+        val primaryBtn = Button(this).apply {
+            text = if (isBtc) "Step Back — Urge Support" else "Back to Focus"
             isAllCaps = false
             textSize = 14.5f
-            setTypeface(typeface, Typeface.BOLD)
+            setTypeface(Typeface.SANS_SERIF, Typeface.BOLD)
             setTextColor(Color.WHITE)
+            stateListAnimator = null
+            elevation = 0f
+            setPadding(dp(20), dp(12), dp(20), dp(12))
             background = GradientDrawable().apply {
-                setColor(Color.parseColor(if (isBtc) "#8B5CF6" else "#E04A3A"))
-                cornerRadius = 24f
+                setColor(Color.parseColor(primaryPillHex))
+                cornerRadius = dp(999).toFloat()
             }
             setOnClickListener {
                 if (isBtc) {
@@ -237,21 +257,24 @@ class NestinShieldActivity : Activity() {
             }
         }
         card.addView(
-            returnBtn,
+            primaryBtn,
             LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT,
                 LinearLayout.LayoutParams.WRAP_CONTENT
-            ).apply { bottomMargin = 12 }
+            ).apply { bottomMargin = dp(8) }
         )
 
         val homeBtn = Button(this).apply {
             text = "Go to Home Screen"
             isAllCaps = false
-            textSize = 14f
-            setTextColor(Color.parseColor("#E5E7EB"))
+            textSize = 13.5f
+            setTypeface(Typeface.SANS_SERIF, Typeface.NORMAL)
+            setTextColor(Color.parseColor("#F2F2F4"))
+            stateListAnimator = null
+            elevation = 0f
             background = GradientDrawable().apply {
-                setColor(Color.parseColor("#252834"))
-                cornerRadius = 24f
+                setColor(Color.TRANSPARENT)
+                cornerRadius = dp(999).toFloat()
             }
             setOnClickListener { goHome() }
         }
@@ -260,17 +283,18 @@ class NestinShieldActivity : Activity() {
             LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT,
                 LinearLayout.LayoutParams.WRAP_CONTENT
-            ).apply { bottomMargin = if (canContinue) 12 else 0 }
+            )
         )
 
         if (canContinue) {
             val continueBtn = Button(this).apply {
                 isAllCaps = false
-                textSize = 13f
+                textSize = 12.5f
+                stateListAnimator = null
+                elevation = 0f
                 background = GradientDrawable().apply {
                     setColor(Color.TRANSPARENT)
-                    cornerRadius = 24f
-                    setStroke(2, Color.parseColor(if (isBtc) "#7C3AED" else "#4B5563"))
+                    cornerRadius = dp(999).toFloat()
                 }
                 setOnClickListener {
                     if (pauseSecondsLeft > 0) return@setOnClickListener
@@ -299,19 +323,23 @@ class NestinShieldActivity : Activity() {
             fun updateContinueButtonLabel() {
                 if (pauseSecondsLeft > 0) {
                     continueBtn.isEnabled = false
-                    continueBtn.setTextColor(Color.parseColor("#6B7280"))
+                    continueBtn.setTextColor(Color.parseColor("#787880"))
                     continueBtn.text = if (isBtc) {
-                        "I have a clear purpose — Continue (${pauseSecondsLeft}s)"
+                        "Continue with intention (${pauseSecondsLeft}s)"
                     } else {
-                        "Continue to $appName (${pauseSecondsLeft}s)"
+                        "Pause 5 min (${pauseSecondsLeft}s)"
                     }
                 } else {
                     continueBtn.isEnabled = true
-                    continueBtn.setTextColor(Color.parseColor(if (isBtc) "#C4B5FD" else "#FBBF24"))
+                    continueBtn.setTextColor(
+                        Color.parseColor(if (hasAppFast && !isBtc) "#E8725E" else "#787880")
+                    )
                     continueBtn.text = if (isBtc) {
-                        "I have a clear purpose — Continue (${graceMinutes}m grace)"
+                        "I have a clear purpose · Continue (${graceMinutes}m)"
+                    } else if (hasAppFast) {
+                        "Pause 5 min (Marks App Fast FAILED)"
                     } else {
-                        "Continue to $appName (5 min)"
+                        "Pause 5 min"
                     }
                 }
             }
@@ -322,7 +350,7 @@ class NestinShieldActivity : Activity() {
                 LinearLayout.LayoutParams(
                     LinearLayout.LayoutParams.MATCH_PARENT,
                     LinearLayout.LayoutParams.WRAP_CONTENT
-                ).apply { bottomMargin = if (isBtc) 10 else 0 }
+                )
             )
 
             if (pauseSecondsLeft > 0) {
@@ -345,10 +373,12 @@ class NestinShieldActivity : Activity() {
                     text = "Snooze Mindful Pause for 1 hour"
                     isAllCaps = false
                     textSize = 12f
-                    setTextColor(Color.parseColor("#9CA3AF"))
+                    stateListAnimator = null
+                    elevation = 0f
+                    setTextColor(Color.parseColor("#787880"))
                     background = GradientDrawable().apply {
                         setColor(Color.TRANSPARENT)
-                        cornerRadius = 20f
+                        cornerRadius = dp(999).toFloat()
                     }
                     setOnClickListener {
                         val prefs = applicationContext.getSharedPreferences(
@@ -370,9 +400,6 @@ class NestinShieldActivity : Activity() {
                     )
                 )
             }
-        } else {
-            val spacer = View(this)
-            card.addView(spacer)
         }
 
         root.addView(

@@ -1,3 +1,4 @@
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 import 'package:uuid/uuid.dart';
@@ -10,7 +11,6 @@ import '../../../data/models/reminder.dart';
 import '../../../providers/geofence_provider.dart';
 import '../../../providers/reminder_provider.dart';
 import '../../../providers/settings_provider.dart';
-import '../../widgets/category_badge.dart';
 import '../../widgets/location_reminders_sheet.dart';
 import '../../widgets/sanctuary_roo_controls.dart';
 import '../../widgets/swipe_action_card.dart';
@@ -23,7 +23,7 @@ class RemindersListScreen extends StatefulWidget {
 }
 
 class _RemindersListScreenState extends State<RemindersListScreen> {
-  int _tabFilter = 0; // 0 = All, 1 = Pending, 2 = Completed
+  int _tabFilter = 0; // 0 = All, 1 = Pending, 2 = Done
 
   void _showReminderDialog({Reminder? existing}) {
     showModalBottomSheet<void>(
@@ -45,7 +45,9 @@ class _RemindersListScreenState extends State<RemindersListScreen> {
     } catch (_) {}
     final now = DateTime.now();
     final isEmbeddedInTab = DefaultTabController.maybeOf(context) != null;
-    final rooAccent = AppColors.rooAdaptive(context);
+    final canvasBg = AppColors.openCanvas(context);
+    final coral = AppColors.rooAdaptive(context);
+    final sage = AppColors.sageAdaptive(context);
     final scoutAccent = AppColors.scoutAdaptive(context);
 
     List<Reminder> filtered = reminderProvider.reminders;
@@ -55,158 +57,158 @@ class _RemindersListScreenState extends State<RemindersListScreen> {
       filtered = reminderProvider.completedReminders;
     }
 
+    final filters = <(int, String)>[
+      (0, l10n.tr('all')),
+      (1, l10n.tr('pending')),
+      (2, l10n.tr('done')),
+    ];
+
     return Scaffold(
       key: const Key('reminders_list_screen'),
+      backgroundColor: canvasBg,
       appBar: isEmbeddedInTab
           ? null
           : AppBar(
+              backgroundColor: canvasBg,
               title: Text(l10n.tr('roo_p5_reminders_title')),
               actions: [
                 if (geofenceProvider != null)
                   IconButton(
                     constraints:
                         const BoxConstraints(minWidth: 48, minHeight: 48),
-                    icon: const Icon(Icons.location_on_outlined, size: 22),
+                    icon: Icon(
+                      Icons.location_on_outlined,
+                      size: 21,
+                      color: scoutAccent,
+                    ),
                     tooltip: l10n.tr('roo_p5_location_triggers_tooltip'),
                     onPressed: () => LocationRemindersSheet.show(context),
                   ),
-                IconButton(
-                  constraints:
-                      const BoxConstraints(minWidth: 48, minHeight: 48),
-                  icon: const Icon(Icons.add_rounded, size: 24),
+                OpenCanvasTopAddButton(
+                  buttonKey: const Key('reminders_top_add_btn'),
                   tooltip: l10n.tr('roo_p5_new_reminder'),
                   onPressed: () => _showReminderDialog(),
                 ),
-                const SizedBox(width: 4),
+                const SizedBox(width: 6),
               ],
             ),
       body: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          // Borderless Scout Location Triggers Shortcut Pill
-          if (geofenceProvider != null)
-            Padding(
-              padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
-              child: SanctuaryCard(
-                heroAccent: AppColors.scout,
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 16,
-                  vertical: 12,
-                ),
-                onTap: () => LocationRemindersSheet.show(context),
+          // Slim unboxed hairline row for Scout Location Triggers
+          if (geofenceProvider != null) ...[
+            InkWell(
+              key: const Key('reminders_location_triggers_row'),
+              onTap: () => LocationRemindersSheet.show(context),
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(20, 10, 16, 10),
                 child: Row(
                   children: [
-                    Container(
-                      padding: const EdgeInsets.all(8),
-                      decoration: BoxDecoration(
-                        color: scoutAccent.withValues(alpha: 0.16),
-                        shape: BoxShape.circle,
-                      ),
-                      child: Icon(
-                        Icons.explore_rounded,
-                        color: scoutAccent,
-                        size: 18,
-                      ),
+                    Icon(
+                      Icons.explore_outlined,
+                      size: 16,
+                      color: scoutAccent,
                     ),
-                    const SizedBox(width: 12),
+                    const SizedBox(width: 10),
                     Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            l10n.tr('roo_p5_location_triggers_title'),
-                            style: TextStyle(
-                              fontSize: 13.5,
-                              fontWeight: FontWeight.w600,
-                              color: AppColors.textPrimary(context),
-                            ),
-                          ),
-                          const SizedBox(height: 2),
-                          Text(
-                            l10n.tr('roo_p5_location_triggers_sub', {
-                              'armed': geofenceProvider.armedCount,
-                              'places': geofenceProvider.places.length,
-                              'perm': geofenceProvider.permissionState.label,
-                            }),
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: TextStyle(
-                              fontSize: 11.5,
-                              color: AppColors.textSecondary(context),
-                              fontFeatures: const [
-                                FontFeature.tabularFigures(),
-                              ],
-                            ),
-                          ),
-                        ],
+                      child: Text(
+                        '${l10n.tr('roo_p5_location_triggers_title')} · ${l10n.tr('roo_p5_location_triggers_sub', {
+                          'armed': geofenceProvider.armedCount,
+                          'places': geofenceProvider.places.length,
+                          'perm': geofenceProvider.permissionState.label,
+                        })}',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontSize: 12,
+                          color: AppColors.textSecondary(context),
+                          fontFeatures: const [FontFeature.tabularFigures()],
+                        ),
                       ),
                     ),
                     Icon(
                       Icons.chevron_right_rounded,
-                      size: 18,
-                      color: AppColors.textSecondary(context),
+                      size: 17,
+                      color: AppColors.textMuted(context),
                     ),
                   ],
                 ),
               ),
             ),
+            const OpenCanvasHairline(indent: 20, endIndent: 20),
+          ],
 
-          // Borderless Segmented Filter Bar
+          // Flat quiet inline filter row (All · Pending · Done)
           Padding(
-            padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
-            child: SanctuarySegmentedFilterBar(
-              labels: [
-                l10n.tr('roo_p5_filter_all_count', {
-                  'count': reminderProvider.reminders.length,
-                }),
-                l10n.tr('roo_p5_filter_pending_count', {
-                  'count': reminderProvider.pendingReminders.length,
-                }),
-                l10n.tr('roo_p5_filter_done_count', {
-                  'count': reminderProvider.completedReminders.length,
-                }),
+            padding: const EdgeInsets.fromLTRB(16, 4, 16, 4),
+            child: Row(
+              children: [
+                for (var i = 0; i < filters.length; i++) ...[
+                  InkWell(
+                    key: Key('reminders_filter_${filters[i].$1}'),
+                    borderRadius: BorderRadius.circular(8),
+                    onTap: () {
+                      HapticFeedback.selectionClick();
+                      setState(() => _tabFilter = filters[i].$1);
+                    },
+                    child: ConstrainedBox(
+                      constraints: const BoxConstraints(minHeight: 40),
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 8,
+                          vertical: 10,
+                        ),
+                        child: Text(
+                          filters[i].$2,
+                          style: TextStyle(
+                            fontSize: 12.5,
+                            fontWeight: _tabFilter == filters[i].$1
+                                ? FontWeight.w600
+                                : FontWeight.w400,
+                            color: _tabFilter == filters[i].$1
+                                ? coral
+                                : AppColors.textMuted(context),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                  if (i < filters.length - 1)
+                    Text(
+                      '·',
+                      style: TextStyle(
+                        fontSize: 12,
+                        color: AppColors.textMuted(context),
+                      ),
+                    ),
+                ],
               ],
-              selectedIndex: _tabFilter,
-              onSelected: (idx) => setState(() => _tabFilter = idx),
             ),
           ),
+          const OpenCanvasHairline(),
 
           Expanded(
             child: filtered.isEmpty
-                ? _buildEmptyState(context, l10n)
-                : ListView.separated(
-                    padding: const EdgeInsets.fromLTRB(16, 6, 16, 96),
+                ? _buildEmptyState(context, l10n, sage)
+                : ListView.builder(
+                    padding: const EdgeInsets.only(bottom: 36),
                     itemCount: filtered.length,
-                    separatorBuilder: (_, _) => const SizedBox(height: 12),
                     itemBuilder: (context, index) {
                       final item = filtered[index];
-                      return _buildReminderCard(
+                      return _buildOpenReminderRow(
                         context,
                         l10n: l10n,
                         item: item,
                         provider: reminderProvider,
                         settingsProvider: settingsProvider,
                         now: now,
+                        coral: coral,
+                        sage: sage,
                       );
                     },
                   ),
           ),
         ],
-      ),
-      floatingActionButton: FloatingActionButton.extended(
-        onPressed: () => _showReminderDialog(),
-        backgroundColor: rooAccent,
-        foregroundColor: Colors.white,
-        elevation: 2,
-        shape: const StadiumBorder(),
-        icon: const Icon(Icons.add_task_rounded, color: Colors.white),
-        label: Text(
-          l10n.tr('roo_p5_new_reminder'),
-          style: const TextStyle(
-            fontSize: 13.5,
-            fontWeight: FontWeight.w600,
-            color: Colors.white,
-          ),
-        ),
       ),
     );
   }
@@ -233,7 +235,9 @@ class _RemindersListScreenState extends State<RemindersListScreen> {
     showUndoSnackBar(
       context: context,
       message: message,
-      color: item.isCompleted ? AppColors.scoutLight : AppColors.primaryLight,
+      color: item.isCompleted
+          ? AppColors.scoutLight
+          : AppColors.semanticSageLight,
       icon: item.isCompleted
           ? Icons.replay_rounded
           : (isRecurringAdvance
@@ -262,170 +266,136 @@ class _RemindersListScreenState extends State<RemindersListScreen> {
     );
   }
 
-  Widget _buildReminderCard(
+  Widget _buildOpenReminderRow(
     BuildContext context, {
     required AppLocalizations l10n,
     required Reminder item,
     required ReminderProvider provider,
     required SettingsProvider settingsProvider,
     required DateTime now,
+    required Color coral,
+    required Color sage,
   }) {
-    final isOverdue = item.isOverdue(now);
+    final isOverdue = !item.isCompleted && item.isOverdue(now);
     final isRecurringAdvance =
         !item.isCompleted && item.recurrence != ReminderRecurrence.none;
-    final rooAccent = AppColors.rooAdaptive(context);
-    final sageAccent = AppColors.primaryAdaptive(context);
-    final scoutAccent = AppColors.scoutAdaptive(context);
 
-    return SwipeActionCard(
-      key: ValueKey('reminder_swipe_${item.id}'),
-      dismissKey: ValueKey('reminder_${item.id}'),
-      swipeRightStyle: item.isCompleted
-          ? SwipeActionStyle(
-              label: l10n.tr('reopen'),
-              icon: Icons.replay_rounded,
-              color: scoutAccent,
-            )
-          : SwipeActionStyle(
-              label: isRecurringAdvance
-                  ? l10n.tr('roo_p5_next_due')
-                  : l10n.tr('complete'),
-              icon: isRecurringAdvance
-                  ? Icons.event_repeat_rounded
-                  : Icons.check_circle_rounded,
-              color: sageAccent,
-            ),
-      swipeLeftStyle: SwipeActionStyle(
-        label: l10n.tr('delete'),
-        icon: Icons.delete_outline_rounded,
-        color: rooAccent,
-      ),
-      onSwipeRight: () => _toggleReminderWithUndo(context, provider, item),
-      onSwipeLeft: () => _deleteReminderWithUndo(context, provider, item),
-      child: SanctuaryCard(
-        padding: const EdgeInsets.fromLTRB(8, 12, 8, 12),
-        onTap: () => _showReminderDialog(existing: item),
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            SanctuaryCircularCheckRing(
-              ringKey: Key('reminder_ring_${item.id}'),
-              isChecked: item.isCompleted,
-              activeColor: sageAccent,
-              semanticLabel: item.title,
-              onTap: () => provider.toggleCompletion(item.id),
-            ),
-            const SizedBox(width: 4),
-            Expanded(
-              child: Padding(
-                padding: const EdgeInsets.only(top: 4),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Wrap(
-                      spacing: 6,
-                      runSpacing: 6,
-                      crossAxisAlignment: WrapCrossAlignment.center,
-                      children: [
-                        CategoryBadge(category: item.category, compact: true),
-                        if (item.recurrence != ReminderRecurrence.none)
-                          SanctuaryDotPill(
-                            dotColor: AppColors.twillAdaptive(context),
-                            leadingIcon: Icons.repeat_rounded,
-                            label: item.recurrenceLabel(),
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 8,
-                              vertical: 3,
-                            ),
-                          ),
-                        if (isOverdue)
-                          SanctuaryDotPill(
-                            dotColor: rooAccent,
-                            label: l10n.tr('roo_p5_overdue'),
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 8,
-                              vertical: 3,
-                            ),
-                          ),
-                      ],
+    final footerParts = <String>[
+      '${item.formattedDueDate()} ${item.formattedDueTime(use24Hour: settingsProvider.use24Hour)}',
+      if (item.recurrence != ReminderRecurrence.none) item.recurrenceLabel(),
+      l10n.categoryName(item.category.type),
+      if (isOverdue) l10n.tr('roo_p5_overdue'),
+    ];
+
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        SwipeActionCard(
+          key: ValueKey('reminder_swipe_${item.id}'),
+          dismissKey: ValueKey('reminder_${item.id}'),
+          swipeRightStyle: item.isCompleted
+              ? SwipeActionStyle(
+                  label: l10n.tr('reopen'),
+                  icon: Icons.replay_rounded,
+                  color: AppColors.scoutAdaptive(context),
+                )
+              : SwipeActionStyle(
+                  label: isRecurringAdvance
+                      ? l10n.tr('roo_p5_next_due')
+                      : l10n.tr('complete'),
+                  icon: isRecurringAdvance
+                      ? Icons.event_repeat_rounded
+                      : Icons.check_rounded,
+                  color: sage,
+                ),
+          swipeLeftStyle: SwipeActionStyle(
+            label: l10n.tr('delete'),
+            icon: Icons.delete_outline_rounded,
+            color: coral,
+          ),
+          onSwipeRight: () => _toggleReminderWithUndo(context, provider, item),
+          onSwipeLeft: () => _deleteReminderWithUndo(context, provider, item),
+          child: InkWell(
+            key: Key('reminder_row_${item.id}'),
+            onTap: () => _showReminderDialog(existing: item),
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(8, 12, 20, 12),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.center,
+                children: [
+                  SanctuaryCircularCheckRing(
+                    ringKey: Key('reminder_ring_${item.id}'),
+                    isChecked: item.isCompleted,
+                    activeColor: sage,
+                    circleSize: 19,
+                    tapTargetSize: 48,
+                    semanticLabel: item.title,
+                    onTap: () => _toggleReminderWithUndo(
+                      context,
+                      provider,
+                      item,
                     ),
-                    const SizedBox(height: 6),
-                    Text(
-                      item.title,
-                      style: TextStyle(
-                        fontSize: 14,
-                        fontWeight: FontWeight.w500,
-                        decoration: item.isCompleted
-                            ? TextDecoration.lineThrough
-                            : null,
-                        color: item.isCompleted
-                            ? AppColors.textSecondary(context)
-                            : AppColors.textPrimary(context),
-                      ),
-                    ),
-                    if (item.notes.isNotEmpty) ...[
-                      const SizedBox(height: 3),
-                      Text(
-                        item.notes,
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                          fontSize: 12,
-                          color: AppColors.textSecondary(context),
-                        ),
-                      ),
-                    ],
-                    const SizedBox(height: 5),
-                    Row(
+                  ),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Icon(
-                          Icons.schedule_rounded,
-                          size: 12.5,
-                          color: isOverdue
-                              ? rooAccent
-                              : AppColors.textSecondary(context),
+                        Text(
+                          item.title,
+                          style: TextStyle(
+                            fontSize: 14,
+                            fontWeight: FontWeight.w500,
+                            decoration: item.isCompleted
+                                ? TextDecoration.lineThrough
+                                : null,
+                            color: item.isCompleted
+                                ? AppColors.textMuted(context)
+                                : AppColors.textPrimary(context),
+                          ),
                         ),
-                        const SizedBox(width: 4),
-                        Flexible(
-                          child: Text(
-                            '${item.formattedDueDate()} · ${item.formattedDueTime(use24Hour: settingsProvider.use24Hour)}',
+                        if (item.notes.isNotEmpty) ...[
+                          const SizedBox(height: 2),
+                          Text(
+                            item.notes,
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                             style: TextStyle(
-                              fontSize: 11.5,
-                              fontWeight: FontWeight.w500,
-                              color: isOverdue
-                                  ? rooAccent
-                                  : AppColors.textSecondary(context),
-                              fontFeatures: const [
-                                FontFeature.tabularFigures(),
-                              ],
+                              fontSize: 12,
+                              color: AppColors.textSecondary(context),
                             ),
+                          ),
+                        ],
+                        const SizedBox(height: 3),
+                        Text(
+                          footerParts.join(' · '),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            fontSize: 11.5,
+                            color: isOverdue
+                                ? coral
+                                : AppColors.textMuted(context),
+                            fontFeatures: const [FontFeature.tabularFigures()],
                           ),
                         ),
                       ],
                     ),
-                  ],
-                ),
+                  ),
+                ],
               ),
             ),
-            IconButton(
-              constraints: const BoxConstraints(minWidth: 44, minHeight: 44),
-              tooltip: l10n.tr('delete'),
-              icon: Icon(
-                Icons.delete_outline_rounded,
-                size: 18,
-                color: AppColors.textSecondary(context),
-              ),
-              onPressed: () => _deleteReminderWithUndo(context, provider, item),
-            ),
-          ],
+          ),
         ),
-      ),
+        const OpenCanvasHairline(indent: 56),
+      ],
     );
   }
 
-  Widget _buildEmptyState(BuildContext context, AppLocalizations l10n) {
+  Widget _buildEmptyState(
+    BuildContext context,
+    AppLocalizations l10n,
+    Color sage,
+  ) {
     return Center(
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 32),
@@ -433,15 +403,15 @@ class _RemindersListScreenState extends State<RemindersListScreen> {
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
             SizedBox(
-              width: 80,
-              height: 80,
+              width: 76,
+              height: 76,
               child: Image.asset(
                 'assets/mascots/sprites/roo/quiet_day.png',
                 fit: BoxFit.contain,
                 errorBuilder: (_, _, _) => Icon(
                   Icons.done_all_rounded,
-                  size: 46,
-                  color: AppColors.primaryAdaptive(context),
+                  size: 40,
+                  color: sage,
                 ),
               ),
             ),
@@ -449,7 +419,7 @@ class _RemindersListScreenState extends State<RemindersListScreen> {
             Text(
               l10n.tr('roo_p5_all_caught_up'),
               style: TextStyle(
-                fontSize: 16,
+                fontSize: 15.5,
                 fontWeight: FontWeight.w600,
                 color: AppColors.textPrimary(context),
               ),
@@ -562,268 +532,212 @@ class _ReminderEditorSheetState extends State<_ReminderEditorSheet> {
     Navigator.of(context).pop();
   }
 
-  InputDecoration _warmInput(
-    BuildContext context, {
-    required String label,
-    IconData? prefixIcon,
-  }) {
-    return InputDecoration(
-      labelText: label,
-      filled: true,
-      fillColor: AppColors.recessedSurface(context),
-      prefixIcon: prefixIcon != null
-          ? Icon(prefixIcon, size: 19, color: AppColors.textSecondary(context))
-          : null,
-      border: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(14),
-        borderSide: BorderSide.none,
-      ),
-      enabledBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(14),
-        borderSide: BorderSide.none,
-      ),
-      focusedBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(14),
-        borderSide: BorderSide.none,
-      ),
-      isDense: true,
-    );
-  }
-
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
-    final rooAccent = AppColors.rooAdaptive(context);
+    final coral = AppColors.rooAdaptive(context);
 
     return Container(
       padding: EdgeInsets.only(
-        bottom: MediaQuery.of(context).viewInsets.bottom + 22,
-        left: 18,
-        right: 18,
+        bottom: MediaQuery.viewInsetsOf(context).bottom + 22,
+        left: 20,
+        right: 20,
         top: 12,
       ),
       decoration: BoxDecoration(
         color: AppColors.sheetSurface(context),
         borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
       ),
-      child: SingleChildScrollView(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Center(
-              child: Container(
-                width: 38,
-                height: 4,
-                margin: const EdgeInsets.only(bottom: 10),
-                decoration: BoxDecoration(
-                  color: AppColors.scrimHandle(context),
-                  borderRadius: BorderRadius.circular(999),
-                ),
-              ),
-            ),
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                Expanded(
-                  child: Text(
-                    widget.existing == null
-                        ? l10n.tr('roo_p5_new_reminder')
-                        : l10n.tr('roo_p5_edit_reminder'),
-                    style: TextStyle(
-                      fontSize: 17,
-                      fontWeight: FontWeight.w600,
-                      color: AppColors.textPrimary(context),
-                    ),
+      child: SafeArea(
+        top: false,
+        child: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Center(
+                child: Container(
+                  width: 36,
+                  height: 4,
+                  margin: const EdgeInsets.only(bottom: 10),
+                  decoration: BoxDecoration(
+                    color: AppColors.scrimHandle(context),
+                    borderRadius: BorderRadius.circular(999),
                   ),
                 ),
-                IconButton(
-                  constraints:
-                      const BoxConstraints(minWidth: 48, minHeight: 48),
-                  icon: const Icon(Icons.close_rounded),
-                  onPressed: () => Navigator.of(context).pop(),
-                ),
-              ],
-            ),
-            const SizedBox(height: 10),
-            TextField(
-              controller: _titleController,
-              autofocus: true,
-              style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w500),
-              decoration: _warmInput(
-                context,
-                label: l10n.tr('roo_p5_reminder_title_field'),
-                prefixIcon: Icons.notifications_none_rounded,
               ),
-            ),
-            const SizedBox(height: 10),
-            TextField(
-              controller: _notesController,
-              style: const TextStyle(fontSize: 13.5),
-              decoration: _warmInput(
-                context,
-                label: l10n.tr('roo_p5_alarm_notes_field'),
-                prefixIcon: Icons.notes_rounded,
-              ),
-            ),
-            const SizedBox(height: 12),
-
-            // Borderless Date & Time Pickers
-            Row(
-              children: [
-                Expanded(
-                  child: FilledButton.icon(
-                    onPressed: _pickDate,
-                    icon: Icon(
-                      Icons.calendar_today_rounded,
-                      size: 15,
-                      color: rooAccent,
-                    ),
-                    label: Text(
-                      l10n.formatDate(_dueDate, 'EEE, MMM d'),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
+              Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      widget.existing == null
+                          ? l10n.tr('roo_p5_new_reminder')
+                          : l10n.tr('roo_p5_edit_reminder'),
                       style: TextStyle(
-                        fontSize: 12.5,
-                        fontWeight: FontWeight.w500,
+                        fontSize: 17,
+                        fontWeight: FontWeight.w600,
                         color: AppColors.textPrimary(context),
                       ),
                     ),
-                    style: FilledButton.styleFrom(
-                      backgroundColor: AppColors.recessedSurface(context),
-                      elevation: 0,
-                      minimumSize: const Size(48, 44),
-                      shape: const StadiumBorder(),
-                    ),
                   ),
-                ),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: FilledButton.icon(
-                    onPressed: _pickTime,
-                    icon: Icon(
-                      Icons.schedule_rounded,
-                      size: 15,
-                      color: rooAccent,
+                  TextButton(
+                    onPressed: _save,
+                    style: TextButton.styleFrom(
+                      foregroundColor: coral,
+                      minimumSize: const Size(48, 44),
                     ),
-                    label: Text(
-                      '${_dueTime.hour.toString().padLeft(2, '0')}:${_dueTime.minute.toString().padLeft(2, '0')}',
+                    child: Text(
+                      l10n.tr('save'),
                       style: TextStyle(
-                        fontSize: 12.5,
-                        fontWeight: FontWeight.w500,
-                        color: AppColors.textPrimary(context),
-                        fontFeatures: const [FontFeature.tabularFigures()],
+                        fontSize: 14,
+                        fontWeight: FontWeight.w600,
+                        color: coral,
                       ),
                     ),
-                    style: FilledButton.styleFrom(
-                      backgroundColor: AppColors.recessedSurface(context),
-                      elevation: 0,
-                      minimumSize: const Size(48, 44),
-                      shape: const StadiumBorder(),
-                    ),
                   ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 12),
-
-            DropdownButtonFormField<ReminderRecurrence>(
-              isExpanded: true,
-              initialValue: _recurrence,
-              decoration: _warmInput(
-                context,
-                label: l10n.tr('roo_p5_repeat_freq_field'),
-                prefixIcon: Icons.repeat_rounded,
+                ],
               ),
-              items: [
-                DropdownMenuItem(
-                  value: ReminderRecurrence.none,
-                  child: Text(l10n.tr('roo_p5_rep_none')),
+              const SizedBox(height: 8),
+              TextField(
+                controller: _titleController,
+                autofocus: widget.existing == null,
+                style: const TextStyle(
+                  fontSize: 14,
+                  fontWeight: FontWeight.w500,
                 ),
-                DropdownMenuItem(
-                  value: ReminderRecurrence.daily,
-                  child: Text(l10n.tr('roo_p5_rep_daily')),
+                decoration: InputDecoration(
+                  labelText: l10n.tr('roo_p5_reminder_what_field'),
                 ),
-                DropdownMenuItem(
-                  value: ReminderRecurrence.weekdays,
-                  child: Text(l10n.tr('roo_p5_rep_weekdays')),
+              ),
+              const SizedBox(height: 10),
+              TextField(
+                controller: _notesController,
+                style: const TextStyle(fontSize: 13.5),
+                decoration: InputDecoration(
+                  labelText: l10n.tr('roo_p5_task_notes_field'),
                 ),
-                DropdownMenuItem(
-                  value: ReminderRecurrence.weekly,
-                  child: Text(l10n.tr('roo_p5_rep_weekly')),
-                ),
-                DropdownMenuItem(
-                  value: ReminderRecurrence.monthly,
-                  child: Text(l10n.tr('roo_p5_rep_monthly')),
-                ),
-              ],
-              onChanged: (val) {
-                if (val != null) setState(() => _recurrence = val);
-              },
-            ),
-            const SizedBox(height: 12),
-
-            SingleChildScrollView(
-              scrollDirection: Axis.horizontal,
-              child: Row(
-                children: AlarmCategory.predefined.map((cat) {
-                  final isSelected = _category.type == cat.type;
-                  return Padding(
-                    padding: const EdgeInsets.only(right: 6),
-                    child: ChoiceChip(
-                      selected: isSelected,
-                      showCheckmark: false,
+              ),
+              const SizedBox(height: 12),
+              Row(
+                children: [
+                  Expanded(
+                    child: OutlinedButton.icon(
+                      onPressed: _pickDate,
+                      icon: Icon(
+                        Icons.calendar_today_rounded,
+                        size: 14,
+                        color: coral,
+                      ),
                       label: Text(
-                        l10n.categoryName(cat.type),
+                        l10n.formatDate(_dueDate, 'EEE, MMM d'),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
                         style: TextStyle(
-                          fontSize: 12,
-                          fontWeight:
-                              isSelected ? FontWeight.w600 : FontWeight.w400,
-                          color: isSelected
-                              ? Colors.white
-                              : AppColors.textPrimary(context),
+                          fontSize: 12.5,
+                          color: AppColors.textPrimary(context),
                         ),
                       ),
-                      backgroundColor: AppColors.recessedSurface(context),
-                      selectedColor: cat.color,
-                      side: BorderSide.none,
-                      shape: const StadiumBorder(),
-                      avatar: Icon(
-                        cat.icon,
-                        size: 14,
-                        color: isSelected ? Colors.white : cat.color,
+                      style: OutlinedButton.styleFrom(
+                        side: BorderSide(
+                          color: AppColors.hairline(context),
+                          width: 0.5,
+                        ),
+                        minimumSize: const Size(48, 42),
+                        shape: const StadiumBorder(),
                       ),
-                      onSelected: (selected) {
-                        if (selected) setState(() => _category = cat);
-                      },
                     ),
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: OutlinedButton.icon(
+                      onPressed: _pickTime,
+                      icon: Icon(
+                        Icons.schedule_rounded,
+                        size: 14,
+                        color: coral,
+                      ),
+                      label: Text(
+                        _dueTime.format(context),
+                        style: TextStyle(
+                          fontSize: 12.5,
+                          color: AppColors.textPrimary(context),
+                          fontFeatures: const [FontFeature.tabularFigures()],
+                        ),
+                      ),
+                      style: OutlinedButton.styleFrom(
+                        side: BorderSide(
+                          color: AppColors.hairline(context),
+                          width: 0.5,
+                        ),
+                        minimumSize: const Size(48, 42),
+                        shape: const StadiumBorder(),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 12),
+              Wrap(
+                spacing: 6,
+                runSpacing: 6,
+                children: ReminderRecurrence.values.map((rec) {
+                  final sel = _recurrence == rec;
+                  final label = switch (rec) {
+                    ReminderRecurrence.none => l10n.tr('once'),
+                    ReminderRecurrence.daily => l10n.tr('departure_rec_daily'),
+                    ReminderRecurrence.weekdays =>
+                      l10n.tr('roo_preset_weekdays'),
+                    ReminderRecurrence.weekly => l10n.tr('weekly'),
+                    ReminderRecurrence.monthly => l10n.tr('monthly'),
+                  };
+                  return ChoiceChip(
+                    selected: sel,
+                    showCheckmark: false,
+                    label: Text(
+                      label,
+                      style: TextStyle(
+                        fontSize: 11.5,
+                        fontWeight: sel ? FontWeight.w600 : FontWeight.w400,
+                        color:
+                            sel ? Colors.white : AppColors.textPrimary(context),
+                      ),
+                    ),
+                    backgroundColor: AppColors.inactiveIconFill(context),
+                    selectedColor: coral,
+                    side: BorderSide.none,
+                    shape: const StadiumBorder(),
+                    onSelected: (_) => setState(() => _recurrence = rec),
                   );
                 }).toList(),
               ),
-            ),
-            const SizedBox(height: 20),
-
-            SizedBox(
-              height: 50,
-              child: FilledButton(
-                onPressed: _save,
-                style: FilledButton.styleFrom(
-                  backgroundColor: rooAccent,
-                  foregroundColor: Colors.white,
-                  elevation: 0,
-                  shape: const StadiumBorder(),
-                ),
-                child: Text(
-                  l10n.tr('roo_p5_save_reminder'),
-                  style: const TextStyle(
-                    fontSize: 14.5,
-                    fontWeight: FontWeight.w600,
-                    color: Colors.white,
-                  ),
-                ),
+              const SizedBox(height: 10),
+              Wrap(
+                spacing: 6,
+                runSpacing: 6,
+                children: AlarmCategory.predefined.map((cat) {
+                  final sel = _category.type == cat.type;
+                  return ChoiceChip(
+                    selected: sel,
+                    showCheckmark: false,
+                    label: Text(
+                      l10n.categoryName(cat.type),
+                      style: TextStyle(
+                        fontSize: 11.5,
+                        fontWeight: sel ? FontWeight.w600 : FontWeight.w400,
+                        color:
+                            sel ? Colors.white : AppColors.textPrimary(context),
+                      ),
+                    ),
+                    backgroundColor: AppColors.inactiveIconFill(context),
+                    selectedColor: coral,
+                    side: BorderSide.none,
+                    shape: const StadiumBorder(),
+                    onSelected: (_) => setState(() => _category = cat),
+                  );
+                }).toList(),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );

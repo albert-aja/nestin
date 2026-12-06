@@ -17,8 +17,7 @@ enum AmbientSoundType {
 }
 
 extension AmbientSoundTypeExtension on AmbientSoundType {
-  String get label {
-    final l10n = AppLocalizations.current;
+  String localizedLabel(AppLocalizations l10n) {
     switch (this) {
       case AmbientSoundType.none:
         return l10n.tr('seren_sound_none_label');
@@ -30,6 +29,8 @@ extension AmbientSoundTypeExtension on AmbientSoundType {
         return l10n.tr('seren_sound_forest_title');
     }
   }
+
+  String get label => localizedLabel(AppLocalizations.current);
 
   String get description {
     final l10n = AppLocalizations.current;

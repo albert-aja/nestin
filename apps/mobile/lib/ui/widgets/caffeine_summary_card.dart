@@ -7,6 +7,7 @@ import '../../domain/sleep/caffeine_calculator.dart';
 import '../../providers/alarm_provider.dart';
 import '../../providers/caffeine_provider.dart';
 import '../../providers/sleep_wellness_provider.dart';
+import '../screens/seren/seren_caffeine_screen.dart';
 import 'caffeine_tracker_sheet.dart';
 
 /// Compact Seren Wellness card surfacing today's caffeine load, projected residual
@@ -317,27 +318,40 @@ class CaffeineBedtimeBanner extends StatelessWidget {
     final bedHm =
         '${targetBedtime.hour.toString().padLeft(2, '0')}:${targetBedtime.minute.toString().padLeft(2, '0')}';
 
+    final useWarmTerracotta = impact == CaffeineSleepImpact.elevated ||
+        impact == CaffeineSleepImpact.moderate;
+    final tintColor = useWarmTerracotta
+        ? AppColors.serenTerracottaAdaptive(context)
+        : AppColors.adaptive(
+            context,
+            dark: AppColors.semanticSageLight,
+            light: AppColors.semanticSage,
+          );
+
     return Material(
       color: Colors.transparent,
       child: InkWell(
-        onTap: () => CaffeineTrackerSheet.show(context),
-        borderRadius: BorderRadius.circular(14),
+        onTap: () => Navigator.of(context).push(
+          MaterialPageRoute<void>(
+            builder: (_) => const SerenCaffeineScreen(),
+          ),
+        ),
+        borderRadius: BorderRadius.circular(16),
         child: Container(
           padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
           decoration: BoxDecoration(
-            color: AppColors.elevatedSurface(context),
-            borderRadius: BorderRadius.circular(14),
-            border: Border.all(color: color.withValues(alpha: 0.45)),
+            color: tintColor.withValues(alpha: AppColors.isDark(context) ? 0.16 : 0.11),
+            borderRadius: BorderRadius.circular(16),
           ),
           child: Row(
             children: [
               Container(
                 padding: const EdgeInsets.all(8),
                 decoration: BoxDecoration(
-                  color: color.withValues(alpha: 0.14),
+                  color: tintColor.withValues(alpha: 0.16),
                   borderRadius: BorderRadius.circular(10),
                 ),
-                child: Icon(Icons.coffee_rounded, size: 18, color: color),
+                child: Icon(Icons.coffee_rounded, size: 18, color: tintColor),
               ),
               const SizedBox(width: 10),
               Expanded(

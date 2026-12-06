@@ -759,23 +759,20 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      // Verify Roo Digital Discipline 5 tabs (no Phone Modes in Roo)
-      expect(find.text('Ringkasan'), findsOneWidget);
-      expect(find.text('Puasa Aplikasi'), findsOneWidget);
-      expect(find.text('Kunci Fokus'), findsOneWidget);
-      expect(find.text('Batas Penggunaan'), findsOneWidget);
-      expect(find.text('Penggunaan Aplikasi'), findsAtLeastNWidgets(1));
+      // Verify Roo Digital Discipline 3 Open-Canvas tabs (Hari Ini | Batas | Kunci)
+      expect(find.text('Hari Ini'), findsOneWidget);
+      expect(find.text('Batas'), findsOneWidget);
+      expect(find.text('Kunci'), findsOneWidget);
       expect(find.text('Mode Ponsel'), findsNothing);
 
-      // Navigate to App Fast tab
-      await tester.tap(find.text('Puasa Aplikasi'));
-      await tester.pumpAndSettle();
-      expect(find.text('Komitmen Puasa Aplikasi'), findsOneWidget);
-
-      // Open Focus Lock tab and verify Focus Lock controls
-      await tester.tap(find.text('Kunci Fokus'));
+      // Navigate to Kunci -> Fokus & Puasa Aplikasi
+      await tester.tap(find.text('Kunci'));
       await tester.pumpAndSettle();
       expect(find.text('Kunci Fokus & Sinkron Pomodoro Roo'), findsOneWidget);
+
+      await tester.tap(find.byKey(const Key('locks_subtab_app_fast')));
+      await tester.pumpAndSettle();
+      expect(find.text('Komitmen Puasa Aplikasi'), findsOneWidget);
 
       // Verify Scout Phone Modes lives separately under Scout
       await tester.pumpWidget(
@@ -884,8 +881,9 @@ void main() {
       await tester.tap(find.text('Show Intervention'));
       await tester.pumpAndSettle();
       expect(find.textContaining('Break Time'), findsOneWidget);
-      expect(find.text('Tetap Fokus di Nestin'), findsOneWidget);
-      expect(find.text('Lanjutkan (5 mnt)'), findsOneWidget);
+      expect(find.text('Kembali Fokus'), findsOneWidget);
+      expect(find.text('Ke Layar Utama'), findsOneWidget);
+      expect(find.text('Jeda 5 mnt'), findsOneWidget);
 
       dc.dispose();
     });

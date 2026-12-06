@@ -15,6 +15,7 @@ class DeviceSystemState {
   final bool hasOverlayPermission;
   final bool hasAccessibilityService;
   final bool hasExactAlarm;
+  final bool canUseFullScreenIntent;
   final bool hasNotifications;
   final bool isBatteryOptimizationExempt;
   final bool hasFamilyControlsEntitlement;
@@ -29,6 +30,7 @@ class DeviceSystemState {
     this.hasOverlayPermission = false,
     this.hasAccessibilityService = false,
     this.hasExactAlarm = false,
+    this.canUseFullScreenIntent = true,
     this.hasNotifications = true,
     this.isBatteryOptimizationExempt = false,
     this.hasFamilyControlsEntitlement = false,
@@ -53,6 +55,7 @@ abstract class DeviceControlServiceInterface {
     List<Map<String, dynamic>> policies, {
     DateTime? focusExpiresAt,
   });
+  Future<bool> syncUsageLimitRules(List<Map<String, dynamic>> rules);
   Future<bool> syncMindfulAppPauseConfig(Map<String, dynamic> config);
   Future<Map<String, dynamic>> consumeMindfulPauseNativeEvents();
   Future<String?> getCurrentForegroundApp();
@@ -123,6 +126,8 @@ class NativeDeviceControlService implements DeviceControlServiceInterface {
           hasAccessibilityService:
               raw['hasAccessibilityService'] as bool? ?? false,
           hasExactAlarm: raw['hasExactAlarm'] as bool? ?? false,
+          canUseFullScreenIntent:
+              raw['canUseFullScreenIntent'] as bool? ?? true,
           hasNotifications: raw['hasNotifications'] as bool? ?? false,
           isBatteryOptimizationExempt:
               raw['isBatteryOptimizationExempt'] as bool? ?? false,
@@ -425,6 +430,19 @@ class NativeDeviceControlService implements DeviceControlServiceInterface {
   }
 
   @override
+  Future<bool> syncUsageLimitRules(List<Map<String, dynamic>> rules) async {
+    try {
+      final ok = await _channel.invokeMethod<bool>(
+        'syncUsageLimitRules',
+        {'rules': rules},
+      );
+      return ok ?? false;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  @override
   Future<bool> syncMindfulAppPauseConfig(Map<String, dynamic> config) async {
     try {
       final ok = await _channel.invokeMethod<bool>(
@@ -510,6 +528,8 @@ class NativeDeviceControlService implements DeviceControlServiceInterface {
     final hasOverlay = map['hasOverlayPermission'] as bool? ?? false;
     final hasAccessibility = map['hasAccessibilityService'] as bool? ?? false;
     final hasExactAlarm = map['hasExactAlarm'] as bool? ?? false;
+    final canUseFullScreenIntent =
+        map['canUseFullScreenIntent'] as bool? ?? true;
     final hasNotifications = map['hasNotifications'] as bool? ?? false;
     final hasLocation = map['hasLocation'] as bool? ?? false;
     final hasBackgroundLocation =
@@ -672,6 +692,20 @@ class NativeDeviceControlService implements DeviceControlServiceInterface {
           enableInstructions:
               'Open Alarms & Reminders settings -> Allow setting alarms and reminders.',
           affectsFeatures: const ['Roo Alarms', 'Dose Medication', 'Phone Mode Schedules'],
+          lastCheckedAt: now,
+        ),
+        PermissionEntry(
+          kind: NestinPermissionKind.fullScreenIntent,
+          title: 'Full-Screen Lock-Screen Alerts',
+          tier: PermissionRequirementTier.required,
+          status: canUseFullScreenIntent
+              ? PermissionStatus.granted
+              : PermissionStatus.denied,
+          rationale:
+              'Required on Android 14+ so ringing alarms and countdown timers wake over the lock screen.',
+          enableInstructions:
+              'Open Manage Full Screen Intents -> Allow full screen notifications for Nestin.',
+          affectsFeatures: const ['Lock-Screen Alarms', 'Full-Screen Timer Alerts'],
           lastCheckedAt: now,
         ),
         PermissionEntry(
@@ -851,6 +885,7 @@ class MockDeviceControlService implements DeviceControlServiceInterface {
   List<InstalledAppInfo> mockInstalledApps;
   String? mockForegroundPackage;
   List<Map<String, dynamic>> lastSyncedPolicies = [];
+  List<Map<String, dynamic>> lastSyncedUsageLimitRules = [];
   DateTime? lastSyncedFocusExpiresAt;
   Map<String, dynamic> lastSyncedMindfulPauseConfig = {};
   Map<String, dynamic> mockPendingMindfulPauseNativeEvents = {};
@@ -1023,6 +1058,18 @@ class MockDeviceControlService implements DeviceControlServiceInterface {
           enableInstructions: 'Allow exact alarms in OS Settings.',
           lastCheckedAt: now,
         ),
+        if (isAndroid)
+          PermissionEntry(
+            kind: NestinPermissionKind.fullScreenIntent,
+            title: 'Full-Screen Lock-Screen Alerts',
+            tier: PermissionRequirementTier.required,
+            status: systemState.canUseFullScreenIntent
+                ? PermissionStatus.granted
+                : PermissionStatus.denied,
+            rationale: 'Required on Android 14+ for lock-screen alarms.',
+            enableInstructions: 'Allow full-screen notifications in OS Settings.',
+            lastCheckedAt: now,
+          ),
         PermissionEntry(
           kind: NestinPermissionKind.usageStats,
           title: 'Usage Access',
@@ -1435,6 +1482,13 @@ class MockDeviceControlService implements DeviceControlServiceInterface {
     lastSyncedPolicies = policies;
     lastSyncedFocusExpiresAt = focusExpiresAt;
     actionLog.add('syncRestrictionPolicy:${policies.length}');
+    return true;
+  }
+
+  @override
+  Future<bool> syncUsageLimitRules(List<Map<String, dynamic>> rules) async {
+    lastSyncedUsageLimitRules = rules;
+    actionLog.add('syncUsageLimitRules:${rules.length}');
     return true;
   }
 

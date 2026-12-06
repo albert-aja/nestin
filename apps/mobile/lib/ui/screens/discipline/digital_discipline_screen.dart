@@ -1,35 +1,35 @@
-import 'package:material_ui/material_ui.dart';
 import 'package:intl/intl.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
 import '../../../core/l10n/app_localizations.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../data/models/app_restriction.dart';
-import '../../../data/models/device_capability.dart';
 import '../../../data/models/digital_wellbeing.dart';
 import '../../../providers/device_control_provider.dart';
+import '../../widgets/sanctuary_roo_controls.dart';
 import '../../widgets/skeleton_shimmer.dart';
+import '../../widgets/swipe_action_card.dart';
 import '../settings/permission_center_screen.dart';
 import 'wellbeing_app_fast_tab.dart';
 import 'wellbeing_app_picker_sheet.dart';
 import 'wellbeing_focus_lock_tab.dart';
 import 'wellbeing_intervention_dialog.dart';
 
-/// Roo -> Time, Planning & Habits -> Digital Discipline & App Control.
+/// Roo -> Open-Canvas Digital Discipline (`Today` | `Limits` | `Locks`).
 ///
-/// Product-owned by Roo across five focused tabs:
-/// 0. Overview (Dashboard: screen time, top apps, active fasts/focus, allowances, insights)
-/// 1. App Fast (Long-term avoidance commitments)
-/// 2. Focus Lock (Temporary restrictions synced with Roo Pomodoro)
-/// 3. Usage Limits (Daily / weekday / weekend app allowances & graduated guards)
-/// 4. Application Usage (Daily usage telemetry, honest device boundaries & audit logs)
+/// Cardless continuous neutral canvas (`#FFFFFF` Light / `#101012` Dark) with
+/// `0.5dp` hairlines, ultra-thin `3dp` animated usage bars, single top-right
+/// coral `+` icon button, and quiet honest status indicators.
 class DigitalDisciplineScreen extends StatefulWidget {
   final int initialTab;
+  final int initialLocksSubTab;
   final bool embedded;
 
   const DigitalDisciplineScreen({
     super.key,
     this.initialTab = 0,
+    this.initialLocksSubTab = 0,
     this.embedded = false,
   });
 
@@ -38,117 +38,113 @@ class DigitalDisciplineScreen extends StatefulWidget {
       _DigitalDisciplineScreenState();
 }
 
-class _DigitalDisciplineScreenState extends State<DigitalDisciplineScreen>
-    with SingleTickerProviderStateMixin {
-  late TabController _tabController;
+class _DigitalDisciplineScreenState extends State<DigitalDisciplineScreen> {
+  late int _tabIndex;
+  late int _locksSubIndex; // 0 = Focus Lock, 1 = App Fast
+
+  int _resolveTabIndex(int raw) {
+    if (raw <= 0) return 0; // Today
+    if (raw == 1 || raw == 3) return 1; // Limits (including legacy tab 3)
+    if (raw == 2) return 2; // Locks
+    return 0;
+  }
 
   @override
   void initState() {
     super.initState();
-    _tabController = TabController(
-      length: 5,
-      vsync: this,
-      initialIndex: widget.initialTab.clamp(0, 4),
-    );
+    _tabIndex = _resolveTabIndex(widget.initialTab);
+    _locksSubIndex = widget.initialLocksSubTab.clamp(0, 1);
   }
 
   @override
   void didUpdateWidget(covariant DigitalDisciplineScreen oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.initialTab != widget.initialTab) {
-      final target = widget.initialTab.clamp(0, 4);
-      if (_tabController.index != target) {
-        _tabController.animateTo(target);
-      }
+      _tabIndex = _resolveTabIndex(widget.initialTab);
     }
-  }
-
-  @override
-  void dispose() {
-    _tabController.dispose();
-    super.dispose();
+    if (oldWidget.initialLocksSubTab != widget.initialLocksSubTab) {
+      _locksSubIndex = widget.initialLocksSubTab.clamp(0, 1);
+    }
   }
 
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
     final provider = context.watch<DeviceControlProvider>();
+    final canvas = AppColors.openCanvas(context);
 
-    final tabBar = TabBar(
-      controller: _tabController,
-      isScrollable: true,
-      tabAlignment: TabAlignment.start,
-      tabs: [
-        Tab(text: l10n.tr('overview')),
-        Tab(text: l10n.tr('app_fast')),
-        Tab(text: l10n.tr('focus_lock')),
-        Tab(text: l10n.tr('usage_limits')),
-        Tab(text: l10n.tr('application_usage')),
+    final tabBar = OpenCanvasUnderlineTabBar(
+      labels: [
+        l10n.tr('today'),
+        l10n.tr('roo_discipline_tab_limits'),
+        l10n.tr('roo_discipline_tab_locks'),
       ],
+      selectedIndex: _tabIndex,
+      onSelected: (idx) => setState(() => _tabIndex = idx),
     );
 
-    final tabViews = TabBarView(
-      controller: _tabController,
-      children: [
-        _buildOverviewTab(context, provider),
-        const WellbeingAppFastTab(),
-        const WellbeingFocusLockTab(),
-        _buildUsageLimitsTab(context, provider),
-        _buildApplicationUsageTab(context, provider),
-      ],
+    final bodyContent = AnimatedSwitcher(
+      duration: const Duration(milliseconds: 180),
+      child: switch (_tabIndex) {
+        0 => KeyedSubtree(
+            key: const ValueKey('discipline_today'),
+            child: _buildTodayTab(context, provider),
+          ),
+        1 => KeyedSubtree(
+            key: const ValueKey('discipline_limits'),
+            child: _buildLimitsTab(context, provider),
+          ),
+        _ => KeyedSubtree(
+            key: const ValueKey('discipline_locks'),
+            child: _buildLocksTab(context, provider),
+          ),
+      },
     );
 
     if (widget.embedded) {
-      return Column(
-        children: [
-          Material(
-            color: AppColors.cardSurface(context),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 10, 8, 2),
-                  child: Row(
-                    children: [
-                      const Icon(
-                        Icons.shield_moon_rounded,
-                        color: AppColors.primary,
-                        size: 20,
+      return ColoredBox(
+        color: canvas,
+        child: Column(
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(20, 8, 8, 4),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      l10n.tr('digital_discipline_title'),
+                      style: TextStyle(
+                        fontSize: 16,
+                        fontWeight: FontWeight.w600,
+                        color: AppColors.textPrimary(context),
                       ),
-                      const SizedBox(width: 8),
-                      Expanded(
-                        child: Text(
-                          l10n.tr('roo_digital_discipline'),
-                          style: const TextStyle(
-                            fontSize: 14,
-                            fontWeight: FontWeight.w800,
-                          ),
-                          overflow: TextOverflow.ellipsis,
-                        ),
-                      ),
-                      ..._buildActionButtons(context, provider),
-                    ],
+                      overflow: TextOverflow.ellipsis,
+                    ),
                   ),
-                ),
-                tabBar,
-              ],
+                  ..._buildActionButtons(context, provider),
+                ],
+              ),
             ),
-          ),
-          Expanded(child: tabViews),
-        ],
+            tabBar,
+            Expanded(child: bodyContent),
+          ],
+        ),
       );
     }
 
     return Scaffold(
+      backgroundColor: canvas,
       appBar: AppBar(
-        title: Text(
-          l10n.tr('roo_digital_discipline'),
-          style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800),
-        ),
+        backgroundColor: canvas,
+        surfaceTintColor: Colors.transparent,
+        title: Text(l10n.tr('digital_discipline_title')),
         actions: _buildActionButtons(context, provider),
-        bottom: tabBar,
+        bottom: PreferredSize(
+          preferredSize: const Size.fromHeight(44),
+          child: tabBar,
+        ),
       ),
-      body: tabViews,
+      body: bodyContent,
     );
   }
 
@@ -157,10 +153,13 @@ class _DigitalDisciplineScreenState extends State<DigitalDisciplineScreen>
     DeviceControlProvider provider,
   ) {
     final l10n = context.l10n;
+    final showTopAdd =
+        _tabIndex == 1 || (_tabIndex == 2 && _locksSubIndex == 1);
+
     return [
       IconButton(
         tooltip: l10n.tr('permission_center'),
-        icon: const Icon(Icons.verified_user_outlined),
+        icon: const Icon(Icons.verified_user_outlined, size: 20),
         onPressed: () {
           Navigator.of(context).push(
             MaterialPageRoute(
@@ -173,488 +172,382 @@ class _DigitalDisciplineScreenState extends State<DigitalDisciplineScreen>
         tooltip: l10n.tr('refresh_usage_device_check'),
         icon: provider.isRefreshing
             ? const SizedBox(
-                width: 18,
-                height: 18,
-                child: CircularProgressIndicator(strokeWidth: 2),
+                width: 16,
+                height: 16,
+                child: CircularProgressIndicator(strokeWidth: 1.8),
               )
-            : const Icon(Icons.refresh_rounded),
+            : const Icon(Icons.refresh_rounded, size: 20),
         onPressed: provider.isRefreshing ? null : () => provider.refreshAll(),
       ),
+      if (showTopAdd)
+        OpenCanvasTopAddButton(
+          key: const Key('discipline_top_add_btn'),
+          tooltip: _tabIndex == 1
+              ? l10n.tr('add_usage_limit_app')
+              : l10n.tr('new_fast'),
+          onPressed: () {
+            if (_tabIndex == 1) {
+              _showRuleEditor(context, provider);
+            } else {
+              WellbeingAppFastTab.showCommitmentEditor(context, provider);
+            }
+          },
+        ),
     ];
   }
 
   // ---------------------------------------------------------------------------
-  // Tab 0: Overview Dashboard
+  // Tab 0: Today (Bare Open Canvas — Zero Boxes)
   // ---------------------------------------------------------------------------
 
-  Widget _buildOverviewTab(
+  Widget _buildTodayTab(
     BuildContext context,
     DeviceControlProvider provider,
   ) {
     if (provider.isRefreshing) {
       return const SkeletonCardList(
-        itemCount: 4,
-        lineCount: 3,
-        showTrailingPill: true,
+        itemCount: 3,
+        lineCount: 2,
+        showTrailingPill: false,
       );
     }
+
     final l10n = context.l10n;
     final now = DateTime.now();
     final snapshot = provider.usageSnapshot;
-    final activeFasts = provider.appFastByStatus(AppFastStatus.active, now: now);
-    final completedFasts =
-        provider.appFastByStatus(AppFastStatus.completed, now: now);
+    final activeFasts =
+        provider.appFastByStatus(AppFastStatus.active, now: now);
     final activeSession = provider.activeFocusSession;
+    final focusCfg = provider.focusLockConfig;
     final enabledRules = provider.appRules.where((r) => r.isEnabled).toList();
     final sortedUsage = [...snapshot.records]
       ..sort((a, b) => b.usedMinutesToday.compareTo(a.usedMinutesToday));
+    final nonZeroUsage =
+        sortedUsage.where((r) => r.usedMinutesToday > 0).toList();
 
-    var overLimitCount = 0;
-    for (final rule in enabledRules) {
-      final used =
-          snapshot.recordForPackage(rule.packageName)?.usedMinutesToday ?? 0;
-      if (used >= rule.effectiveLimitMinutesFor(now)) {
-        overLimitCount++;
-      }
+    final coral = AppColors.rooAdaptive(context);
+    final sage = AppColors.sageAdaptive(context);
+    final segmentPalette = <Color>[
+      coral,
+      AppColors.twillAdaptive(context),
+      AppColors.scoutAdaptive(context),
+    ];
+
+    String? activeLockSummary;
+    int targetLocksSubTab = 0;
+    if (activeSession != null) {
+      activeLockSummary = l10n.tr('roo_focus_lock_active_count', {
+        'count': activeSession.restrictedPackages.length,
+        'mode': activeSession.enforcementMode.label,
+      });
+      targetLocksSubTab = 0;
+    } else if (focusCfg.enabled && focusCfg.restrictedPackages.isNotEmpty) {
+      activeLockSummary = l10n.tr('roo_focus_lock_armed_count', {
+        'count': focusCfg.restrictedPackages.length,
+      });
+      targetLocksSubTab = 0;
+    } else if (activeFasts.isNotEmpty) {
+      final firstFast = activeFasts.first;
+      activeLockSummary = '${l10n.tr('app_fast')} · ${firstFast.title}';
+      targetLocksSubTab = 1;
     }
 
-    final todayStart = DateTime(now.year, now.month, now.day);
-    final interventionsToday = provider.interventionLogs
-        .where((l) => !l.timestamp.isBefore(todayStart))
-        .length;
+    final legendText = nonZeroUsage.isEmpty
+        ? l10n.tr('no_app_usage_recorded')
+        : nonZeroUsage
+            .take(3)
+            .map((r) => '${r.appName} ${_formatMinutes(r.usedMinutesToday)}')
+            .join(' · ');
 
     return ListView(
-      padding: const EdgeInsets.all(16),
+      padding: const EdgeInsets.fromLTRB(20, 20, 20, 36),
       children: [
-        // Dashboard intro + top metrics
-        Container(
-          padding: const EdgeInsets.all(16),
-          decoration: BoxDecoration(
-            color: AppColors.cardSurface(context),
-            borderRadius: BorderRadius.circular(18),
-            border: Border.all(
-              color: AppColors.primary.withValues(alpha: 0.28),
-            ),
-          ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                children: [
-                  const Icon(
-                    Icons.dashboard_rounded,
-                    color: AppColors.primary,
-                    size: 20,
-                  ),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child: Text(
-                      l10n.tr('digital_discipline_title'),
-                      style: const TextStyle(
-                        fontSize: 16,
-                        fontWeight: FontWeight.w800,
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 4),
-              Text(
-                l10n.tr('discipline_overview_subtitle'),
-                style: TextStyle(
-                  fontSize: 12.5,
-                  color: AppColors.textSecondary(context),
-                ),
-              ),
-              const SizedBox(height: 14),
-              Row(
-                children: [
-                  _buildMetricTile(
-                    context,
-                    label: l10n.tr('daily_screen_time'),
-                    value: _formatMinutes(snapshot.totalTrackedMinutes),
-                    color: AppColors.primary,
-                  ),
-                  const SizedBox(width: 10),
-                  _buildMetricTile(
-                    context,
-                    label: l10n.tr('active_app_fasts'),
-                    value: '${activeFasts.length}',
-                    color: AppColors.accent,
-                  ),
-                  const SizedBox(width: 10),
-                  _buildMetricTile(
-                    context,
-                    label: l10n.tr('active_guards'),
-                    value: '${enabledRules.length}',
-                    color: AppColors.info,
-                  ),
-                ],
-              ),
-            ],
-          ),
-        ),
-        const SizedBox(height: 12),
-
         if (!snapshot.permissionGranted) ...[
-          _buildUsagePermissionBanner(context, snapshot),
-          const SizedBox(height: 12),
+          _buildSlimUsagePermissionRow(context),
+          const OpenCanvasHairline(),
+          const SizedBox(height: 18),
         ],
 
-        // Active Focus Lock card
-        _buildActiveFocusLockCard(context, provider, activeSession, now),
-        const SizedBox(height: 12),
-
-        // Active App Fast commitments card
-        _buildOverviewSectionCard(
-          context,
-          title: l10n.tr('active_app_fasts'),
-          icon: Icons.hourglass_top_rounded,
-          color: AppColors.accent,
-          actionLabel: l10n.tr('manage_app_fast'),
-          onAction: () => _tabController.animateTo(1),
-          child: activeFasts.isEmpty
-              ? Text(
-                  l10n.tr('no_active_app_fasts'),
-                  style: TextStyle(
-                    fontSize: 12.5,
-                    color: AppColors.textSecondary(context),
-                  ),
-                )
-              : Column(
-                  children: activeFasts.take(4).map((fast) {
-                    final rem = fast.remainingDurationAt(now);
-                    final remLabel = rem.inDays >= 1
-                        ? '${rem.inDays}d'
-                        : '${rem.inHours}h';
-                    return Padding(
-                      padding: const EdgeInsets.only(bottom: 8),
-                      child: Row(
-                        children: [
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(
-                                  fast.title,
-                                  style: const TextStyle(
-                                    fontWeight: FontWeight.w700,
-                                    fontSize: 13.5,
-                                  ),
-                                ),
-                                Text(
-                                  fast.targetAppNames.values.isNotEmpty
-                                      ? fast.targetAppNames.values.join(', ')
-                                      : fast.targetPackages.join(', '),
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: TextStyle(
-                                    fontSize: 12,
-                                    color: AppColors.textSecondary(context),
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                          const SizedBox(width: 8),
-                          Chip(
-                            label: Text(
-                              '${fast.mode.label} · $remLabel',
-                              style: const TextStyle(fontSize: 11),
-                            ),
-                            visualDensity: VisualDensity.compact,
-                          ),
-                        ],
-                      ),
-                    );
-                  }).toList(),
-                ),
-        ),
-        const SizedBox(height: 12),
-
-        // Remaining App Allowances card
-        _buildOverviewSectionCard(
-          context,
-          title: l10n.tr('remaining_app_allowances'),
-          icon: Icons.timer_outlined,
-          color: AppColors.info,
-          actionLabel: l10n.tr('manage_usage_limits'),
-          onAction: () => _tabController.animateTo(3),
-          child: enabledRules.isEmpty
-              ? Text(
-                  l10n.tr('no_app_usage_recorded'),
-                  style: TextStyle(
-                    fontSize: 12.5,
-                    color: AppColors.textSecondary(context),
-                  ),
-                )
-              : Column(
-                  children: enabledRules.take(5).map((rule) {
-                    final limit = rule.effectiveLimitMinutesFor(now);
-                    final used = snapshot
-                            .recordForPackage(rule.packageName)
-                            ?.usedMinutesToday ??
-                        0;
-                    final remaining = (limit - used).clamp(0, limit);
-                    final ratio =
-                        limit > 0 ? (used / limit).clamp(0.0, 1.0) : 0.0;
-                    final isOver = used >= limit;
-
-                    return Padding(
-                      padding: const EdgeInsets.only(bottom: 10),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Row(
-                            children: [
-                              Expanded(
-                                child: Text(
-                                  rule.displayName,
-                                  style: const TextStyle(
-                                    fontWeight: FontWeight.w700,
-                                    fontSize: 13,
-                                  ),
-                                ),
-                              ),
-                              Text(
-                                '${_formatMinutes(remaining)} / ${_formatMinutes(limit)}',
-                                style: TextStyle(
-                                  fontSize: 12,
-                                  fontWeight: FontWeight.w700,
-                                  color: isOver
-                                      ? AppColors.error
-                                      : AppColors.textSecondary(context),
-                                ),
-                              ),
-                            ],
-                          ),
-                          const SizedBox(height: 4),
-                          ClipRRect(
-                            borderRadius: BorderRadius.circular(4),
-                            child: LinearProgressIndicator(
-                              value: ratio,
-                              minHeight: 6,
-                              backgroundColor: AppColors.trackSurface(context),
-                              valueColor: AlwaysStoppedAnimation<Color>(
-                                isOver
-                                    ? AppColors.error
-                                    : ratio >=
-                                            (rule.warningThresholdPercent /
-                                                100.0)
-                                        ? AppColors.warning
-                                        : AppColors.success,
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
-                    );
-                  }).toList(),
-                ),
-        ),
-        const SizedBox(height: 12),
-
-        // Most-Used Applications card
-        _buildOverviewSectionCard(
-          context,
-          title: l10n.tr('most_used_apps'),
-          icon: Icons.bar_chart_rounded,
-          color: AppColors.primary,
-          actionLabel: l10n.tr('application_usage'),
-          onAction: () => _tabController.animateTo(4),
-          child: sortedUsage.isEmpty
-              ? Text(
-                  l10n.tr('no_app_usage_recorded'),
-                  style: TextStyle(
-                    fontSize: 12.5,
-                    color: AppColors.textSecondary(context),
-                  ),
-                )
-              : Column(
-                  children: sortedUsage.take(5).map((r) {
-                    return Padding(
-                      padding: const EdgeInsets.only(bottom: 8),
-                      child: Row(
-                        children: [
-                          Expanded(
-                            child: Text(
-                              r.appName,
-                              style: const TextStyle(
-                                fontWeight: FontWeight.w600,
-                                fontSize: 13,
-                              ),
-                              overflow: TextOverflow.ellipsis,
-                            ),
-                          ),
-                          Text(
-                            _formatMinutes(r.usedMinutesToday),
-                            style: const TextStyle(
-                              fontWeight: FontWeight.w700,
-                              fontSize: 13,
-                            ),
-                          ),
-                        ],
-                      ),
-                    );
-                  }).toList(),
-                ),
-        ),
-        const SizedBox(height: 12),
-
-        // Discipline Statistics & Insights card
-        _buildOverviewSectionCard(
-          context,
-          title: l10n.tr('discipline_insights'),
-          icon: Icons.insights_rounded,
-          color: AppColors.success,
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                children: [
-                  _buildMetricTile(
-                    context,
-                    label: l10n.tr('completed_fasts'),
-                    value: '${completedFasts.length}',
-                    color: AppColors.success,
-                  ),
-                  const SizedBox(width: 8),
-                  _buildMetricTile(
-                    context,
-                    label: l10n.tr('interventions_today'),
-                    value: '$interventionsToday',
-                    color: AppColors.warning,
-                  ),
-                  const SizedBox(width: 8),
-                  _buildMetricTile(
-                    context,
-                    label: l10n.tr('over_limit_apps'),
-                    value: '$overLimitCount',
-                    color: overLimitCount > 0
-                        ? AppColors.error
-                        : AppColors.success,
-                  ),
-                ],
-              ),
-              const SizedBox(height: 10),
-              Text(
-                overLimitCount > 0
-                    ? l10n.tr('discipline_insight_attention', {
-                        'count': overLimitCount,
-                      })
-                    : l10n.tr('discipline_insight_all_clear', {
-                        'rules': enabledRules.length,
-                      }),
-                style: TextStyle(
-                  fontSize: 12.5,
-                  color: AppColors.textSecondary(context),
-                ),
-              ),
-            ],
-          ),
-        ),
-      ],
-    );
-  }
-
-  Widget _buildActiveFocusLockCard(
-    BuildContext context,
-    DeviceControlProvider provider,
-    FocusLockSession? session,
-    DateTime now,
-  ) {
-    final l10n = context.l10n;
-    final config = provider.focusLockConfig;
-    final isBreakRelaxed = session != null && !session.isRestrictingPhaseNow(now);
-
-    return _buildOverviewSectionCard(
-      context,
-      title: l10n.tr('active_focus_lock'),
-      icon: Icons.lock_clock_rounded,
-      color: AppColors.primary,
-      actionLabel: l10n.tr('manage_focus_lock'),
-      onAction: () => _tabController.animateTo(2),
-      child: session == null
-          ? Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
+        // Open Hero Metric + 5dp Multi-Segment Bar (taps into breakdown sheet)
+        InkWell(
+          key: const Key('discipline_today_hero_metric'),
+          borderRadius: BorderRadius.circular(12),
+          onTap: () => _showUsageBreakdownSheet(context, provider),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(vertical: 8),
+            child: Column(
               children: [
                 Text(
-                  l10n.tr('no_active_focus_lock_session'),
+                  _formatHeroMinutes(snapshot.totalTrackedMinutes),
                   style: TextStyle(
-                    fontSize: 13,
-                    fontWeight: FontWeight.w600,
+                    fontSize: 36,
+                    fontWeight: FontWeight.w500,
+                    letterSpacing: -0.8,
+                    fontFeatures: const [FontFeature.tabularFigures()],
                     color: AppColors.textPrimary(context),
                   ),
                 ),
                 const SizedBox(height: 4),
                 Text(
-                  config.enabled
-                      ? l10n.tr('roo_focus_lock_armed_count', {
-                          'count': config.restrictedPackages.length,
-                        })
-                      : l10n.tr('roo_focus_lock_disabled_tap'),
+                  l10n.tr('roo_screen_time_today'),
                   style: TextStyle(
                     fontSize: 12,
+                    color: AppColors.textMuted(context),
+                  ),
+                ),
+                const SizedBox(height: 16),
+                _buildMultiSegmentBar(
+                  context,
+                  records: nonZeroUsage.take(3).toList(),
+                  totalMinutes: snapshot.totalTrackedMinutes,
+                  palette: segmentPalette,
+                ),
+                const SizedBox(height: 10),
+                Text(
+                  legendText,
+                  textAlign: TextAlign.center,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: 11.5,
                     color: AppColors.textSecondary(context),
                   ),
                 ),
-              ],
-            )
-          : Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  l10n.tr('roo_focus_lock_active_count', {
-                    'count': session.restrictedPackages.length,
-                    'mode': session.enforcementMode.label,
-                  }),
-                  style: const TextStyle(
-                    fontWeight: FontWeight.w700,
-                    fontSize: 13.5,
-                  ),
-                ),
-                const SizedBox(height: 4),
-                Text(
-                  '${session.taskLabel} · ${session.phase}',
-                  style: TextStyle(
-                    fontSize: 12,
-                    color: AppColors.textSecondary(context),
-                  ),
-                ),
-                if (isBreakRelaxed) ...[
-                  const SizedBox(height: 6),
-                  Text(
-                    l10n.tr('break_relaxation_active_temporary_focus_lock', {
-                      'session_phase': session.phase,
-                    }),
-                    style: const TextStyle(
-                      fontSize: 12,
-                      color: AppColors.info,
-                      fontWeight: FontWeight.w600,
-                    ),
-                  ),
-                ],
-                if (session.allowManualEnd) ...[
-                  const SizedBox(height: 8),
-                  Align(
-                    alignment: Alignment.centerRight,
-                    child: OutlinedButton(
-                      onPressed: () =>
-                          provider.endFocusLockSession(reason: 'manual_end'),
-                      child: Text(l10n.tr('end_focus_lock')),
-                    ),
-                  ),
-                ],
               ],
             ),
+          ),
+        ),
+        const SizedBox(height: 18),
+        const OpenCanvasHairline(),
+
+        // Single flat hairline status row ONLY when Focus Lock or App Fast is active/armed
+        if (activeLockSummary != null) ...[
+          InkWell(
+            key: const Key('discipline_active_lock_row'),
+            onTap: () => setState(() {
+              _locksSubIndex = targetLocksSubTab;
+              _tabIndex = 2;
+            }),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(vertical: 14),
+              child: Row(
+                children: [
+                  Container(
+                    width: 6,
+                    height: 6,
+                    decoration: BoxDecoration(
+                      color: coral,
+                      shape: BoxShape.circle,
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Text(
+                      activeLockSummary,
+                      style: TextStyle(
+                        fontSize: 13.5,
+                        fontWeight: FontWeight.w500,
+                        color: AppColors.textPrimary(context),
+                      ),
+                    ),
+                  ),
+                  Icon(
+                    Icons.chevron_right_rounded,
+                    size: 18,
+                    color: AppColors.textMuted(context),
+                  ),
+                ],
+              ),
+            ),
+          ),
+          const OpenCanvasHairline(),
+        ],
+
+        const SizedBox(height: 22),
+        Text(
+          l10n.tr('roo_allowances_header').toUpperCase(),
+          style: TextStyle(
+            fontSize: 11,
+            fontWeight: FontWeight.w600,
+            letterSpacing: 0.8,
+            color: AppColors.textMuted(context),
+          ),
+        ),
+        const SizedBox(height: 6),
+        if (enabledRules.isEmpty)
+          Padding(
+            padding: const EdgeInsets.symmetric(vertical: 18),
+            child: Text(
+              l10n.tr('no_app_usage_recorded'),
+              style: TextStyle(
+                fontSize: 13,
+                color: AppColors.textSecondary(context),
+              ),
+            ),
+          )
+        else
+          for (final rule in enabledRules) ...[
+            _buildTodayAllowanceRow(context, provider, rule, snapshot, now,
+                coral: coral, sage: sage),
+            const OpenCanvasHairline(),
+          ],
+      ],
+    );
+  }
+
+  Widget _buildMultiSegmentBar(
+    BuildContext context, {
+    required List<AppUsageRecord> records,
+    required int totalMinutes,
+    required List<Color> palette,
+  }) {
+    final track = AppColors.hairline(context);
+    if (records.isEmpty || totalMinutes <= 0) {
+      return ClipRRect(
+        borderRadius: BorderRadius.circular(999),
+        child: Container(height: 5, width: double.infinity, color: track),
+      );
+    }
+
+    final topSum =
+        records.fold<int>(0, (acc, item) => acc + item.usedMinutesToday);
+    final remainder = (totalMinutes - topSum).clamp(0, totalMinutes);
+
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(999),
+      child: SizedBox(
+        height: 5,
+        child: Row(
+          children: [
+            for (var i = 0; i < records.length; i++) ...[
+              if (i > 0) const SizedBox(width: 2),
+              Expanded(
+                flex: records[i].usedMinutesToday.clamp(1, 100000),
+                child: ColoredBox(color: palette[i % palette.length]),
+              ),
+            ],
+            if (remainder > 0) ...[
+              const SizedBox(width: 2),
+              Expanded(
+                flex: remainder,
+                child: ColoredBox(color: track),
+              ),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildTodayAllowanceRow(
+    BuildContext context,
+    DeviceControlProvider provider,
+    TrackedAppRule rule,
+    WellbeingDailySnapshot snapshot,
+    DateTime now, {
+    required Color coral,
+    required Color sage,
+  }) {
+    final l10n = context.l10n;
+    final limit = rule.effectiveLimitMinutesFor(now);
+    final used =
+        snapshot.recordForPackage(rule.packageName)?.usedMinutesToday ?? 0;
+    final remaining = (limit - used).clamp(0, limit);
+    final ratio = limit > 0 ? (used / limit).clamp(0.0, 1.0) : 0.0;
+    final isOver = used >= limit;
+
+    return InkWell(
+      onTap: () => _showRuleEditor(context, provider, existing: rule),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 14),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    rule.displayName,
+                    style: TextStyle(
+                      fontSize: 14,
+                      fontWeight: FontWeight.w500,
+                      color: AppColors.textPrimary(context),
+                    ),
+                  ),
+                ),
+                Text(
+                  l10n.tr('roo_allowance_left_summary', {
+                    'left': _formatMinutes(remaining),
+                    'limit': _formatMinutes(limit),
+                  }),
+                  style: TextStyle(
+                    fontSize: 12.5,
+                    fontFeatures: const [FontFeature.tabularFigures()],
+                    fontWeight: isOver ? FontWeight.w600 : FontWeight.w400,
+                    color: isOver ? coral : AppColors.textSecondary(context),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 8),
+            OpenCanvasSlimProgressBar(
+              progress: ratio,
+              height: 3,
+              activeColor: isOver ? coral : sage,
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildSlimUsagePermissionRow(BuildContext context) {
+    final l10n = context.l10n;
+    final coral = AppColors.rooAdaptive(context);
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 12),
+      child: Row(
+        children: [
+          Icon(Icons.info_outline_rounded, size: 16, color: coral),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Text(
+              l10n.tr('grant_usage_access_in_permission_center'),
+              style: TextStyle(
+                fontSize: 12,
+                color: AppColors.textSecondary(context),
+              ),
+            ),
+          ),
+          TextButton(
+            style: TextButton.styleFrom(
+              foregroundColor: coral,
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+              minimumSize: Size.zero,
+              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+            ),
+            onPressed: () {
+              Navigator.of(context).push(
+                MaterialPageRoute(
+                  builder: (_) => const PermissionCenterScreen(),
+                ),
+              );
+            },
+            child: Text(
+              l10n.tr('allow'),
+              style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
+            ),
+          ),
+        ],
+      ),
     );
   }
 
   // ---------------------------------------------------------------------------
-  // Tab 3: Usage Limits
+  // Tab 1: Limits (Cardless Hairline List)
   // ---------------------------------------------------------------------------
 
-  Widget _buildUsageLimitsTab(
+  Widget _buildLimitsTab(
     BuildContext context,
     DeviceControlProvider provider,
   ) {
@@ -662,523 +555,420 @@ class _DigitalDisciplineScreenState extends State<DigitalDisciplineScreen>
     final now = DateTime.now();
     final rules = provider.appRules;
     final snapshot = provider.usageSnapshot;
+    final coral = AppColors.rooAdaptive(context);
+    final sage = AppColors.sageAdaptive(context);
 
-    return ListView(
-      padding: const EdgeInsets.all(16),
-      children: [
-        Container(
-          padding: const EdgeInsets.all(16),
-          decoration: BoxDecoration(
-            color: AppColors.cardSurface(context),
-            borderRadius: BorderRadius.circular(18),
-            border: Border.all(
-              color: AppColors.primary.withValues(alpha: 0.25),
+    if (rules.isEmpty) {
+      return Center(
+        child: Padding(
+          padding: const EdgeInsets.all(24),
+          child: Text(
+            l10n.tr('no_app_usage_recorded'),
+            style: TextStyle(
+              fontSize: 13,
+              color: AppColors.textSecondary(context),
             ),
           ),
-          child: Row(
-            children: [
-              const Icon(
-                Icons.hourglass_bottom_rounded,
-                color: AppColors.primary,
-              ),
-              const SizedBox(width: 10),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      l10n.tr('app_restriction_manager'),
-                      style: const TextStyle(
-                        fontSize: 15,
-                        fontWeight: FontWeight.w800,
-                      ),
-                    ),
-                    Text(
-                      l10n.tr('usage_limits'),
-                      style: TextStyle(
-                        fontSize: 12,
-                        color: AppColors.textSecondary(context),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              FilledButton.icon(
-                onPressed: () => _showRuleEditor(context, provider),
-                icon: const Icon(Icons.add_rounded, size: 18),
-                label: Text(l10n.tr('add_app')),
-              ),
-            ],
-          ),
         ),
-        const SizedBox(height: 12),
-        for (final rule in rules) ...[
-          _buildUsageRuleCard(context, provider, rule, snapshot, now),
-          const SizedBox(height: 10),
-        ],
-      ],
+      );
+    }
+
+    return ListView.builder(
+      padding: const EdgeInsets.fromLTRB(20, 8, 20, 36),
+      itemCount: rules.length,
+      itemBuilder: (ctx, index) {
+        final rule = rules[index];
+        return _buildLimitRow(
+          ctx,
+          provider,
+          rule,
+          snapshot,
+          now,
+          coral: coral,
+          sage: sage,
+        );
+      },
     );
   }
 
-  Widget _buildUsageRuleCard(
+  Widget _buildLimitRow(
     BuildContext context,
     DeviceControlProvider provider,
     TrackedAppRule rule,
     WellbeingDailySnapshot snapshot,
-    DateTime now,
-  ) {
+    DateTime now, {
+    required Color coral,
+    required Color sage,
+  }) {
     final l10n = context.l10n;
     final used =
         snapshot.recordForPackage(rule.packageName)?.usedMinutesToday ?? 0;
     final limit = rule.effectiveLimitMinutesFor(now);
     final remaining = (limit - used).clamp(0, limit);
     final ratio = limit > 0 ? (used / limit).clamp(0.0, 1.0) : 0.0;
+    final isOver = used >= limit;
     final resetStr =
         '${rule.dailyResetHour.toString().padLeft(2, '0')}:${rule.dailyResetMinute.toString().padLeft(2, '0')}';
 
-    return Container(
-      padding: const EdgeInsets.all(14),
-      decoration: BoxDecoration(
-        color: AppColors.cardSurface(context),
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(
-          color: rule.isEnabled
-              ? AppColors.border(context)
-              : AppColors.border(context).withValues(alpha: 0.5),
-        ),
+    final tierLabel = switch (rule.resolvedLimitAction) {
+      UsageLimitAction.warningOnly => l10n.tr('roo_tier_warning'),
+      UsageLimitAction.reminderPause => l10n.tr('reminder'),
+      UsageLimitAction.strictBlock => l10n.tr('roo_tier_shield'),
+    };
+
+    return SwipeActionCard.deleteOnly(
+      dismissKey: ValueKey('limit_rule_${rule.id}'),
+      swipeLeftStyle: SwipeActionStyle(
+        label: l10n.tr('delete'),
+        icon: Icons.delete_outline_rounded,
+        color: coral,
       ),
+      onSwipeLeft: () async {
+        final deleted = rule;
+        await provider.deleteAppRule(rule.id);
+        if (!context.mounted) return;
+        ScaffoldMessenger.of(context)
+          ..hideCurrentSnackBar()
+          ..showSnackBar(
+            SnackBar(
+              duration: const Duration(seconds: 4),
+              content: Text(
+                l10n.tr('deleted_item_toast', {'title': deleted.displayName}),
+              ),
+              action: SnackBarAction(
+                label: l10n.tr('undo'),
+                onPressed: () => provider.addOrUpdateAppRule(deleted),
+              ),
+            ),
+          );
+      },
       child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Row(
-            children: [
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      rule.displayName,
-                      style: const TextStyle(
-                        fontSize: 15,
-                        fontWeight: FontWeight.w800,
+          InkWell(
+            onTap: () => _showRuleEditor(context, provider, existing: rule),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(vertical: 14),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Row(
+                              children: [
+                                Flexible(
+                                  child: Text(
+                                    rule.displayName,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: TextStyle(
+                                      fontSize: 14,
+                                      fontWeight: FontWeight.w500,
+                                      color: rule.isEnabled
+                                          ? AppColors.textPrimary(context)
+                                          : AppColors.textMuted(context),
+                                    ),
+                                  ),
+                                ),
+                                const SizedBox(width: 8),
+                                Text(
+                                  tierLabel,
+                                  style: TextStyle(
+                                    fontSize: 11,
+                                    fontWeight: FontWeight.w500,
+                                    color: rule.resolvedLimitAction ==
+                                            UsageLimitAction.strictBlock
+                                        ? coral
+                                        : AppColors.textMuted(context),
+                                  ),
+                                ),
+                              ],
+                            ),
+                            const SizedBox(height: 3),
+                            Text(
+                              '${l10n.tr('roo_allowance_left_summary', {
+                                    'left': _formatMinutes(remaining),
+                                    'limit': _formatMinutes(limit),
+                                  })} · ${l10n.tr('daily_reset')} $resetStr',
+                              style: TextStyle(
+                                fontSize: 11.5,
+                                fontFeatures: const [
+                                  FontFeature.tabularFigures(),
+                                ],
+                                color: isOver && rule.isEnabled
+                                    ? coral
+                                    : AppColors.textSecondary(context),
+                              ),
+                            ),
+                          ],
+                        ),
                       ),
-                    ),
-                    Text(
-                      rule.packageName,
-                      style: TextStyle(
-                        fontSize: 11.5,
-                        color: AppColors.textMuted(context),
+                      IconButton(
+                        tooltip: l10n.tr('check_guard'),
+                        visualDensity: VisualDensity.compact,
+                        icon: Icon(
+                          Icons.shield_outlined,
+                          size: 18,
+                          color: AppColors.textMuted(context),
+                        ),
+                        onPressed: () async {
+                          final decision =
+                              await provider.evaluateAndRecordLaunchAttempt(
+                            rule.packageName,
+                            appName: rule.displayName,
+                          );
+                          if (!context.mounted) return;
+                          await WellbeingInterventionDialog.show(
+                            context,
+                            provider,
+                            decision,
+                          );
+                        },
                       ),
-                    ),
-                  ],
-                ),
-              ),
-              Switch(
-                value: rule.isEnabled,
-                onChanged: (v) =>
-                    provider.addOrUpdateAppRule(rule.copyWith(isEnabled: v)),
-              ),
-            ],
-          ),
-          const SizedBox(height: 8),
-          Row(
-            children: [
-              Expanded(
-                child: Text(
-                  '${_formatMinutes(used)} / ${_formatMinutes(limit)} (${_formatMinutes(remaining)})',
-                  style: TextStyle(
-                    fontSize: 12.5,
-                    fontWeight: FontWeight.w700,
-                    color: used >= limit
-                        ? AppColors.error
-                        : AppColors.textPrimary(context),
+                      OpenCanvasRooSwitch(
+                        value: rule.isEnabled,
+                        onChanged: (v) => provider.addOrUpdateAppRule(
+                          rule.copyWith(isEnabled: v),
+                        ),
+                      ),
+                    ],
                   ),
-                ),
-              ),
-              Text(
-                '${l10n.tr('daily_reset')} $resetStr',
-                style: TextStyle(
-                  fontSize: 11.5,
-                  color: AppColors.textSecondary(context),
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 6),
-          ClipRRect(
-            borderRadius: BorderRadius.circular(4),
-            child: LinearProgressIndicator(
-              value: ratio,
-              minHeight: 6,
-              backgroundColor: AppColors.trackSurface(context),
-              valueColor: AlwaysStoppedAnimation<Color>(
-                used >= limit ? AppColors.error : AppColors.primary,
+                  const SizedBox(height: 10),
+                  OpenCanvasSlimProgressBar(
+                    progress: rule.isEnabled ? ratio : 0.0,
+                    height: 3,
+                    activeColor: isOver ? coral : sage,
+                  ),
+                ],
               ),
             ),
           ),
-          const SizedBox(height: 8),
-          Wrap(
-            spacing: 6,
-            runSpacing: 6,
-            children: [
-              Chip(
-                label: Text(
-                  rule.resolvedLimitAction.label,
-                  style: const TextStyle(fontSize: 11),
-                ),
-                visualDensity: VisualDensity.compact,
-              ),
-              Chip(
-                label: Text(
-                  '${rule.warningThresholdPercent}%',
-                  style: const TextStyle(fontSize: 11),
-                ),
-                visualDensity: VisualDensity.compact,
-              ),
-              if (rule.weekdayLimitMinutes != null ||
-                  rule.weekendLimitMinutes != null)
-                Chip(
-                  label: Text(
-                    '${rule.weekdayLimitMinutes ?? rule.dailyLimitMinutes}m / ${rule.weekendLimitMinutes ?? rule.dailyLimitMinutes}m',
-                    style: const TextStyle(fontSize: 11),
-                  ),
-                  visualDensity: VisualDensity.compact,
-                ),
-              if (rule.blockedScheduleStart != null &&
-                  rule.blockedScheduleEnd != null)
-                Chip(
-                  label: Text(
-                    '${rule.blockedScheduleStart}–${rule.blockedScheduleEnd}',
-                    style: const TextStyle(fontSize: 11),
-                  ),
-                  visualDensity: VisualDensity.compact,
-                ),
-            ],
-          ),
-          const SizedBox(height: 6),
-          Row(
-            mainAxisAlignment: MainAxisAlignment.end,
-            children: [
-              TextButton.icon(
-                icon: const Icon(Icons.shield_outlined, size: 16),
-                label: Text(l10n.tr('check_guard')),
-                onPressed: () async {
-                  final decision =
-                      await provider.evaluateAndRecordLaunchAttempt(
-                    rule.packageName,
-                    appName: rule.displayName,
-                  );
-                  if (!context.mounted) return;
-                  await WellbeingInterventionDialog.show(
-                    context,
-                    provider,
-                    decision,
-                  );
-                },
-              ),
-              TextButton(
-                onPressed: () =>
-                    _showRuleEditor(context, provider, existing: rule),
-                child: Text(l10n.tr('edit')),
-              ),
-            ],
-          ),
+          const OpenCanvasHairline(),
         ],
       ),
     );
   }
 
   // ---------------------------------------------------------------------------
-  // Tab 4: Application Usage & Engine Logs
+  // Tab 2: Locks (Inline Toggle: Focus Lock | App Fast)
   // ---------------------------------------------------------------------------
 
-  Widget _buildApplicationUsageTab(
+  Widget _buildLocksTab(
     BuildContext context,
     DeviceControlProvider provider,
   ) {
     final l10n = context.l10n;
-    final now = DateTime.now();
-    final snapshot = provider.usageSnapshot;
-    final sorted = [...snapshot.records]
-      ..sort((a, b) => b.usedMinutesToday.compareTo(a.usedMinutesToday));
-    final registry = provider.registry;
-    final df = DateFormat('dd MMM HH:mm');
+    final coral = AppColors.rooAdaptive(context);
 
-    return ListView(
-      padding: const EdgeInsets.all(16),
+    return Column(
       children: [
-        if (!snapshot.permissionGranted) ...[
-          _buildUsagePermissionBanner(context, snapshot),
-          const SizedBox(height: 12),
-        ],
-        Container(
-          padding: const EdgeInsets.all(16),
-          decoration: BoxDecoration(
-            color: AppColors.cardSurface(context),
-            borderRadius: BorderRadius.circular(18),
-            border: Border.all(color: AppColors.border(context)),
-          ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
+        Padding(
+          padding: const EdgeInsets.fromLTRB(20, 14, 20, 6),
+          child: Row(
             children: [
-              Row(
-                children: [
-                  const Icon(
-                    Icons.apps_rounded,
-                    color: AppColors.primary,
-                    size: 20,
-                  ),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child: Text(
-                      l10n.tr('application_usage'),
-                      style: const TextStyle(
-                        fontSize: 15,
-                        fontWeight: FontWeight.w800,
-                      ),
-                    ),
-                  ),
-                  Text(
-                    _formatMinutes(snapshot.totalTrackedMinutes),
-                    style: const TextStyle(
-                      fontWeight: FontWeight.w800,
-                      color: AppColors.primary,
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 10),
-              if (sorted.isEmpty)
-                Text(
-                  l10n.tr('no_app_usage_recorded'),
-                  style: TextStyle(
-                    fontSize: 13,
-                    color: AppColors.textSecondary(context),
-                  ),
-                )
-              else
-                for (final r in sorted) ...[
-                  _buildUsageRecordTile(context, provider, r, now),
-                  const Divider(height: 14),
-                ],
-            ],
-          ),
-        ),
-        const SizedBox(height: 12),
-
-        // Honest Device Boundaries card
-        Container(
-          padding: const EdgeInsets.all(16),
-          decoration: BoxDecoration(
-            color: AppColors.cardSurface(context),
-            borderRadius: BorderRadius.circular(18),
-            border: Border.all(color: AppColors.border(context)),
-          ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                l10n.tr('honest_device_boundaries', {
-                  'registry_toUpperCase': registry.platform.toUpperCase(),
-                }),
-                style: const TextStyle(
-                  fontSize: 14.5,
-                  fontWeight: FontWeight.w800,
-                ),
-              ),
-              const SizedBox(height: 8),
-              _buildCapabilityRow(
+              _buildSubLockTabButton(
                 context,
-                registry.recordFor(DeviceCapabilityRegistry.actionUsageStats),
+                key: const Key('locks_subtab_focus_lock'),
+                label: l10n.tr('focus_lock'),
+                selected: _locksSubIndex == 0,
+                coral: coral,
+                onTap: () => setState(() => _locksSubIndex = 0),
               ),
-              _buildCapabilityRow(
+              const SizedBox(width: 8),
+              _buildSubLockTabButton(
                 context,
-                registry
-                    .recordFor(DeviceCapabilityRegistry.actionAppOverlayBanner),
-              ),
-              _buildCapabilityRow(
-                context,
-                registry.recordFor(
-                  DeviceCapabilityRegistry.actionAppBlockingShield,
-                ),
-              ),
-              const SizedBox(height: 6),
-              Align(
-                alignment: Alignment.centerRight,
-                child: TextButton(
-                  onPressed: () {
-                    Navigator.of(context).push(
-                      MaterialPageRoute(
-                        builder: (_) => const PermissionCenterScreen(),
-                      ),
-                    );
-                  },
-                  child: Text(l10n.tr('open_permission_center')),
-                ),
+                key: const Key('locks_subtab_app_fast'),
+                label: l10n.tr('app_fast'),
+                selected: _locksSubIndex == 1,
+                coral: coral,
+                onTap: () => setState(() => _locksSubIndex = 1),
               ),
             ],
           ),
         ),
-        const SizedBox(height: 12),
-
-        // Restriction Engine Audit Log
-        Container(
-          padding: const EdgeInsets.all(16),
-          decoration: BoxDecoration(
-            color: AppColors.cardSurface(context),
-            borderRadius: BorderRadius.circular(18),
-            border: Border.all(color: AppColors.border(context)),
-          ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                children: [
-                  Expanded(
-                    child: Text(
-                      l10n.tr('restriction_engine_audit_log'),
-                      style: const TextStyle(
-                        fontSize: 14.5,
-                        fontWeight: FontWeight.w800,
-                      ),
-                    ),
-                  ),
-                  if (provider.restrictionAuditLogs.isNotEmpty)
-                    TextButton(
-                      onPressed: () => provider.clearRestrictionAuditLogs(),
-                      child: Text(l10n.tr('clear')),
-                    ),
-                ],
-              ),
-              const SizedBox(height: 6),
-              if (provider.restrictionAuditLogs.isEmpty)
-                Text(
-                  l10n.tr('no_restriction_engine_transitions_recorded_yet'),
-                  style: TextStyle(
-                    fontSize: 12.5,
-                    color: AppColors.textSecondary(context),
-                  ),
-                )
-              else
-                for (final log in provider.restrictionAuditLogs.take(25))
-                  Padding(
-                    padding: const EdgeInsets.only(bottom: 8),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Row(
-                          children: [
-                            Expanded(
-                              child: Text(
-                                '${log.appName} · ${log.effectiveStrength.label}',
-                                style: const TextStyle(
-                                  fontWeight: FontWeight.w700,
-                                  fontSize: 12.5,
-                                ),
-                              ),
-                            ),
-                            Text(
-                              df.format(log.timestamp),
-                              style: TextStyle(
-                                fontSize: 11,
-                                color: AppColors.textMuted(context),
-                              ),
-                            ),
-                          ],
-                        ),
-                        if (log.detail.isNotEmpty)
-                          Text(
-                            log.detail,
-                            style: TextStyle(
-                              fontSize: 11.5,
-                              color: AppColors.textSecondary(context),
-                            ),
-                          ),
-                      ],
-                    ),
-                  ),
-            ],
-          ),
-        ),
-        const SizedBox(height: 12),
-
-        // Usage & Intervention History
-        Container(
-          padding: const EdgeInsets.all(16),
-          decoration: BoxDecoration(
-            color: AppColors.cardSurface(context),
-            borderRadius: BorderRadius.circular(18),
-            border: Border.all(color: AppColors.border(context)),
-          ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                l10n.tr('usage_intervention_history'),
-                style: const TextStyle(
-                  fontSize: 14.5,
-                  fontWeight: FontWeight.w800,
-                ),
-              ),
-              const SizedBox(height: 8),
-              if (provider.interventionLogs.isEmpty)
-                Text(
-                  l10n.tr('no_intervention_events_logged_yet_today'),
-                  style: TextStyle(
-                    fontSize: 12.5,
-                    color: AppColors.textSecondary(context),
-                  ),
-                )
-              else
-                for (final log in provider.interventionLogs.take(25))
-                  Padding(
-                    padding: const EdgeInsets.only(bottom: 8),
-                    child: Row(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                '${log.appName} · ${log.level.label}',
-                                style: const TextStyle(
-                                  fontWeight: FontWeight.w700,
-                                  fontSize: 12.5,
-                                ),
-                              ),
-                              Text(
-                                '${log.reason} · ${log.outcome}',
-                                style: TextStyle(
-                                  fontSize: 11.5,
-                                  color: AppColors.textSecondary(context),
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                        Text(
-                          df.format(log.timestamp),
-                          style: TextStyle(
-                            fontSize: 11,
-                            color: AppColors.textMuted(context),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-            ],
-          ),
+        Expanded(
+          child: _locksSubIndex == 0
+              ? const WellbeingFocusLockTab()
+              : const WellbeingAppFastTab(showHeaderAddAction: false),
         ),
       ],
     );
   }
 
-  Widget _buildUsageRecordTile(
+  Widget _buildSubLockTabButton(
+    BuildContext context, {
+    required Key key,
+    required String label,
+    required bool selected,
+    required Color coral,
+    required VoidCallback onTap,
+  }) {
+    return InkWell(
+      key: key,
+      borderRadius: BorderRadius.circular(999),
+      onTap: onTap,
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 7),
+        decoration: BoxDecoration(
+          color: selected
+              ? coral.withValues(alpha: 0.12)
+              : AppColors.inactiveIconFill(context),
+          borderRadius: BorderRadius.circular(999),
+        ),
+        child: Text(
+          label,
+          style: TextStyle(
+            fontSize: 12.5,
+            fontWeight: selected ? FontWeight.w600 : FontWeight.w400,
+            color: selected ? coral : AppColors.textSecondary(context),
+          ),
+        ),
+      ),
+    );
+  }
+
+  // ---------------------------------------------------------------------------
+  // Application Usage Breakdown Bottom Sheet
+  // ---------------------------------------------------------------------------
+
+  Future<void> _showUsageBreakdownSheet(
+    BuildContext context,
+    DeviceControlProvider provider,
+  ) async {
+    final l10n = context.l10n;
+    final now = DateTime.now();
+    final snapshot = provider.usageSnapshot;
+    final sorted = [...snapshot.records]
+      ..sort((a, b) => b.usedMinutesToday.compareTo(a.usedMinutesToday));
+    final coral = AppColors.rooAdaptive(context);
+    final df = DateFormat('dd MMM HH:mm');
+
+    await showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: AppColors.sheetSurface(context),
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      ),
+      builder: (sheetCtx) {
+        return DraggableScrollableSheet(
+          expand: false,
+          initialChildSize: 0.62,
+          minChildSize: 0.4,
+          maxChildSize: 0.9,
+          builder: (ctx, scrollCtrl) {
+            return ListView(
+              controller: scrollCtrl,
+              padding: const EdgeInsets.fromLTRB(20, 18, 20, 28),
+              children: [
+                Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        l10n.tr('application_usage'),
+                        style: TextStyle(
+                          fontSize: 16,
+                          fontWeight: FontWeight.w600,
+                          color: AppColors.textPrimary(ctx),
+                        ),
+                      ),
+                    ),
+                    Text(
+                      _formatMinutes(snapshot.totalTrackedMinutes),
+                      style: TextStyle(
+                        fontSize: 14,
+                        fontWeight: FontWeight.w600,
+                        fontFeatures: const [FontFeature.tabularFigures()],
+                        color: coral,
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 12),
+                const OpenCanvasHairline(),
+                if (sorted.isEmpty)
+                  Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 24),
+                    child: Text(
+                      l10n.tr('no_app_usage_recorded'),
+                      style: TextStyle(
+                        fontSize: 13,
+                        color: AppColors.textSecondary(ctx),
+                      ),
+                    ),
+                  )
+                else
+                  for (final rec in sorted) ...[
+                    _buildSheetUsageRow(ctx, provider, rec, now, coral),
+                    const OpenCanvasHairline(),
+                  ],
+                if (provider.restrictionAuditLogs.isNotEmpty) ...[
+                  const SizedBox(height: 20),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          l10n.tr('restriction_engine_audit_log').toUpperCase(),
+                          style: TextStyle(
+                            fontSize: 11,
+                            fontWeight: FontWeight.w600,
+                            letterSpacing: 0.8,
+                            color: AppColors.textMuted(ctx),
+                          ),
+                        ),
+                      ),
+                      TextButton(
+                        onPressed: () {
+                          provider.clearRestrictionAuditLogs();
+                          Navigator.pop(sheetCtx);
+                        },
+                        child: Text(l10n.tr('clear')),
+                      ),
+                    ],
+                  ),
+                  for (final log in provider.restrictionAuditLogs.take(10)) ...[
+                    Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 8),
+                      child: Row(
+                        children: [
+                          Expanded(
+                            child: Text(
+                              '${log.appName} · ${log.effectiveStrength.label}',
+                              style: TextStyle(
+                                fontSize: 12.5,
+                                color: AppColors.textPrimary(ctx),
+                              ),
+                            ),
+                          ),
+                          Text(
+                            df.format(log.timestamp),
+                            style: TextStyle(
+                              fontSize: 11,
+                              color: AppColors.textMuted(ctx),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    const OpenCanvasHairline(),
+                  ],
+                ],
+              ],
+            );
+          },
+        );
+      },
+    );
+  }
+
+  Widget _buildSheetUsageRow(
     BuildContext context,
     DeviceControlProvider provider,
     AppUsageRecord record,
     DateTime now,
+    Color coral,
   ) {
     final l10n = context.l10n;
     final matchingRule = provider.appRules.cast<TrackedAppRule?>().firstWhere(
@@ -1187,172 +977,72 @@ class _DigitalDisciplineScreenState extends State<DigitalDisciplineScreen>
         );
     final limit = matchingRule?.effectiveLimitMinutesFor(now);
 
-    return Row(
-      children: [
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                record.appName,
-                style: const TextStyle(
-                  fontWeight: FontWeight.w700,
-                  fontSize: 13.5,
-                ),
-              ),
-              Text(
-                '${record.packageName} · ${record.launchCountToday}×',
-                style: TextStyle(
-                  fontSize: 11.5,
-                  color: AppColors.textMuted(context),
-                ),
-                overflow: TextOverflow.ellipsis,
-              ),
-            ],
-          ),
-        ),
-        const SizedBox(width: 8),
-        Column(
-          crossAxisAlignment: CrossAxisAlignment.end,
-          children: [
-            Text(
-              limit == null
-                  ? _formatMinutes(record.usedMinutesToday)
-                  : '${_formatMinutes(record.usedMinutesToday)} / ${_formatMinutes(limit)}',
-              style: TextStyle(
-                fontWeight: FontWeight.w800,
-                fontSize: 13,
-                color: limit != null && record.usedMinutesToday >= limit
-                    ? AppColors.error
-                    : AppColors.textPrimary(context),
-              ),
-            ),
-            if (matchingRule == null)
-              TextButton(
-                style: TextButton.styleFrom(
-                  padding: EdgeInsets.zero,
-                  minimumSize: const Size(0, 24),
-                  tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                ),
-                onPressed: () => _showRuleEditor(
-                  context,
-                  provider,
-                  presetAppName: record.appName,
-                  presetPackageName: record.packageName,
-                ),
-                child: Text(
-                  l10n.tr('set_limit'),
-                  style: const TextStyle(fontSize: 11.5),
-                ),
-              ),
-          ],
-        ),
-      ],
-    );
-  }
-
-  Widget _buildCapabilityRow(
-    BuildContext context,
-    DeviceCapabilityRecord? record,
-  ) {
-    if (record == null) return const SizedBox.shrink();
-    final color = switch (record.support) {
-      ActionExecutionSupport.directlySupported => AppColors.success,
-      ActionExecutionSupport.permissionRequired => AppColors.warning,
-      ActionExecutionSupport.delegatedToSystemSettings => AppColors.info,
-      ActionExecutionSupport.unsupported => AppColors.error,
-    };
-
     return Padding(
-      padding: const EdgeInsets.only(bottom: 8),
+      padding: const EdgeInsets.symmetric(vertical: 12),
       child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Icon(Icons.circle, size: 8, color: color),
-          const SizedBox(width: 8),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  record.label,
-                  style: const TextStyle(
-                    fontSize: 12.5,
-                    fontWeight: FontWeight.w700,
+                  record.appName,
+                  style: TextStyle(
+                    fontWeight: FontWeight.w500,
+                    fontSize: 14,
+                    color: AppColors.textPrimary(context),
                   ),
                 ),
-                if (record.oemNote.isNotEmpty)
-                  Text(
-                    record.oemNote,
-                    style: TextStyle(
-                      fontSize: 11.5,
-                      color: AppColors.textSecondary(context),
-                    ),
+                Text(
+                  '${record.launchCountToday}×',
+                  style: TextStyle(
+                    fontSize: 11.5,
+                    color: AppColors.textMuted(context),
                   ),
+                ),
               ],
             ),
           ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildUsagePermissionBanner(
-    BuildContext context,
-    WellbeingDailySnapshot snapshot,
-  ) {
-    final l10n = context.l10n;
-    return Container(
-      padding: const EdgeInsets.all(14),
-      decoration: BoxDecoration(
-        color: AppColors.warning.withValues(alpha: 0.12),
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(
-          color: AppColors.warning.withValues(alpha: 0.4),
-        ),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.end,
             children: [
-              const Icon(
-                Icons.info_outline_rounded,
-                color: AppColors.warning,
-                size: 18,
+              Text(
+                limit == null
+                    ? _formatMinutes(record.usedMinutesToday)
+                    : '${_formatMinutes(record.usedMinutesToday)} / ${_formatMinutes(limit)}',
+                style: TextStyle(
+                  fontWeight: FontWeight.w500,
+                  fontSize: 13,
+                  fontFeatures: const [FontFeature.tabularFigures()],
+                  color: limit != null && record.usedMinutesToday >= limit
+                      ? coral
+                      : AppColors.textPrimary(context),
+                ),
               ),
-              const SizedBox(width: 8),
-              Expanded(
-                child: Text(
-                  l10n.tr('usage_telemetry_boundary'),
-                  style: const TextStyle(
-                    fontWeight: FontWeight.w800,
-                    fontSize: 13.5,
+              if (matchingRule == null)
+                InkWell(
+                  onTap: () {
+                    Navigator.pop(context);
+                    _showRuleEditor(
+                      this.context,
+                      provider,
+                      presetAppName: record.appName,
+                      presetPackageName: record.packageName,
+                    );
+                  },
+                  child: Padding(
+                    padding: const EdgeInsets.only(top: 2),
+                    child: Text(
+                      l10n.tr('set_limit'),
+                      style: TextStyle(
+                        fontSize: 11.5,
+                        fontWeight: FontWeight.w500,
+                        color: coral,
+                      ),
+                    ),
                   ),
                 ),
-              ),
             ],
-          ),
-          const SizedBox(height: 6),
-          Text(
-            snapshot.honestBoundaryMessage.isNotEmpty
-                ? snapshot.honestBoundaryMessage
-                : l10n.tr('grant_usage_access_in_permission_center'),
-            style: TextStyle(
-              fontSize: 12,
-              color: AppColors.textSecondary(context),
-            ),
-          ),
-          const SizedBox(height: 8),
-          FilledButton.tonal(
-            onPressed: () {
-              Navigator.of(context).push(
-                MaterialPageRoute(
-                  builder: (_) => const PermissionCenterScreen(),
-                ),
-              );
-            },
-            child: Text(l10n.tr('open_permission_center')),
           ),
         ],
       ),
@@ -1371,6 +1061,7 @@ class _DigitalDisciplineScreenState extends State<DigitalDisciplineScreen>
     String? presetPackageName,
   }) async {
     final l10n = context.l10n;
+    final coral = AppColors.rooAdaptive(context);
     final nameController = TextEditingController(
       text: existing?.displayName ?? presetAppName ?? '',
     );
@@ -1396,10 +1087,10 @@ class _DigitalDisciplineScreenState extends State<DigitalDisciplineScreen>
       text: existing?.blockedScheduleEnd ?? '',
     );
 
-    var level =
-        existing?.interventionLevel ?? WellbeingInterventionLevel.preLimitWarning;
-    var limitAction = existing?.resolvedLimitAction ??
-        UsageLimitAction.warningOnly;
+    var level = existing?.interventionLevel ??
+        WellbeingInterventionLevel.preLimitWarning;
+    var limitAction =
+        existing?.resolvedLimitAction ?? UsageLimitAction.warningOnly;
     var resetTime = TimeOfDay(
       hour: existing?.dailyResetHour ?? 0,
       minute: existing?.dailyResetMinute ?? 0,
@@ -1410,17 +1101,17 @@ class _DigitalDisciplineScreenState extends State<DigitalDisciplineScreen>
       isScrollControlled: true,
       backgroundColor: AppColors.sheetSurface(context),
       shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(22)),
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
       ),
       builder: (sheetCtx) {
         return StatefulBuilder(
           builder: (ctx, setModalState) {
             return Padding(
               padding: EdgeInsets.fromLTRB(
+                20,
                 18,
-                18,
-                18,
-                MediaQuery.of(ctx).viewInsets.bottom + 18,
+                20,
+                MediaQuery.of(ctx).viewInsets.bottom + 20,
               ),
               child: SingleChildScrollView(
                 child: Column(
@@ -1436,15 +1127,17 @@ class _DigitalDisciplineScreenState extends State<DigitalDisciplineScreen>
                                 : l10n.tr('add_usage_limit_app'),
                             style: const TextStyle(
                               fontSize: 17,
-                              fontWeight: FontWeight.w800,
+                              fontWeight: FontWeight.w600,
                             ),
                           ),
                         ),
                         TextButton.icon(
-                          icon: const Icon(Icons.apps_rounded, size: 18),
+                          style: TextButton.styleFrom(foregroundColor: coral),
+                          icon: const Icon(Icons.apps_rounded, size: 17),
                           label: Text(l10n.tr('pick_installed')),
                           onPressed: () async {
-                            final picked = await WellbeingAppPickerSheet.pickApps(
+                            final picked =
+                                await WellbeingAppPickerSheet.pickApps(
                               ctx,
                               multiSelect: false,
                               title: l10n.tr('pick_app_usage_limit'),
@@ -1465,7 +1158,6 @@ class _DigitalDisciplineScreenState extends State<DigitalDisciplineScreen>
                       controller: nameController,
                       decoration: InputDecoration(
                         labelText: l10n.tr('app_name'),
-                        border: const OutlineInputBorder(),
                       ),
                     ),
                     const SizedBox(height: 10),
@@ -1473,7 +1165,6 @@ class _DigitalDisciplineScreenState extends State<DigitalDisciplineScreen>
                       controller: packageController,
                       decoration: InputDecoration(
                         labelText: l10n.tr('package_id_example'),
-                        border: const OutlineInputBorder(),
                       ),
                     ),
                     const SizedBox(height: 10),
@@ -1485,7 +1176,6 @@ class _DigitalDisciplineScreenState extends State<DigitalDisciplineScreen>
                             keyboardType: TextInputType.number,
                             decoration: InputDecoration(
                               labelText: l10n.tr('daily_limit_min'),
-                              border: const OutlineInputBorder(),
                             ),
                           ),
                         ),
@@ -1496,7 +1186,6 @@ class _DigitalDisciplineScreenState extends State<DigitalDisciplineScreen>
                             keyboardType: TextInputType.number,
                             decoration: InputDecoration(
                               labelText: l10n.tr('warning_percent'),
-                              border: const OutlineInputBorder(),
                             ),
                           ),
                         ),
@@ -1511,7 +1200,6 @@ class _DigitalDisciplineScreenState extends State<DigitalDisciplineScreen>
                             keyboardType: TextInputType.number,
                             decoration: InputDecoration(
                               labelText: l10n.tr('weekday_limit_opt'),
-                              border: const OutlineInputBorder(),
                             ),
                           ),
                         ),
@@ -1522,7 +1210,6 @@ class _DigitalDisciplineScreenState extends State<DigitalDisciplineScreen>
                             keyboardType: TextInputType.number,
                             decoration: InputDecoration(
                               labelText: l10n.tr('weekend_limit_opt'),
-                              border: const OutlineInputBorder(),
                             ),
                           ),
                         ),
@@ -1533,7 +1220,6 @@ class _DigitalDisciplineScreenState extends State<DigitalDisciplineScreen>
                       initialValue: limitAction,
                       decoration: InputDecoration(
                         labelText: l10n.tr('action_when_limit_reached'),
-                        border: const OutlineInputBorder(),
                       ),
                       items: UsageLimitAction.values
                           .map(
@@ -1552,7 +1238,6 @@ class _DigitalDisciplineScreenState extends State<DigitalDisciplineScreen>
                       initialValue: level,
                       decoration: InputDecoration(
                         labelText: l10n.tr('intervention_level'),
-                        border: const OutlineInputBorder(),
                       ),
                       items: WellbeingInterventionLevel.values
                           .map(
@@ -1566,14 +1251,19 @@ class _DigitalDisciplineScreenState extends State<DigitalDisciplineScreen>
                         if (v != null) setModalState(() => level = v);
                       },
                     ),
-                    const SizedBox(height: 10),
+                    const SizedBox(height: 6),
                     ListTile(
                       contentPadding: EdgeInsets.zero,
-                      leading: const Icon(Icons.schedule_rounded),
-                      title: Text(l10n.tr('daily_reset_time')),
+                      title: Text(
+                        l10n.tr('daily_reset_time'),
+                        style: const TextStyle(fontSize: 14),
+                      ),
                       trailing: Text(
                         '${resetTime.hour.toString().padLeft(2, '0')}:${resetTime.minute.toString().padLeft(2, '0')}',
-                        style: const TextStyle(fontWeight: FontWeight.w700),
+                        style: const TextStyle(
+                          fontWeight: FontWeight.w600,
+                          fontFeatures: [FontFeature.tabularFigures()],
+                        ),
                       ),
                       onTap: () async {
                         final picked = await showTimePicker(
@@ -1592,7 +1282,6 @@ class _DigitalDisciplineScreenState extends State<DigitalDisciplineScreen>
                             controller: startController,
                             decoration: InputDecoration(
                               labelText: l10n.tr('schedule_start_hhmm'),
-                              border: const OutlineInputBorder(),
                             ),
                           ),
                         ),
@@ -1602,7 +1291,6 @@ class _DigitalDisciplineScreenState extends State<DigitalDisciplineScreen>
                             controller: endController,
                             decoration: InputDecoration(
                               labelText: l10n.tr('schedule_end_hhmm'),
-                              border: const OutlineInputBorder(),
                             ),
                           ),
                         ),
@@ -1619,7 +1307,7 @@ class _DigitalDisciplineScreenState extends State<DigitalDisciplineScreen>
                             },
                             child: Text(
                               l10n.tr('delete'),
-                              style: const TextStyle(color: AppColors.error),
+                              style: TextStyle(color: coral),
                             ),
                           ),
                         const Spacer(),
@@ -1629,6 +1317,10 @@ class _DigitalDisciplineScreenState extends State<DigitalDisciplineScreen>
                         ),
                         const SizedBox(width: 8),
                         FilledButton(
+                          style: FilledButton.styleFrom(
+                            backgroundColor: coral,
+                            foregroundColor: Colors.white,
+                          ),
                           onPressed: () async {
                             final appName = nameController.text.trim();
                             final pkg = packageController.text.trim();
@@ -1689,97 +1381,13 @@ class _DigitalDisciplineScreenState extends State<DigitalDisciplineScreen>
     );
   }
 
-  // ---------------------------------------------------------------------------
-  // Shared UI Builders
-  // ---------------------------------------------------------------------------
-
-  Widget _buildMetricTile(
-    BuildContext context, {
-    required String label,
-    required String value,
-    required Color color,
-  }) {
-    return Expanded(
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
-        decoration: BoxDecoration(
-          color: color.withValues(alpha: 0.1),
-          borderRadius: BorderRadius.circular(12),
-        ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              value,
-              style: TextStyle(
-                fontSize: 16,
-                fontWeight: FontWeight.w800,
-                color: color,
-              ),
-            ),
-            const SizedBox(height: 2),
-            Text(
-              label,
-              maxLines: 2,
-              overflow: TextOverflow.ellipsis,
-              style: TextStyle(
-                fontSize: 11,
-                color: AppColors.textSecondary(context),
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  Widget _buildOverviewSectionCard(
-    BuildContext context, {
-    required String title,
-    required IconData icon,
-    required Color color,
-    required Widget child,
-    String? actionLabel,
-    VoidCallback? onAction,
-  }) {
-    return Container(
-      padding: const EdgeInsets.all(14),
-      decoration: BoxDecoration(
-        color: AppColors.cardSurface(context),
-        borderRadius: BorderRadius.circular(18),
-        border: Border.all(color: AppColors.border(context)),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              Icon(icon, color: color, size: 18),
-              const SizedBox(width: 8),
-              Expanded(
-                child: Text(
-                  title,
-                  style: const TextStyle(
-                    fontSize: 14.5,
-                    fontWeight: FontWeight.w800,
-                  ),
-                ),
-              ),
-              if (actionLabel != null && onAction != null)
-                TextButton(
-                  onPressed: onAction,
-                  child: Text(
-                    actionLabel,
-                    style: const TextStyle(fontSize: 12),
-                  ),
-                ),
-            ],
-          ),
-          const SizedBox(height: 8),
-          child,
-        ],
-      ),
-    );
+  String _formatHeroMinutes(int minutes) {
+    final h = minutes ~/ 60;
+    final m = minutes % 60;
+    if (h > 0) {
+      return '${h}h ${m.toString().padLeft(2, '0')}m';
+    }
+    return '${m}m';
   }
 
   String _formatMinutes(int minutes) {

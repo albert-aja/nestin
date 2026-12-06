@@ -4,6 +4,7 @@ import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:timezone/data/latest_all.dart' as tz;
 import 'package:timezone/timezone.dart' as tz;
 import '../../core/l10n/app_localizations.dart';
+import '../models/alarm_schedule.dart';
 import '../models/before_you_go.dart';
 import '../models/medication_item.dart';
 import '../models/medication_snooze.dart';
@@ -43,6 +44,18 @@ class NotificationService {
   static const String departureCategoryId = 'nestin_departure_category';
   static const Duration departureSnoozeDuration =
       DepartureSnooze.defaultSnoozeDuration;
+
+  static const String actionAlarmSnooze = 'alarm_action_snooze';
+  static const String actionAlarmDismiss = 'alarm_action_dismiss';
+  static const String actionAlarmSolveToDismiss = 'alarm_action_solve_dismiss';
+
+  static const String actionTimerPauseResume = 'timer_action_pause_resume';
+  static const String actionTimerAdd1m = 'timer_action_add_1m';
+  static const String actionTimerStop = 'timer_action_stop';
+
+  static const String pomodoroOngoingChannelId = 'nestin_pomodoro_ongoing_channel';
+  static const int pomodoroOngoingNotificationId = 7770;
+  static const String timerOngoingChannelId = 'nestin_timer_ongoing_channel';
 
   static const String alarmChannelId = 'nestin_alarm_channel';
   static const String alarmChannelName = 'Nestin Alarms';
@@ -175,10 +188,60 @@ class NotificationService {
     return true;
   }
 
+  static List<AndroidNotificationAction> _buildAlarmActions({
+    required int snoozeMinutes,
+    required bool canSnooze,
+    required bool hasChallenge,
+    String? snoozeLabel,
+    String? dismissLabel,
+    String? solveLabel,
+  }) {
+    final l10n = AppLocalizations.current;
+    final actions = <AndroidNotificationAction>[];
+    if (canSnooze) {
+      actions.add(
+        AndroidNotificationAction(
+          actionAlarmSnooze,
+          snoozeLabel ??
+              l10n.tr('roo_notif_snooze_xm', {'mins': snoozeMinutes}),
+          showsUserInterface: false,
+          cancelNotification: true,
+        ),
+      );
+    }
+    if (hasChallenge) {
+      actions.add(
+        AndroidNotificationAction(
+          actionAlarmSolveToDismiss,
+          solveLabel ?? l10n.tr('roo_notif_solve_to_dismiss'),
+          showsUserInterface: true,
+          cancelNotification: false,
+        ),
+      );
+    } else {
+      actions.add(
+        AndroidNotificationAction(
+          actionAlarmDismiss,
+          dismissLabel ?? l10n.tr('dismiss'),
+          showsUserInterface: false,
+          cancelNotification: true,
+        ),
+      );
+    }
+    return actions;
+  }
+
   Future<void> showAlarmNotification({
     required int id,
     required String title,
     required String body,
+    String? alarmId,
+    int snoozeMinutes = 9,
+    bool canSnooze = true,
+    bool hasChallenge = false,
+    String? snoozeLabel,
+    String? dismissLabel,
+    String? solveLabel,
   }) async {
     final l10n = AppLocalizations.current;
     final androidDetails = AndroidNotificationDetails(
@@ -186,11 +249,21 @@ class NotificationService {
       l10n.tr('notif_channel_alarm_name'),
       channelDescription: l10n.tr('notif_channel_alarm_desc'),
       importance: Importance.max,
-      priority: Priority.high,
+      priority: Priority.max,
+      ongoing: true,
+      autoCancel: false,
       fullScreenIntent: true,
       playSound: true,
       enableVibration: true,
       category: AndroidNotificationCategory.alarm,
+      actions: _buildAlarmActions(
+        snoozeMinutes: snoozeMinutes,
+        canSnooze: canSnooze,
+        hasChallenge: hasChallenge,
+        snoozeLabel: snoozeLabel,
+        dismissLabel: dismissLabel,
+        solveLabel: solveLabel,
+      ),
     );
 
     const darwinDetails = DarwinNotificationDetails(
@@ -210,7 +283,7 @@ class NotificationService {
       title: title,
       body: body,
       notificationDetails: details,
-      payload: 'alarm_$id',
+      payload: alarmId != null ? 'alarm|$alarmId' : 'alarm_$id',
     );
   }
 
@@ -219,6 +292,13 @@ class NotificationService {
     required String title,
     required String body,
     required DateTime scheduledDate,
+    String? alarmId,
+    int snoozeMinutes = 9,
+    bool canSnooze = true,
+    bool hasChallenge = false,
+    String? snoozeLabel,
+    String? dismissLabel,
+    String? solveLabel,
   }) async {
     try {
       final l10n = AppLocalizations.current;
@@ -229,11 +309,21 @@ class NotificationService {
         l10n.tr('notif_channel_alarm_name'),
         channelDescription: l10n.tr('notif_channel_alarm_desc'),
         importance: Importance.max,
-        priority: Priority.high,
+        priority: Priority.max,
+        ongoing: true,
+        autoCancel: false,
         fullScreenIntent: true,
         playSound: true,
         enableVibration: true,
         category: AndroidNotificationCategory.alarm,
+        actions: _buildAlarmActions(
+          snoozeMinutes: snoozeMinutes,
+          canSnooze: canSnooze,
+          hasChallenge: hasChallenge,
+          snoozeLabel: snoozeLabel,
+          dismissLabel: dismissLabel,
+          solveLabel: solveLabel,
+        ),
       );
 
       const darwinDetails = DarwinNotificationDetails(
@@ -253,7 +343,7 @@ class NotificationService {
         body: body,
         scheduledDate: tzTime,
         notificationDetails: details,
-        payload: 'alarm_$id',
+        payload: alarmId != null ? 'alarm|$alarmId' : 'alarm_$id',
         androidScheduleMode: AndroidScheduleMode.exactAllowWhileIdle,
       );
     } catch (_) {
@@ -333,6 +423,191 @@ class NotificationService {
       body: body,
       notificationDetails: details,
     );
+  }
+
+  /// Silent ongoing chronometer notification for active Pomodoro focus/break sessions.
+  Future<void> showPomodoroOngoingNotification({
+    required String title,
+    required String body,
+    required DateTime endAt,
+  }) async {
+    if (!_initialized) return;
+    try {
+      final androidDetails = AndroidNotificationDetails(
+        pomodoroOngoingChannelId,
+        'Pomodoro Countdown',
+        channelDescription: 'Silent live countdown for active focus sessions',
+        importance: Importance.low,
+        priority: Priority.low,
+        silent: true,
+        playSound: false,
+        enableVibration: false,
+        ongoing: true,
+        onlyAlertOnce: true,
+        autoCancel: false,
+        usesChronometer: true,
+        chronometerCountDown: true,
+        when: endAt.millisecondsSinceEpoch,
+        category: AndroidNotificationCategory.progress,
+      );
+      const darwinDetails = DarwinNotificationDetails(
+        presentAlert: false,
+        presentSound: false,
+        presentBadge: false,
+      );
+      await _plugin.show(
+        id: pomodoroOngoingNotificationId,
+        title: title,
+        body: body,
+        notificationDetails: NotificationDetails(
+          android: androidDetails,
+          iOS: darwinDetails,
+        ),
+        payload: 'nestin://timers?tab=0',
+      );
+    } catch (_) {}
+  }
+
+  Future<void> cancelPomodoroOngoingNotification() async {
+    await cancel(pomodoroOngoingNotificationId);
+  }
+
+  static int customTimerOngoingId(String timerId) =>
+      780000 + (timerId.hashCode & 0xFFFF);
+
+  static int customTimerAlertId(String timerId) =>
+      790000 + (timerId.hashCode & 0xFFFF);
+
+  /// Ongoing countdown notification for an active Custom Timer with inline
+  /// Pause/Resume, +1m, and Stop actions.
+  Future<void> showCustomTimerOngoingNotification({
+    required String timerId,
+    required String title,
+    required String body,
+    required bool isPaused,
+    DateTime? endAt,
+    required String pauseResumeLabel,
+    required String add1mLabel,
+    required String stopLabel,
+  }) async {
+    if (!_initialized) return;
+    try {
+      final showChronometer = !isPaused && endAt != null;
+      final androidDetails = AndroidNotificationDetails(
+        timerOngoingChannelId,
+        'Active Timers',
+        channelDescription: 'Live countdown and controls for running timers',
+        importance: Importance.low,
+        priority: Priority.low,
+        silent: true,
+        playSound: false,
+        enableVibration: false,
+        ongoing: true,
+        onlyAlertOnce: true,
+        autoCancel: false,
+        usesChronometer: showChronometer,
+        chronometerCountDown: showChronometer,
+        when: showChronometer ? endAt.millisecondsSinceEpoch : null,
+        category: AndroidNotificationCategory.progress,
+        actions: <AndroidNotificationAction>[
+          AndroidNotificationAction(
+            actionTimerPauseResume,
+            pauseResumeLabel,
+            showsUserInterface: false,
+            cancelNotification: false,
+          ),
+          AndroidNotificationAction(
+            actionTimerAdd1m,
+            add1mLabel,
+            showsUserInterface: false,
+            cancelNotification: false,
+          ),
+          AndroidNotificationAction(
+            actionTimerStop,
+            stopLabel,
+            showsUserInterface: false,
+            cancelNotification: true,
+          ),
+        ],
+      );
+      const darwinDetails = DarwinNotificationDetails(
+        presentAlert: false,
+        presentSound: false,
+      );
+      await _plugin.show(
+        id: customTimerOngoingId(timerId),
+        title: title,
+        body: body,
+        notificationDetails: NotificationDetails(
+          android: androidDetails,
+          iOS: darwinDetails,
+        ),
+        payload: 'timer|$timerId',
+      );
+    } catch (_) {}
+  }
+
+  Future<void> cancelCustomTimerOngoingNotification(String timerId) async {
+    await cancel(customTimerOngoingId(timerId));
+  }
+
+  /// High-priority full-screen alert notification when a Custom Timer reaches 00:00.
+  Future<void> showTimerEndAlertNotification({
+    required String timerId,
+    required String title,
+    required String body,
+    required String add1mLabel,
+    required String stopLabel,
+  }) async {
+    if (!_initialized) return;
+    try {
+      final l10n = AppLocalizations.current;
+      final androidDetails = AndroidNotificationDetails(
+        timerChannelId,
+        l10n.tr('notif_channel_timer_name'),
+        channelDescription: l10n.tr('notif_channel_timer_desc'),
+        importance: Importance.max,
+        priority: Priority.max,
+        ongoing: true,
+        autoCancel: false,
+        fullScreenIntent: true,
+        playSound: true,
+        enableVibration: true,
+        category: AndroidNotificationCategory.alarm,
+        actions: <AndroidNotificationAction>[
+          AndroidNotificationAction(
+            actionTimerAdd1m,
+            add1mLabel,
+            showsUserInterface: false,
+            cancelNotification: true,
+          ),
+          AndroidNotificationAction(
+            actionTimerStop,
+            stopLabel,
+            showsUserInterface: false,
+            cancelNotification: true,
+          ),
+        ],
+      );
+      const darwinDetails = DarwinNotificationDetails(
+        presentAlert: true,
+        presentSound: true,
+      );
+      await _plugin.show(
+        id: customTimerAlertId(timerId),
+        title: title,
+        body: body,
+        notificationDetails: NotificationDetails(
+          android: androidDetails,
+          iOS: darwinDetails,
+        ),
+        payload: 'timer_ring|$timerId',
+      );
+    } catch (_) {}
+  }
+
+  Future<void> cancelTimerEndAlertNotification(String timerId) async {
+    await cancel(customTimerAlertId(timerId));
   }
 
   Future<void> showWellnessNotification({
@@ -583,9 +858,85 @@ class NotificationService {
           notificationOverride: notificationOverride,
           nowOverride: nowOverride,
         );
+      case actionAlarmSnooze:
+      case actionAlarmDismiss:
+        return _handleBackgroundAlarmAction(
+          response,
+          storageOverride: storageOverride,
+          notificationOverride: notificationOverride,
+          nowOverride: nowOverride,
+        );
       default:
         return false;
     }
+  }
+
+  static Future<bool> _handleBackgroundAlarmAction(
+    NotificationResponse response, {
+    StorageService? storageOverride,
+    NotificationService? notificationOverride,
+    DateTime? nowOverride,
+  }) async {
+    final payload = response.payload ?? '';
+    if (!payload.startsWith('alarm|')) return false;
+    final alarmId = payload.substring('alarm|'.length);
+    if (alarmId.isEmpty) return false;
+
+    ensureTimezonesInitialized();
+    final storage = storageOverride ?? await StorageService.init();
+    final notif = notificationOverride ?? NotificationService();
+    final now = nowOverride ?? DateTime.now();
+
+    final alarms = storage.loadAlarms();
+    final idx = alarms.indexWhere((a) => a.id == alarmId);
+    if (idx == -1) return false;
+    final alarm = alarms[idx];
+
+    if (response.id != null) {
+      await notif.cancel(response.id!);
+    }
+    await notif.cancel(alarm.id.hashCode);
+
+    if (response.actionId == actionAlarmSnooze) {
+      final mins = alarm.nextSnoozeMinutes;
+      final snoozeTarget = now.add(Duration(minutes: mins));
+      final updated = alarm.copyWith(
+        snoozeCount: alarm.snoozeCount + 1,
+        snoozeUntil: snoozeTarget,
+        updatedAt: now,
+      );
+      alarms[idx] = updated;
+      await storage.saveAlarms(alarms);
+      final canSnoozeAgain = updated.maxSnoozeCount == 0 ||
+          updated.snoozeCount < updated.maxSnoozeCount;
+      await notif.scheduleAlarmNotification(
+        id: updated.id.hashCode,
+        alarmId: updated.id,
+        title: updated.title,
+        body: AppLocalizations.current.tr(
+          'nestin_alarm',
+          {'alarm_formattedTime': updated.formattedTime()},
+        ),
+        scheduledDate: snoozeTarget,
+        snoozeMinutes: updated.nextSnoozeMinutes,
+        canSnooze: canSnoozeAgain,
+      );
+      return true;
+    }
+
+    if (response.actionId == actionAlarmDismiss) {
+      alarms[idx] = alarm.copyWith(
+        isEnabled: alarm.schedule.type == ScheduleType.oneTime
+            ? false
+            : alarm.isEnabled,
+        clearSnoozeUntil: true,
+        snoozeCount: 0,
+        updatedAt: now,
+      );
+      await storage.saveAlarms(alarms);
+      return true;
+    }
+    return false;
   }
 
   static Future<bool> _handleBackgroundMedicationSnooze(

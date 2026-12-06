@@ -9,7 +9,7 @@ import '../../../data/models/mental_wellness_models.dart';
 import '../../../providers/break_the_cycle_provider.dart';
 import '../../../providers/journal_provider.dart';
 import '../../../providers/seren_relaxation_provider.dart';
-import 'seren_relaxation_screen.dart';
+import 'seren_breathing_screen.dart';
 
 const Color kSerenWellnessPurple = AppColors.seren;
 const Color kSerenWellnessLavender = AppColors.serenLight;
@@ -169,16 +169,13 @@ class EfaGuidedSupportSheet extends StatelessWidget {
             Container(
               padding: const EdgeInsets.all(12),
               decoration: BoxDecoration(
-                color: AppColors.elevatedSurface(context),
+                color: AppColors.heroWashForAccent(context, AppColors.seren),
                 borderRadius: BorderRadius.circular(14),
-                border: Border.all(
-                  color: kSerenWellnessPurple.withValues(alpha: 0.25),
-                ),
               ),
               child: Text(
                 l10n.tr(feltState.encouragementKey),
                 style: TextStyle(
-                  fontSize: 12,
+                  fontSize: 12.5,
                   height: 1.45,
                   color: AppColors.textPrimary(context),
                 ),
@@ -217,11 +214,11 @@ class EfaGuidedSupportSheet extends StatelessWidget {
                     }
                   },
                   child: Container(
+                    constraints: const BoxConstraints(minHeight: 48),
                     padding: const EdgeInsets.all(12),
                     decoration: BoxDecoration(
-                      color: AppColors.cardSurface(context),
+                      color: AppColors.recessedSurface(context),
                       borderRadius: BorderRadius.circular(14),
-                      border: Border.all(color: AppColors.border(context)),
                     ),
                     child: Row(
                       children: [
@@ -394,11 +391,8 @@ class _SensoryGroundingSheetState extends State<SensoryGroundingSheet> {
           Container(
             padding: const EdgeInsets.all(16),
             decoration: BoxDecoration(
-              color: AppColors.elevatedSurface(context),
+              color: AppColors.recessedSurface(context),
               borderRadius: BorderRadius.circular(18),
-              border: Border.all(
-                color: kSerenWellnessPurple.withValues(alpha: 0.35),
-              ),
             ),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -499,271 +493,20 @@ class _SensoryGroundingSheetState extends State<SensoryGroundingSheet> {
   }
 }
 
-/// Optional non-medical breathing break modal (`EFA-04`).
-class BreathingBreakSheet extends StatefulWidget {
-  final BreakTheCycleProvider btc;
-
-  const BreathingBreakSheet({super.key, required this.btc});
+/// Optional non-medical breathing break launcher (`EFA-04`).
+///
+/// Opens the unified Full-Canvas [SerenBreathingScreen].
+class BreathingBreakSheet {
+  BreathingBreakSheet._();
 
   static Future<void> show(
     BuildContext context, {
     required BreakTheCycleProvider btc,
   }) {
-    return showModalBottomSheet<void>(
-      context: context,
-      isScrollControlled: true,
-      backgroundColor: Colors.transparent,
-      builder: (_) => BreathingBreakSheet(btc: btc),
-    );
-  }
-
-  @override
-  State<BreathingBreakSheet> createState() => _BreathingBreakSheetState();
-}
-
-class _BreathingBreakSheetState extends State<BreathingBreakSheet> {
-  String _modeId = 'coherent'; // coherent, box, 478
-  bool _running = false;
-  int _phaseIndex = 0;
-  int _secondsLeft = 5;
-  Timer? _timer;
-
-  List<(String, int)> get _phases {
-    switch (_modeId) {
-      case 'box':
-        return [
-          ('mw_breath_phase_inhale', 4),
-          ('mw_breath_phase_hold', 4),
-          ('mw_breath_phase_exhale', 4),
-          ('mw_breath_phase_rest', 4),
-        ];
-      case '478':
-        return [
-          ('mw_breath_phase_inhale', 4),
-          ('mw_breath_phase_hold', 7),
-          ('mw_breath_phase_exhale', 8),
-        ];
-      case 'coherent':
-      default:
-        return [
-          ('mw_breath_phase_inhale', 5),
-          ('mw_breath_phase_exhale', 5),
-        ];
-    }
-  }
-
-  @override
-  void dispose() {
-    _timer?.cancel();
-    super.dispose();
-  }
-
-  void _start() {
-    _timer?.cancel();
-    setState(() {
-      _running = true;
-      _phaseIndex = 0;
-      _secondsLeft = _phases.first.$2;
-    });
-    _timer = Timer.periodic(const Duration(seconds: 1), (timer) {
-      if (!mounted) {
-        timer.cancel();
-        return;
-      }
-      if (_secondsLeft > 1) {
-        setState(() => _secondsLeft -= 1);
-      } else {
-        try {
-          HapticFeedback.selectionClick();
-        } catch (_) {}
-        setState(() {
-          _phaseIndex = (_phaseIndex + 1) % _phases.length;
-          _secondsLeft = _phases[_phaseIndex].$2;
-        });
-      }
-    });
-  }
-
-  Future<void> _stop() async {
-    _timer?.cancel();
-    if (_running) {
-      await widget.btc.recordBreathingBreakCompleted();
-    }
-    if (mounted) {
-      setState(() => _running = false);
-    }
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final l10n = context.l10n;
-    final currentPhase = _phases[_phaseIndex % _phases.length];
-
-    return Container(
-      padding: EdgeInsets.fromLTRB(
-        20,
-        16,
-        20,
-        MediaQuery.of(context).viewInsets.bottom + 24,
-      ),
-      decoration: BoxDecoration(
-        color: AppColors.sheetSurface(context),
-        borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
-      ),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Text(
-                l10n.tr('mw_breathing_title'),
-                style: TextStyle(
-                  fontSize: 16,
-                  fontWeight: FontWeight.w800,
-                  color: AppColors.textPrimary(context),
-                ),
-              ),
-              IconButton(
-                onPressed: () {
-                  _timer?.cancel();
-                  Navigator.of(context).pop();
-                },
-                icon: const Icon(Icons.close_rounded),
-              ),
-            ],
-          ),
-          Text(
-            l10n.tr('mw_breathing_subtitle'),
-            style: TextStyle(
-              fontSize: 12,
-              color: AppColors.textSecondary(context),
-            ),
-          ),
-          const SizedBox(height: 12),
-          Wrap(
-            spacing: 8,
-            children: [
-              ChoiceChip(
-                selected: _modeId == 'coherent',
-                label: Text(l10n.tr('mw_breath_coherent_label')),
-                onSelected: (_) {
-                  _timer?.cancel();
-                  setState(() {
-                    _modeId = 'coherent';
-                    _running = false;
-                    _phaseIndex = 0;
-                    _secondsLeft = _phases.first.$2;
-                  });
-                },
-              ),
-              ChoiceChip(
-                selected: _modeId == 'box',
-                label: Text(l10n.tr('mw_breath_box_label')),
-                onSelected: (_) {
-                  _timer?.cancel();
-                  setState(() {
-                    _modeId = 'box';
-                    _running = false;
-                    _phaseIndex = 0;
-                    _secondsLeft = _phases.first.$2;
-                  });
-                },
-              ),
-              ChoiceChip(
-                selected: _modeId == '478',
-                label: Text(l10n.tr('mw_breath_478_label')),
-                onSelected: (_) {
-                  _timer?.cancel();
-                  setState(() {
-                    _modeId = '478';
-                    _running = false;
-                    _phaseIndex = 0;
-                    _secondsLeft = _phases.first.$2;
-                  });
-                },
-              ),
-            ],
-          ),
-          const SizedBox(height: 16),
-          Container(
-            padding: const EdgeInsets.symmetric(vertical: 22, horizontal: 16),
-            decoration: BoxDecoration(
-              color: AppColors.elevatedSurface(context),
-              borderRadius: BorderRadius.circular(18),
-              border: Border.all(
-                color: kSerenWellnessPurple.withValues(alpha: 0.35),
-              ),
-            ),
-            child: Column(
-              children: [
-                Text(
-                  _running
-                      ? l10n.tr(currentPhase.$1)
-                      : l10n.tr('ready_to_breathe'),
-                  style: TextStyle(
-                    fontSize: 16,
-                    fontWeight: FontWeight.w800,
-                    color: AppColors.textPrimary(context),
-                  ),
-                ),
-                const SizedBox(height: 6),
-                Text(
-                  '${_running ? _secondsLeft : _phases.first.$2}s',
-                  style: TextStyle(
-                    fontSize: 28,
-                    fontWeight: FontWeight.w900,
-                    color: AppColors.adaptive(
-                      context,
-                      dark: kSerenWellnessLavender,
-                      light: kSerenWellnessPurple,
-                    ),
-                  ),
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(height: 10),
-          Text(
-            l10n.tr('mw_breath_comfort_notice'),
-            textAlign: TextAlign.center,
-            style: TextStyle(
-              fontSize: 11,
-              color: AppColors.textSecondary(context),
-            ),
-          ),
-          const SizedBox(height: 12),
-          FilledButton(
-            onPressed: _running ? _stop : _start,
-            style: FilledButton.styleFrom(
-              backgroundColor: kSerenWellnessPurple,
-              foregroundColor: Colors.white,
-              padding: const EdgeInsets.symmetric(vertical: 13),
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(14),
-              ),
-            ),
-            child: Text(
-              l10n.tr(_running ? 'mw_breath_stop' : 'mw_breath_start'),
-              style: const TextStyle(fontWeight: FontWeight.w700),
-            ),
-          ),
-          const SizedBox(height: 6),
-          TextButton(
-            onPressed: () {
-              _timer?.cancel();
-              Navigator.of(context).pop();
-              Navigator.of(context).push(
-                MaterialPageRoute<void>(
-                  builder: (_) => const SerenRelaxationScreen(initialTabIndex: 1),
-                ),
-              );
-            },
-            child: Text(l10n.tr('mw_breath_open_studio')),
-          ),
-        ],
-      ),
+    return SerenBreathingScreen.open(
+      context,
+      initialSessionId: 'breath_slow',
+      btc: btc,
     );
   }
 }
@@ -846,9 +589,8 @@ class EmotionalResetSheet extends StatelessWidget {
               child: Container(
                 padding: const EdgeInsets.all(12),
                 decoration: BoxDecoration(
-                  color: AppColors.elevatedSurface(context),
+                  color: AppColors.recessedSurface(context),
                   borderRadius: BorderRadius.circular(12),
-                  border: Border.all(color: AppColors.border(context)),
                 ),
                 child: Row(
                   children: [

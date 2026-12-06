@@ -6,6 +6,7 @@ import 'package:nestin/data/services/storage_service.dart';
 import 'package:nestin/data/services/notification_service.dart';
 import 'package:nestin/data/services/audio_service.dart';
 import 'package:nestin/data/services/ambient_sound_service.dart';
+import 'package:nestin/data/services/widget_sync_service.dart';
 import 'package:nestin/providers/timer_provider.dart';
 
 void main() {
@@ -223,6 +224,158 @@ void main() {
       expect(restoredLogs.length, 1);
       expect(restoredLogs.first.taskLabel, 'Architecture Sprint');
       expect(restoredLogs.first.ambientSoundUsed, 'forest');
+    });
+
+    test('Pomodoro native ongoing notification syncs controls and responds to togglePause/skip/stop actions', () async {
+      final calls = <Map<String, dynamic>>[];
+      WidgetSyncService.instance.methodInvoker = (method, args) async {
+        calls.add({'method': method, 'args': args});
+        if (method == 'consumeInitialRingingLaunch') return null;
+        return true;
+      };
+      addTearDown(() {
+        WidgetSyncService.instance.methodInvoker = null;
+      });
+
+      final provider = TimerProvider(
+        storageService,
+        notificationService,
+        audioService,
+      );
+      addTearDown(provider.dispose);
+
+      // 1. Start Pomodoro -> posts ongoing notification with Pause, Skip, Stop
+      await provider.startPomodoro();
+      final startCalls = calls
+          .where((c) => c['method'] == 'showNativePomodoroOngoingNotification')
+          .toList();
+      expect(startCalls, isNotEmpty);
+      final firstArgs = startCalls.last['args'] as Map<String, dynamic>;
+      expect(firstArgs['isPaused'], isFalse);
+      expect(firstArgs['pauseResumeLabel'], 'Pause');
+      expect(firstArgs['skipLabel'], 'Skip');
+      expect(firstArgs['stopLabel'], 'Stop');
+      expect(firstArgs['body'], contains('25:00'));
+
+      calls.clear();
+
+      // 2. Native notification Pause button -> pauses and updates label to Resume (without canceling!)
+      WidgetSyncService.instance.emitNativeAlarmTimerEventForTesting({
+        'event': 'pomodoroAction',
+        'action': 'togglePause',
+      });
+      await Future<void>.delayed(Duration.zero);
+      expect(provider.isPomodoroRunning, isTrue);
+      expect(provider.isPomodoroPaused, isTrue);
+      final pauseUpdate = calls.lastWhere(
+        (c) => c['method'] == 'showNativePomodoroOngoingNotification',
+      );
+      expect((pauseUpdate['args'] as Map<String, dynamic>)['isPaused'], isTrue);
+      expect((pauseUpdate['args'] as Map<String, dynamic>)['pauseResumeLabel'], 'Resume');
+
+      calls.clear();
+
+      // 3. Native notification Resume button -> resumes with Pause label
+      WidgetSyncService.instance.emitNativeAlarmTimerEventForTesting({
+        'event': 'pomodoroAction',
+        'action': 'togglePause',
+      });
+      await Future<void>.delayed(Duration.zero);
+      expect(provider.isPomodoroRunning, isTrue);
+      expect(provider.isPomodoroPaused, isFalse);
+      final resumeUpdate = calls.lastWhere(
+        (c) => c['method'] == 'showNativePomodoroOngoingNotification',
+      );
+      expect((resumeUpdate['args'] as Map<String, dynamic>)['isPaused'], isFalse);
+      expect((resumeUpdate['args'] as Map<String, dynamic>)['pauseResumeLabel'], 'Pause');
+
+      calls.clear();
+
+      // 4. Native notification Skip button -> transitions to shortBreak
+      WidgetSyncService.instance.emitNativeAlarmTimerEventForTesting({
+        'event': 'pomodoroAction',
+        'action': 'skip',
+      });
+      await Future<void>.delayed(Duration.zero);
+      expect(provider.pomodoroPhase, FocusPhase.shortBreak);
+      expect(provider.isPomodoroRunning, isFalse);
+      expect(
+        calls.any((c) => c['method'] == 'cancelNativePomodoroOngoingNotification'),
+        isTrue,
+      );
+
+      // 5. Start again then tap Stop -> resets cleanly and cancels notification
+      await provider.startPomodoro();
+      calls.clear();
+      WidgetSyncService.instance.emitNativeAlarmTimerEventForTesting({
+        'event': 'pomodoroAction',
+        'action': 'stop',
+      });
+      await Future<void>.delayed(Duration.zero);
+      expect(provider.isPomodoroRunning, isFalse);
+      expect(
+        calls.any((c) => c['method'] == 'cancelNativePomodoroOngoingNotification'),
+        isTrue,
+      );
+    });
+
+    test('Custom timer native ongoing notification handles togglePause, add1m, and stop actions', () async {
+      final calls = <Map<String, dynamic>>[];
+      WidgetSyncService.instance.methodInvoker = (method, args) async {
+        calls.add({'method': method, 'args': args});
+        if (method == 'consumeInitialRingingLaunch') return null;
+        return true;
+      };
+      addTearDown(() {
+        WidgetSyncService.instance.methodInvoker = null;
+      });
+
+      final provider = TimerProvider(
+        storageService,
+        notificationService,
+        audioService,
+      );
+      addTearDown(provider.dispose);
+
+      final timer = await provider.addTimer('Tea Steep', 180);
+      await provider.startTimer(timer.id);
+
+      final showCalls = calls
+          .where((c) => c['method'] == 'showNativeCustomTimerOngoingNotification')
+          .toList();
+      expect(showCalls, isNotEmpty);
+      expect((showCalls.last['args'] as Map<String, dynamic>)['id'], timer.id);
+
+      // Pause via native broadcast
+      WidgetSyncService.instance.emitNativeAlarmTimerEventForTesting({
+        'event': 'timerAction',
+        'action': 'togglePause',
+        'id': timer.id,
+      });
+      await Future<void>.delayed(Duration.zero);
+      expect(provider.timers.firstWhere((t) => t.id == timer.id).isPaused, isTrue);
+
+      // Add +1m via native broadcast
+      final beforeSec = provider.timers.firstWhere((t) => t.id == timer.id).remainingSeconds;
+      WidgetSyncService.instance.emitNativeAlarmTimerEventForTesting({
+        'event': 'timerAction',
+        'action': 'add1m',
+        'id': timer.id,
+      });
+      await Future<void>.delayed(Duration.zero);
+      expect(
+        provider.timers.firstWhere((t) => t.id == timer.id).remainingSeconds,
+        beforeSec + 60,
+      );
+
+      // Stop via native broadcast
+      WidgetSyncService.instance.emitNativeAlarmTimerEventForTesting({
+        'event': 'timerAction',
+        'action': 'stop',
+        'id': timer.id,
+      });
+      await Future<void>.delayed(Duration.zero);
+      expect(provider.timers.firstWhere((t) => t.id == timer.id).isRunning, isFalse);
     });
   });
 }

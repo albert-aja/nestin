@@ -9,7 +9,6 @@ import '../../../data/models/alarm.dart';
 import '../../../data/models/alarm_category.dart';
 import '../../../data/models/alarm_schedule.dart';
 import '../../../data/models/challenge_profile.dart';
-import '../../../data/services/audio_service.dart';
 import '../../../providers/alarm_provider.dart';
 import '../../../providers/settings_provider.dart';
 import '../../../providers/sound_provider.dart';
@@ -17,6 +16,17 @@ import '../../widgets/alarm_next_ring_snackbar.dart';
 import '../../widgets/sanctuary_roo_controls.dart';
 import 'sound_picker_sheet.dart';
 
+/// Zero-Scroll Cardless Open-Canvas Alarm Editor (`#FFFFFF` Light / `#101012` Dark).
+///
+/// Features:
+/// 1. Top Bar: Back arrow, `Edit Alarm`, subtle coral text `Save` top-right.
+/// 2. Bare Inline Rolling Scroll-Wheel Time Picker (`ListWheelScrollView.useDelegate`)
+///    framed strictly by two `0.5dp` horizontal hairlines + quiet coral `Rings in ...` caption.
+/// 3. Compact Two-Line Recurrence Zone: plain weekday letters `M T W T F S S` with
+///    `4dp` coral dots + `Once` · `Weekdays` · `Weekends` · `Every day` text presets.
+/// 4. 4 Petite Soft-Tinted Icon Toggles (`35dp` visual circles inside `48×48dp` targets):
+///    `Vibrate`, `Fade in`, `Gate` (`Math`/`Memory`/`Typing`), `Seren`.
+/// 5. Strictly 3 Flat Hairline Rows: `Label`, `Sound`, `Snooze`.
 class AlarmEditScreen extends StatefulWidget {
   final Alarm? initialAlarm;
 
@@ -27,10 +37,17 @@ class AlarmEditScreen extends StatefulWidget {
 }
 
 class _AlarmEditScreenState extends State<AlarmEditScreen> {
+  static const int _kLoopBase = 2400;
+
   late int _hour;
   late int _minute;
-  late TextEditingController _titleController;
-  late TextEditingController _descController;
+  late FixedExtentScrollController _hourWheelCtrl;
+  late FixedExtentScrollController _minuteWheelCtrl;
+  late FixedExtentScrollController _ampmWheelCtrl;
+  bool? _lastUse24Hour;
+
+  late String _title;
+  late String _description;
   late AlarmCategory _category;
   late ScheduleType _scheduleType;
   late Set<int> _selectedDays;
@@ -61,14 +78,12 @@ class _AlarmEditScreenState extends State<AlarmEditScreen> {
 
     _hour = a?.hour ?? 7;
     _minute = a?.minute ?? 0;
-    _titleController = TextEditingController(
-      text: a?.title ?? AppLocalizations.current.tr('roo_p5_alarm_default_title'),
-    );
-    _descController = TextEditingController(text: a?.description ?? '');
+    _title = a?.title ?? AppLocalizations.current.tr('roo_p5_alarm_default_title');
+    _description = a?.description ?? '';
     _category =
         a?.category ?? AlarmCategory.fromType(AlarmCategoryType.wakeUp);
     _scheduleType = a?.schedule.type ?? ScheduleType.weekdays;
-    _selectedDays = Set.from(a?.schedule.selectedDays ?? {1, 2, 3, 4, 5});
+    _selectedDays = _initialDaysFor(a?.schedule);
 
     _sound = a?.sound ?? 'rooster_dawn';
     _soundFilePath = a?.soundFilePath;
@@ -81,48 +96,152 @@ class _AlarmEditScreenState extends State<AlarmEditScreen> {
     _maxSnoozeCount = a?.maxSnoozeCount ?? 3;
     _shrinkingSnoozeEnabled = a?.shrinkingSnoozeEnabled ?? false;
 
-    _challengeInherited = a?.challengeInherited ?? true;
+    _challengeInherited = a?.challengeInherited ?? false;
     final override = a?.challengeOverride;
-    _challengeEnabled = override?.isEnabled ?? true;
+    _challengeEnabled = override?.isEnabled ?? false;
     _challengeType = override?.type ?? ChallengeType.math;
     _challengeDifficulty = override?.difficulty ?? ChallengeDifficulty.easy;
     _questionsCount = override?.questionsCount ?? 3;
     _allowSnoozeDuringChallenge = override?.allowSnoozeDuringChallenge ?? true;
     _serenAwakeningHandoff =
         a?.serenAwakeningHandoff ?? SerenAwakeningHandoffMode.none;
+
+    _hourWheelCtrl = FixedExtentScrollController(initialItem: _kLoopBase + _hour);
+    _minuteWheelCtrl =
+        FixedExtentScrollController(initialItem: _kLoopBase + _minute);
+    _ampmWheelCtrl =
+        FixedExtentScrollController(initialItem: _hour >= 12 ? 1 : 0);
+  }
+
+  static Set<int> _initialDaysFor(AlarmSchedule? schedule) {
+    if (schedule == null) return {1, 2, 3, 4, 5};
+    switch (schedule.type) {
+      case ScheduleType.oneTime:
+        return <int>{};
+      case ScheduleType.daily:
+        return {1, 2, 3, 4, 5, 6, 7};
+      case ScheduleType.weekdays:
+        return {1, 2, 3, 4, 5};
+      case ScheduleType.weekends:
+        return {6, 7};
+      case ScheduleType.customDays:
+        return Set<int>.from(schedule.selectedDays);
+    }
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final use24 = Provider.of<SettingsProvider>(context).use24Hour;
+    if (_lastUse24Hour != use24) {
+      _lastUse24Hour = use24;
+      final displayHourIdx = use24
+          ? (_kLoopBase + _hour)
+          : (_kLoopBase + ((_hour % 12 == 0 ? 12 : _hour % 12) - 1));
+      _hourWheelCtrl.dispose();
+      _hourWheelCtrl = FixedExtentScrollController(initialItem: displayHourIdx);
+      _ampmWheelCtrl.dispose();
+      _ampmWheelCtrl =
+          FixedExtentScrollController(initialItem: _hour >= 12 ? 1 : 0);
+    }
   }
 
   @override
   void dispose() {
-    _titleController.dispose();
-    _descController.dispose();
+    _hourWheelCtrl.dispose();
+    _minuteWheelCtrl.dispose();
+    _ampmWheelCtrl.dispose();
     super.dispose();
   }
 
-  Future<void> _pickTime() async {
-    final picked = await showTimePicker(
-      context: context,
-      initialTime: TimeOfDay(hour: _hour, minute: _minute),
-    );
-    if (picked != null) {
-      setState(() {
-        _hour = picked.hour;
-        _minute = picked.minute;
-      });
+  AlarmSchedule _buildCurrentSchedule() {
+    if (_scheduleType == ScheduleType.oneTime || _selectedDays.isEmpty) {
+      return AlarmSchedule.oneTime();
+    }
+    if (_selectedDays.length == 7) {
+      return AlarmSchedule.daily();
+    }
+    if (_selectedDays.length == 5 &&
+        _selectedDays.containsAll(const {1, 2, 3, 4, 5})) {
+      return AlarmSchedule.weekdays();
+    }
+    if (_selectedDays.length == 2 &&
+        _selectedDays.containsAll(const {6, 7})) {
+      return AlarmSchedule.weekends();
+    }
+    return AlarmSchedule.customDays(_selectedDays);
+  }
+
+  void _syncScheduleTypeFromDays() {
+    if (_selectedDays.isEmpty) {
+      _scheduleType = ScheduleType.oneTime;
+    } else if (_selectedDays.length == 7) {
+      _scheduleType = ScheduleType.daily;
+    } else if (_selectedDays.length == 5 &&
+        _selectedDays.containsAll(const {1, 2, 3, 4, 5})) {
+      _scheduleType = ScheduleType.weekdays;
+    } else if (_selectedDays.length == 2 &&
+        _selectedDays.containsAll(const {6, 7})) {
+      _scheduleType = ScheduleType.weekends;
+    } else {
+      _scheduleType = ScheduleType.customDays;
     }
   }
 
-  Alarm _buildAlarmModel(AppLocalizations l10n) {
-    AlarmSchedule schedule;
-    if (_scheduleType == ScheduleType.customDays) {
-      schedule = AlarmSchedule.customDays(_selectedDays);
-    } else if (_scheduleType == ScheduleType.weekdays) {
-      schedule = AlarmSchedule.weekdays();
-    } else if (_scheduleType == ScheduleType.daily) {
-      schedule = AlarmSchedule.daily();
-    } else {
-      schedule = AlarmSchedule.oneTime();
+  void _applyPreset(ScheduleType preset) {
+    HapticFeedback.selectionClick();
+    setState(() {
+      _scheduleType = preset;
+      switch (preset) {
+        case ScheduleType.oneTime:
+          _selectedDays = <int>{};
+          break;
+        case ScheduleType.weekdays:
+          _selectedDays = {1, 2, 3, 4, 5};
+          break;
+        case ScheduleType.weekends:
+          _selectedDays = {6, 7};
+          break;
+        case ScheduleType.daily:
+          _selectedDays = {1, 2, 3, 4, 5, 6, 7};
+          break;
+        case ScheduleType.customDays:
+          break;
+      }
+    });
+  }
+
+  void _toggleDay(int day) {
+    HapticFeedback.selectionClick();
+    setState(() {
+      if (_selectedDays.contains(day)) {
+        _selectedDays.remove(day);
+      } else {
+        _selectedDays.add(day);
+      }
+      _syncScheduleTypeFromDays();
+    });
+  }
+
+  WakeUpChallengeProfile _resolvedChallenge(WakeUpChallengeProfile global) {
+    if (_challengeInherited) {
+      if (_category.type != AlarmCategoryType.wakeUp) {
+        return const WakeUpChallengeProfile(id: 'none', isEnabled: false);
+      }
+      return global;
     }
+    return WakeUpChallengeProfile(
+      id: widget.initialAlarm?.challengeOverride?.id ?? 'override',
+      isEnabled: _challengeEnabled,
+      type: _challengeType,
+      difficulty: _challengeDifficulty,
+      questionsCount: _questionsCount,
+      allowSnoozeDuringChallenge: _allowSnoozeDuringChallenge,
+    );
+  }
+
+  Alarm _buildAlarmModel(AppLocalizations l10n) {
+    final schedule = _buildCurrentSchedule();
 
     WakeUpChallengeProfile? challengeOverride;
     if (!_challengeInherited) {
@@ -139,10 +258,10 @@ class _AlarmEditScreenState extends State<AlarmEditScreen> {
     final now = DateTime.now();
     return Alarm(
       id: widget.initialAlarm?.id ?? const Uuid().v4(),
-      title: _titleController.text.trim().isEmpty
+      title: _title.trim().isEmpty
           ? l10n.tr('roo_p5_alarm_fallback_title')
-          : _titleController.text.trim(),
-      description: _descController.text.trim(),
+          : _title.trim(),
+      description: _description.trim(),
       hour: _hour,
       minute: _minute,
       isEnabled: widget.initialAlarm?.isEnabled ?? true,
@@ -186,150 +305,772 @@ class _AlarmEditScreenState extends State<AlarmEditScreen> {
     Navigator.of(context).pop();
   }
 
-  InputDecoration _warmInputDecoration(
-    BuildContext context, {
-    required String label,
-    IconData? prefixIcon,
-  }) {
-    return InputDecoration(
-      labelText: label,
-      filled: true,
-      fillColor: AppColors.recessedSurface(context),
-      prefixIcon: prefixIcon != null
-          ? Icon(prefixIcon, size: 19, color: AppColors.textSecondary(context))
-          : null,
-      border: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(14),
-        borderSide: BorderSide.none,
-      ),
-      enabledBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(14),
-        borderSide: BorderSide.none,
-      ),
-      focusedBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(14),
-        borderSide: BorderSide.none,
-      ),
-      isDense: true,
+  Future<void> _openLabelSheet(AppLocalizations l10n) async {
+    final titleCtrl = TextEditingController(text: _title);
+    final notesCtrl = TextEditingController(text: _description);
+    var tempCategory = _category;
+    final coral = AppColors.rooAdaptive(context);
+
+    await showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: AppColors.sheetSurface(context),
+      builder: (sheetCtx) {
+        return StatefulBuilder(
+          builder: (ctx, setSheetState) {
+            final bottomInset = MediaQuery.viewInsetsOf(ctx).bottom;
+            return Padding(
+              padding: EdgeInsets.fromLTRB(20, 14, 20, bottomInset + 20),
+              child: SafeArea(
+                top: false,
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Center(
+                      child: Container(
+                        width: 36,
+                        height: 4,
+                        margin: const EdgeInsets.only(bottom: 12),
+                        decoration: BoxDecoration(
+                          color: AppColors.scrimHandle(ctx),
+                          borderRadius: BorderRadius.circular(999),
+                        ),
+                      ),
+                    ),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: Text(
+                            l10n.tr('roo_row_label'),
+                            style: TextStyle(
+                              fontSize: 16.5,
+                              fontWeight: FontWeight.w600,
+                              color: AppColors.textPrimary(ctx),
+                            ),
+                          ),
+                        ),
+                        TextButton(
+                          onPressed: () {
+                            setState(() {
+                              _title = titleCtrl.text.trim();
+                              _description = notesCtrl.text.trim();
+                              _category = tempCategory;
+                            });
+                            Navigator.pop(ctx);
+                          },
+                          style: TextButton.styleFrom(
+                            foregroundColor: coral,
+                            minimumSize: const Size(48, 44),
+                          ),
+                          child: Text(
+                            l10n.tr('done'),
+                            style: TextStyle(
+                              fontSize: 14,
+                              fontWeight: FontWeight.w600,
+                              color: coral,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 8),
+                    TextField(
+                      controller: titleCtrl,
+                      autofocus: true,
+                      style: const TextStyle(fontSize: 14),
+                      decoration: InputDecoration(
+                        labelText: l10n.tr('roo_p5_alarm_title_field'),
+                      ),
+                    ),
+                    const SizedBox(height: 10),
+                    TextField(
+                      controller: notesCtrl,
+                      style: const TextStyle(fontSize: 13.5),
+                      decoration: InputDecoration(
+                        labelText: l10n.tr('roo_p5_alarm_notes_field'),
+                      ),
+                    ),
+                    const SizedBox(height: 14),
+                    Text(
+                      l10n.tr('roo_p5_category_label'),
+                      style: TextStyle(
+                        fontSize: 11.5,
+                        fontWeight: FontWeight.w500,
+                        color: AppColors.textSecondary(ctx),
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                    Wrap(
+                      spacing: 6,
+                      runSpacing: 6,
+                      children: AlarmCategory.predefined.map((cat) {
+                        final selected = tempCategory.type == cat.type;
+                        return ChoiceChip(
+                          selected: selected,
+                          showCheckmark: false,
+                          label: Text(
+                            l10n.categoryName(cat.type),
+                            style: TextStyle(
+                              fontSize: 12,
+                              fontWeight:
+                                  selected ? FontWeight.w600 : FontWeight.w400,
+                              color: selected
+                                  ? Colors.white
+                                  : AppColors.textPrimary(ctx),
+                            ),
+                          ),
+                          selectedColor: coral,
+                          backgroundColor: AppColors.inactiveIconFill(ctx),
+                          side: BorderSide.none,
+                          shape: const StadiumBorder(),
+                          onSelected: (_) =>
+                              setSheetState(() => tempCategory = cat),
+                        );
+                      }).toList(),
+                    ),
+                  ],
+                ),
+              ),
+            );
+          },
+        );
+      },
     );
   }
 
-  Widget _sectionHeader(BuildContext context, String title) {
-    return Padding(
-      padding: const EdgeInsets.only(left: 2, bottom: 8),
-      child: Text(
-        title,
-        style: TextStyle(
-          fontSize: 14,
-          fontWeight: FontWeight.w600,
-          color: AppColors.textPrimary(context),
-        ),
-      ),
+  Future<void> _openChallengeSheet(
+    AppLocalizations l10n,
+    WakeUpChallengeProfile globalProfile,
+  ) async {
+    final coral = AppColors.rooAdaptive(context);
+    var enabled = _resolvedChallenge(globalProfile).isEnabled;
+    var type = _resolvedChallenge(globalProfile).type;
+    var diff = _resolvedChallenge(globalProfile).difficulty;
+    var count = _resolvedChallenge(globalProfile).questionsCount;
+    var allowSnooze =
+        _resolvedChallenge(globalProfile).allowSnoozeDuringChallenge;
+
+    await showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: AppColors.sheetSurface(context),
+      builder: (sheetCtx) {
+        return StatefulBuilder(
+          builder: (ctx, setSheetState) {
+            return Padding(
+              padding: const EdgeInsets.fromLTRB(20, 14, 20, 22),
+              child: SafeArea(
+                top: false,
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Center(
+                      child: Container(
+                        width: 36,
+                        height: 4,
+                        margin: const EdgeInsets.only(bottom: 12),
+                        decoration: BoxDecoration(
+                          color: AppColors.scrimHandle(ctx),
+                          borderRadius: BorderRadius.circular(999),
+                        ),
+                      ),
+                    ),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: Text(
+                            l10n.tr('roo_p5_wake_challenge_title'),
+                            style: TextStyle(
+                              fontSize: 16.5,
+                              fontWeight: FontWeight.w600,
+                              color: AppColors.textPrimary(ctx),
+                            ),
+                          ),
+                        ),
+                        TextButton(
+                          onPressed: () {
+                            setState(() {
+                              _challengeInherited = false;
+                              _challengeEnabled = enabled;
+                              _challengeType = type;
+                              _challengeDifficulty = diff;
+                              _questionsCount = count;
+                              _allowSnoozeDuringChallenge = allowSnooze;
+                            });
+                            Navigator.pop(ctx);
+                          },
+                          style: TextButton.styleFrom(
+                            foregroundColor: coral,
+                            minimumSize: const Size(48, 44),
+                          ),
+                          child: Text(
+                            l10n.tr('done'),
+                            style: TextStyle(
+                              fontSize: 14,
+                              fontWeight: FontWeight.w600,
+                              color: coral,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 8),
+                    Wrap(
+                      spacing: 8,
+                      runSpacing: 8,
+                      children: [
+                        ChoiceChip(
+                          selected: !enabled,
+                          showCheckmark: false,
+                          label: Text(l10n.tr('off')),
+                          selectedColor: coral,
+                          backgroundColor: AppColors.inactiveIconFill(ctx),
+                          side: BorderSide.none,
+                          shape: const StadiumBorder(),
+                          onSelected: (_) =>
+                              setSheetState(() => enabled = false),
+                        ),
+                        for (final ct in ChallengeType.values)
+                          ChoiceChip(
+                            selected: enabled && type == ct,
+                            showCheckmark: false,
+                            label: Text(
+                              switch (ct) {
+                                ChallengeType.math => l10n.tr('roo_gate_math'),
+                                ChallengeType.memory =>
+                                  l10n.tr('roo_gate_memory'),
+                                ChallengeType.typing =>
+                                  l10n.tr('roo_gate_typing'),
+                              },
+                            ),
+                            selectedColor: coral,
+                            backgroundColor: AppColors.inactiveIconFill(ctx),
+                            side: BorderSide.none,
+                            shape: const StadiumBorder(),
+                            onSelected: (_) => setSheetState(() {
+                              enabled = true;
+                              type = ct;
+                            }),
+                          ),
+                      ],
+                    ),
+                    if (enabled) ...[
+                      const SizedBox(height: 16),
+                      Text(
+                        l10n.tr('difficulty'),
+                        style: TextStyle(
+                          fontSize: 11.5,
+                          fontWeight: FontWeight.w500,
+                          color: AppColors.textSecondary(ctx),
+                        ),
+                      ),
+                      const SizedBox(height: 8),
+                      Wrap(
+                        spacing: 8,
+                        children: ChallengeDifficulty.values.map((d) {
+                          final sel = diff == d;
+                          return ChoiceChip(
+                            selected: sel,
+                            showCheckmark: false,
+                            label: Text(d.name.toUpperCase()),
+                            selectedColor: coral,
+                            backgroundColor: AppColors.inactiveIconFill(ctx),
+                            side: BorderSide.none,
+                            shape: const StadiumBorder(),
+                            onSelected: (_) => setSheetState(() => diff = d),
+                          );
+                        }).toList(),
+                      ),
+                      if (type == ChallengeType.math) ...[
+                        const SizedBox(height: 12),
+                        Row(
+                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                          children: [
+                            Text(
+                              l10n.tr('questions'),
+                              style: TextStyle(
+                                fontSize: 13,
+                                color: AppColors.textPrimary(ctx),
+                              ),
+                            ),
+                            Text(
+                              '$count',
+                              style: TextStyle(
+                                fontSize: 13,
+                                fontWeight: FontWeight.w600,
+                                color: coral,
+                                fontFeatures: const [
+                                  FontFeature.tabularFigures(),
+                                ],
+                              ),
+                            ),
+                          ],
+                        ),
+                        Slider(
+                          value: count.toDouble(),
+                          min: 1,
+                          max: 5,
+                          divisions: 4,
+                          activeColor: coral,
+                          onChanged: (v) =>
+                              setSheetState(() => count = v.round()),
+                        ),
+                      ],
+                      Row(
+                        children: [
+                          Expanded(
+                            child: Text(
+                              l10n.tr('roo_allow_snooze_in_challenge'),
+                              style: TextStyle(
+                                fontSize: 13,
+                                color: AppColors.textPrimary(ctx),
+                              ),
+                            ),
+                          ),
+                          OpenCanvasRooSwitch(
+                            value: allowSnooze,
+                            onChanged: (v) =>
+                                setSheetState(() => allowSnooze = v),
+                          ),
+                        ],
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+            );
+          },
+        );
+      },
     );
   }
 
-  IconData _handoffIcon(SerenAwakeningHandoffMode mode) {
-    return switch (mode) {
-      SerenAwakeningHandoffMode.none => Icons.alarm_off_rounded,
-      SerenAwakeningHandoffMode.peacefulMorningSoundscape =>
-        Icons.music_note_rounded,
-      SerenAwakeningHandoffMode.gentleMorningBreath => Icons.air_rounded,
-    };
+  Future<void> _openSerenSheet(AppLocalizations l10n) async {
+    final serenAccent = AppColors.serenAdaptive(context);
+    await showModalBottomSheet<void>(
+      context: context,
+      backgroundColor: AppColors.sheetSurface(context),
+      builder: (ctx) {
+        return SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(20, 14, 20, 20),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Center(
+                  child: Container(
+                    width: 36,
+                    height: 4,
+                    margin: const EdgeInsets.only(bottom: 12),
+                    decoration: BoxDecoration(
+                      color: AppColors.scrimHandle(ctx),
+                      borderRadius: BorderRadius.circular(999),
+                    ),
+                  ),
+                ),
+                Text(
+                  l10n.tr('alarm_handoff_active_banner'),
+                  style: TextStyle(
+                    fontSize: 16.5,
+                    fontWeight: FontWeight.w600,
+                    color: AppColors.textPrimary(ctx),
+                  ),
+                ),
+                const SizedBox(height: 10),
+                for (final mode in SerenAwakeningHandoffMode.values) ...[
+                  InkWell(
+                    onTap: () {
+                      HapticFeedback.selectionClick();
+                      setState(() => _serenAwakeningHandoff = mode);
+                      Navigator.pop(ctx);
+                    },
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 12),
+                      child: Row(
+                        children: [
+                          Icon(
+                            switch (mode) {
+                              SerenAwakeningHandoffMode.none =>
+                                Icons.notifications_off_outlined,
+                              SerenAwakeningHandoffMode
+                                    .peacefulMorningSoundscape =>
+                                Icons.music_note_rounded,
+                              SerenAwakeningHandoffMode.gentleMorningBreath =>
+                                Icons.air_rounded,
+                            },
+                            size: 19,
+                            color: _serenAwakeningHandoff == mode
+                                ? serenAccent
+                                : AppColors.textMuted(ctx),
+                          ),
+                          const SizedBox(width: 12),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  l10n.tr(mode.labelKey),
+                                  style: TextStyle(
+                                    fontSize: 14,
+                                    fontWeight: _serenAwakeningHandoff == mode
+                                        ? FontWeight.w600
+                                        : FontWeight.w400,
+                                    color: _serenAwakeningHandoff == mode
+                                        ? serenAccent
+                                        : AppColors.textPrimary(ctx),
+                                  ),
+                                ),
+                                if (mode.descriptionKey != null) ...[
+                                  const SizedBox(height: 2),
+                                  Text(
+                                    l10n.tr(mode.descriptionKey!),
+                                    style: TextStyle(
+                                      fontSize: 11.5,
+                                      color: AppColors.textSecondary(ctx),
+                                    ),
+                                  ),
+                                ],
+                              ],
+                            ),
+                          ),
+                          if (_serenAwakeningHandoff == mode)
+                            Icon(
+                              Icons.check_rounded,
+                              size: 18,
+                              color: serenAccent,
+                            ),
+                        ],
+                      ),
+                    ),
+                  ),
+                  if (mode != SerenAwakeningHandoffMode.values.last)
+                    const OpenCanvasHairline(indent: 31),
+                ],
+              ],
+            ),
+          ),
+        );
+      },
+    );
+  }
+
+  Future<void> _openSnoozeSheet(AppLocalizations l10n) async {
+    final coral = AppColors.rooAdaptive(context);
+    var snoozeM = _snoozeMinutes;
+    var maxCount = _maxSnoozeCount;
+    var shrinking = _shrinkingSnoozeEnabled;
+    var rampSec = _gradualDuration;
+
+    await showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: AppColors.sheetSurface(context),
+      builder: (sheetCtx) {
+        return StatefulBuilder(
+          builder: (ctx, setSheetState) {
+            final previewSeq = Alarm.shrinkingPreviewSequence(
+              baseMinutes: snoozeM,
+              maxCount: maxCount,
+            ).map((m) => '${m}m').join(' → ');
+
+            return Padding(
+              padding: const EdgeInsets.fromLTRB(20, 14, 20, 22),
+              child: SafeArea(
+                top: false,
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Center(
+                      child: Container(
+                        width: 36,
+                        height: 4,
+                        margin: const EdgeInsets.only(bottom: 12),
+                        decoration: BoxDecoration(
+                          color: AppColors.scrimHandle(ctx),
+                          borderRadius: BorderRadius.circular(999),
+                        ),
+                      ),
+                    ),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: Text(
+                            l10n.tr('roo_row_snooze'),
+                            style: TextStyle(
+                              fontSize: 16.5,
+                              fontWeight: FontWeight.w600,
+                              color: AppColors.textPrimary(ctx),
+                            ),
+                          ),
+                        ),
+                        TextButton(
+                          onPressed: () {
+                            setState(() {
+                              _snoozeMinutes = snoozeM;
+                              _maxSnoozeCount = maxCount;
+                              _shrinkingSnoozeEnabled = shrinking;
+                              _gradualDuration = rampSec;
+                            });
+                            Navigator.pop(ctx);
+                          },
+                          style: TextButton.styleFrom(
+                            foregroundColor: coral,
+                            minimumSize: const Size(48, 44),
+                          ),
+                          child: Text(
+                            l10n.tr('done'),
+                            style: TextStyle(
+                              fontSize: 14,
+                              fontWeight: FontWeight.w600,
+                              color: coral,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 8),
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        Text(
+                          l10n.tr('roo_snooze_length'),
+                          style: TextStyle(
+                            fontSize: 13.5,
+                            color: AppColors.textPrimary(ctx),
+                          ),
+                        ),
+                        Text(
+                          '${snoozeM}m',
+                          style: TextStyle(
+                            fontSize: 13.5,
+                            fontWeight: FontWeight.w600,
+                            color: coral,
+                            fontFeatures: const [FontFeature.tabularFigures()],
+                          ),
+                        ),
+                      ],
+                    ),
+                    Slider(
+                      value: snoozeM.toDouble(),
+                      min: 3,
+                      max: 20,
+                      divisions: 17,
+                      activeColor: coral,
+                      onChanged: (v) =>
+                          setSheetState(() => snoozeM = v.round()),
+                    ),
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        Text(
+                          l10n.tr('roo_max_snoozes'),
+                          style: TextStyle(
+                            fontSize: 13.5,
+                            color: AppColors.textPrimary(ctx),
+                          ),
+                        ),
+                        Text(
+                          maxCount == 0
+                              ? l10n.tr('unlimited')
+                              : '${maxCount}x',
+                          style: TextStyle(
+                            fontSize: 13.5,
+                            fontWeight: FontWeight.w600,
+                            color: coral,
+                            fontFeatures: const [FontFeature.tabularFigures()],
+                          ),
+                        ),
+                      ],
+                    ),
+                    Slider(
+                      value: maxCount.toDouble(),
+                      min: 0,
+                      max: 5,
+                      divisions: 5,
+                      activeColor: coral,
+                      onChanged: (v) =>
+                          setSheetState(() => maxCount = v.round()),
+                    ),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                l10n.tr('roo_shrinking_snooze'),
+                                style: TextStyle(
+                                  fontSize: 13.5,
+                                  fontWeight: FontWeight.w500,
+                                  color: AppColors.textPrimary(ctx),
+                                ),
+                              ),
+                              if (shrinking)
+                                Text(
+                                  previewSeq,
+                                  style: TextStyle(
+                                    fontSize: 11.5,
+                                    color: coral,
+                                    fontFeatures: const [
+                                      FontFeature.tabularFigures(),
+                                    ],
+                                  ),
+                                ),
+                            ],
+                          ),
+                        ),
+                        OpenCanvasRooSwitch(
+                          value: shrinking,
+                          onChanged: (v) => setSheetState(() => shrinking = v),
+                        ),
+                      ],
+                    ),
+                    if (_gradualVolume) ...[
+                      const SizedBox(height: 8),
+                      const OpenCanvasHairline(),
+                      const SizedBox(height: 10),
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        children: [
+                          Text(
+                            l10n.tr('roo_fade_in_duration'),
+                            style: TextStyle(
+                              fontSize: 13.5,
+                              color: AppColors.textPrimary(ctx),
+                            ),
+                          ),
+                          Text(
+                            '${rampSec}s',
+                            style: TextStyle(
+                              fontSize: 13.5,
+                              fontWeight: FontWeight.w600,
+                              color: coral,
+                              fontFeatures: const [
+                                FontFeature.tabularFigures(),
+                              ],
+                            ),
+                          ),
+                        ],
+                      ),
+                      Slider(
+                        value: rampSec.clamp(15, 120).toDouble(),
+                        min: 15,
+                        max: 120,
+                        divisions: 7,
+                        activeColor: coral,
+                        onChanged: (v) =>
+                            setSheetState(() => rampSec = v.round()),
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+            );
+          },
+        );
+      },
+    );
   }
 
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
     final settingsProvider = Provider.of<SettingsProvider>(context);
-    final alarmProvider = Provider.of<AlarmProvider>(context, listen: false);
-    final globalProfile = settingsProvider.globalChallengeProfile;
-    final rooAccent = AppColors.rooAdaptive(context);
+    final soundProvider = Provider.of<SoundProvider>(context);
+    final use24 = settingsProvider.use24Hour;
+    final globalChallenge = settingsProvider.globalChallengeProfile;
+    final canvasBg = AppColors.openCanvas(context);
+    final coral = AppColors.rooAdaptive(context);
     final serenAccent = AppColors.serenAdaptive(context);
-    final isDark = AppColors.isDark(context);
 
-    final formattedHour = _hour.toString().padLeft(2, '0');
-    final formattedMinute = _minute.toString().padLeft(2, '0');
+    final previewAlarm = _buildAlarmModel(l10n);
+    final ringsInText = previewAlarm.formatRingsIn(
+      DateTime.now(),
+      isIndonesian: l10n.isIndonesian,
+    );
 
-    final scheduleChoices = <(ScheduleType, String)>[
-      (ScheduleType.oneTime, l10n.tr('roo_p5_sched_once')),
-      (ScheduleType.daily, l10n.tr('roo_p5_sched_daily')),
-      (ScheduleType.weekdays, l10n.tr('roo_p5_sched_weekdays')),
-      (ScheduleType.customDays, l10n.tr('roo_p5_sched_custom')),
-    ];
+    final activeChallenge = _resolvedChallenge(globalChallenge);
+    final gateLabel = activeChallenge.isEnabled
+        ? switch (activeChallenge.type) {
+            ChallengeType.math => l10n.tr('roo_gate_math'),
+            ChallengeType.memory => l10n.tr('roo_gate_memory'),
+            ChallengeType.typing => l10n.tr('roo_gate_typing'),
+          }
+        : l10n.tr('roo_toggle_gate');
+    final serenActive =
+        _serenAwakeningHandoff != SerenAwakeningHandoffMode.none;
+
+    final rawSoundName = soundProvider
+        .getSoundDisplayName(_sound)
+        .replaceAll(' (Default)', '')
+        .trim();
+    final soundSummary = '$rawSoundName · ${(_volume * 100).round()}%';
+    final snoozeSummary = _shrinkingSnoozeEnabled
+        ? '${_snoozeMinutes}m · ${l10n.tr('roo_snooze_shrinking_short')}'
+        : (_maxSnoozeCount == 0
+            ? '${_snoozeMinutes}m'
+            : '${_snoozeMinutes}m · ${_maxSnoozeCount}x');
 
     return Scaffold(
       key: const Key('alarm_edit_screen'),
+      backgroundColor: canvasBg,
       appBar: AppBar(
+        backgroundColor: canvasBg,
         title: Text(
           widget.initialAlarm == null
               ? l10n.tr('new_alarm')
               : l10n.tr('roo_p5_edit_alarm'),
         ),
         actions: [
-          Padding(
-            padding: const EdgeInsets.only(right: 12),
-            child: FilledButton.icon(
-              onPressed: _saveAlarm,
-              icon: const Icon(Icons.check_rounded, size: 17),
-              label: Text(
-                l10n.tr('save'),
-                style: const TextStyle(
-                  fontSize: 13.5,
-                  fontWeight: FontWeight.w600,
-                ),
-              ),
-              style: FilledButton.styleFrom(
-                backgroundColor: rooAccent,
-                foregroundColor: Colors.white,
-                elevation: 0,
-                minimumSize: const Size(48, 38),
-                padding: const EdgeInsets.symmetric(horizontal: 16),
-                shape: const StadiumBorder(),
+          TextButton(
+            key: const Key('alarm_edit_save_btn'),
+            onPressed: _saveAlarm,
+            style: TextButton.styleFrom(
+              foregroundColor: coral,
+              minimumSize: const Size(56, 48),
+              padding: const EdgeInsets.symmetric(horizontal: 16),
+            ),
+            child: Text(
+              l10n.tr('save'),
+              style: TextStyle(
+                fontSize: 15,
+                fontWeight: FontWeight.w600,
+                color: coral,
               ),
             ),
           ),
         ],
       ),
-      body: SingleChildScrollView(
-        padding: const EdgeInsets.fromLTRB(16, 12, 16, 36),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            // ===============================================================
-            // 1. HERO CARD: Time & Recurrence Weekday Pills (1-Hero Rule)
-            // ===============================================================
-            SanctuaryCard(
-              heroAccent: AppColors.roo,
-              padding: const EdgeInsets.fromLTRB(18, 20, 18, 18),
-              child: Column(
-                children: [
-                  InkWell(
-                    onTap: _pickTime,
-                    borderRadius: BorderRadius.circular(16),
-                    child: Padding(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 16,
-                        vertical: 6,
-                      ),
+      body: SafeArea(
+        child: LayoutBuilder(
+          builder: (context, constraints) {
+            return SingleChildScrollView(
+              physics: const ClampingScrollPhysics(),
+              child: ConstrainedBox(
+                constraints: BoxConstraints(minHeight: constraints.maxHeight),
+                child: Column(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    // -------------------------------------------------------
+                    // 2. Bare Inline Rolling Scroll-Wheel Time Picker
+                    // -------------------------------------------------------
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(24, 6, 24, 0),
                       child: Column(
                         children: [
+                          _buildBareRollingTimePicker(context, use24: use24),
+                          const SizedBox(height: 8),
                           Text(
-                            l10n.tr('roo_p5_tap_change_time'),
+                            ringsInText,
+                            key: const Key('alarm_edit_rings_in_caption'),
                             style: TextStyle(
-                              fontSize: 12,
+                              fontSize: 11.5,
                               fontWeight: FontWeight.w500,
-                              color: AppColors.textSecondary(context),
-                            ),
-                          ),
-                          const SizedBox(height: 4),
-                          Text(
-                            '$formattedHour:$formattedMinute',
-                            style: TextStyle(
-                              fontSize: 48,
-                              height: 1.05,
-                              fontWeight: FontWeight.w600,
-                              letterSpacing: -1.2,
-                              color: AppColors.textPrimary(context),
+                              color: coral,
                               fontFeatures: const [
                                 FontFeature.tabularFigures(),
                               ],
@@ -338,870 +1079,542 @@ class _AlarmEditScreenState extends State<AlarmEditScreen> {
                         ],
                       ),
                     ),
-                  ),
-                  const SizedBox(height: 14),
-                  Wrap(
-                    spacing: 6,
-                    runSpacing: 6,
-                    alignment: WrapAlignment.center,
-                    children: scheduleChoices.map((item) {
-                      final (type, label) = item;
-                      final selected = _scheduleType == type;
-                      return ChoiceChip(
-                        selected: selected,
-                        showCheckmark: false,
-                        label: Text(
-                          label,
-                          style: TextStyle(
-                            fontSize: 12,
-                            fontWeight:
-                                selected ? FontWeight.w600 : FontWeight.w400,
-                            color: selected
-                                ? Colors.white
-                                : AppColors.textPrimary(context),
-                          ),
-                        ),
-                        backgroundColor:
-                            isDark ? AppColors.darkRecessed : AppColors.lightCard,
-                        selectedColor: rooAccent,
-                        side: BorderSide.none,
-                        shape: const StadiumBorder(),
-                        onSelected: (_) {
-                          HapticFeedback.selectionClick();
-                          setState(() => _scheduleType = type);
-                        },
-                      );
-                    }).toList(),
-                  ),
-                  if (_scheduleType == ScheduleType.customDays) ...[
-                    const SizedBox(height: 14),
-                    Row(
-                      children: [
-                        for (int day = 1; day <= 7; day++)
-                          Expanded(
-                            child: _buildDayToggle(
-                              context,
-                              l10n,
-                              day,
-                              rooAccent,
-                            ),
-                          ),
-                      ],
-                    ),
-                  ],
-                ],
-              ),
-            ),
-            const SizedBox(height: 20),
 
-            // ===============================================================
-            // 2. Label, Category & Sound Card (Neutral #FFFFFF / #222120)
-            // ===============================================================
-            _sectionHeader(context, l10n.tr('roo_p5_alarm_label_sound')),
-            SanctuaryCard(
-              padding: const EdgeInsets.all(16),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  TextField(
-                    controller: _titleController,
-                    style: const TextStyle(
-                      fontSize: 14,
-                      fontWeight: FontWeight.w500,
+                    // -------------------------------------------------------
+                    // 3. Compact Two-Line Recurrence Zone (Bare Canvas)
+                    // -------------------------------------------------------
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(20, 14, 20, 6),
+                      child: _buildTwoLineRecurrenceZone(context, l10n, coral),
                     ),
-                    decoration: _warmInputDecoration(
-                      context,
-                      label: l10n.tr('roo_p5_alarm_title_field'),
-                      prefixIcon: Icons.label_outline_rounded,
+
+                    // -------------------------------------------------------
+                    // 4. 4 Petite Soft-Tinted Icon Toggles Row
+                    // -------------------------------------------------------
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(24, 8, 24, 10),
+                      child: Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        children: [
+                          _PetiteIconToggle(
+                            toggleKey: const Key('alarm_toggle_vibrate'),
+                            icon: Icons.vibration_rounded,
+                            label: l10n.tr('roo_toggle_vibrate'),
+                            isActive: _vibration,
+                            activeColor: coral,
+                            onTap: () {
+                              HapticFeedback.selectionClick();
+                              setState(() => _vibration = !_vibration);
+                            },
+                          ),
+                          _PetiteIconToggle(
+                            toggleKey: const Key('alarm_toggle_fade_in'),
+                            icon: Icons.trending_up_rounded,
+                            label: l10n.tr('roo_toggle_fade_in'),
+                            isActive: _gradualVolume,
+                            activeColor: coral,
+                            onTap: () {
+                              HapticFeedback.selectionClick();
+                              setState(() => _gradualVolume = !_gradualVolume);
+                            },
+                          ),
+                          _PetiteIconToggle(
+                            toggleKey: const Key('alarm_toggle_gate'),
+                            icon: Icons.psychology_outlined,
+                            label: gateLabel,
+                            isActive: activeChallenge.isEnabled,
+                            activeColor: coral,
+                            onTap: () =>
+                                _openChallengeSheet(l10n, globalChallenge),
+                          ),
+                          _PetiteIconToggle(
+                            toggleKey: const Key('alarm_toggle_seren'),
+                            icon: Icons.spa_outlined,
+                            label: 'Seren',
+                            isActive: serenActive,
+                            activeColor: serenAccent,
+                            onTap: () => _openSerenSheet(l10n),
+                          ),
+                        ],
+                      ),
                     ),
-                  ),
-                  const SizedBox(height: 10),
-                  TextField(
-                    controller: _descController,
-                    style: const TextStyle(fontSize: 13.5),
-                    decoration: _warmInputDecoration(
-                      context,
-                      label: l10n.tr('roo_p5_alarm_notes_field'),
-                      prefixIcon: Icons.notes_rounded,
-                    ),
-                  ),
-                  const SizedBox(height: 14),
-                  Text(
-                    l10n.tr('roo_p5_category_label'),
-                    style: TextStyle(
-                      fontSize: 12,
-                      fontWeight: FontWeight.w500,
-                      color: AppColors.textSecondary(context),
-                    ),
-                  ),
-                  const SizedBox(height: 8),
-                  SingleChildScrollView(
-                    scrollDirection: Axis.horizontal,
-                    child: Row(
-                      children: AlarmCategory.predefined.map((cat) {
-                        final isSelected = _category.type == cat.type;
-                        return Padding(
-                          padding: const EdgeInsets.only(right: 6),
-                          child: ChoiceChip(
-                            selected: isSelected,
-                            showCheckmark: false,
-                            avatar: Icon(
-                              cat.icon,
-                              size: 15,
-                              color: isSelected ? Colors.white : cat.color,
-                            ),
-                            label: Text(
-                              l10n.categoryName(cat.type),
-                              style: TextStyle(
-                                fontSize: 12,
-                                fontWeight: isSelected
-                                    ? FontWeight.w600
-                                    : FontWeight.w400,
-                                color: isSelected
-                                    ? Colors.white
-                                    : AppColors.textPrimary(context),
-                              ),
-                            ),
-                            backgroundColor: AppColors.recessedSurface(context),
-                            selectedColor: cat.color,
-                            side: BorderSide.none,
-                            shape: const StadiumBorder(),
-                            onSelected: (selected) {
-                              if (selected) {
-                                setState(() => _category = cat);
+
+                    // -------------------------------------------------------
+                    // 5. Strictly 3 Flat Hairline Rows
+                    // -------------------------------------------------------
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 14),
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          const OpenCanvasHairline(indent: 24, endIndent: 24),
+                          _FlatHairlineRow(
+                            rowKey: const Key('alarm_row_label'),
+                            title: l10n.tr('roo_row_label'),
+                            value: _title.trim().isEmpty
+                                ? l10n.tr('roo_p5_alarm_fallback_title')
+                                : _title.trim(),
+                            onTap: () => _openLabelSheet(l10n),
+                          ),
+                          const OpenCanvasHairline(indent: 24, endIndent: 24),
+                          _FlatHairlineRow(
+                            rowKey: const Key('alarm_row_sound'),
+                            title: l10n.tr('roo_row_sound'),
+                            value: soundSummary,
+                            onTap: () async {
+                              final result = await SoundPickerSheet.show(
+                                context,
+                                currentSoundId: _sound,
+                                currentSoundFilePath: _soundFilePath,
+                                initialVolume: _volume,
+                              );
+                              if (result != null && mounted) {
+                                setState(() {
+                                  _sound = result.soundId;
+                                  _soundFilePath = result.soundFilePath;
+                                  _volume = result.volume;
+                                });
                               }
                             },
                           ),
-                        );
-                      }).toList(),
-                    ),
-                  ),
-                  const SizedBox(height: 14),
-                  Consumer<SoundProvider>(
-                    builder: (context, soundProvider, _) {
-                      final soundName =
-                          soundProvider.getSoundDisplayName(_sound);
-                      final isCustom = _soundFilePath != null ||
-                          _sound.startsWith('custom_');
-                      final toneColor = isCustom
-                          ? AppColors.twillAdaptive(context)
-                          : rooAccent;
-
-                      return InkWell(
-                        onTap: () async {
-                          final result = await SoundPickerSheet.show(
-                            context,
-                            currentSoundId: _sound,
-                            currentSoundFilePath: _soundFilePath,
-                          );
-                          if (result != null) {
-                            setState(() {
-                              _sound = result.soundId;
-                              _soundFilePath = result.soundFilePath;
-                            });
-                          }
-                        },
-                        borderRadius: BorderRadius.circular(16),
-                        child: Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 14,
-                            vertical: 10,
+                          const OpenCanvasHairline(indent: 24, endIndent: 24),
+                          _FlatHairlineRow(
+                            rowKey: const Key('alarm_row_snooze'),
+                            title: l10n.tr('roo_row_snooze'),
+                            value: snoozeSummary,
+                            onTap: () => _openSnoozeSheet(l10n),
                           ),
-                          decoration: BoxDecoration(
-                            color: AppColors.recessedSurface(context),
-                            borderRadius: BorderRadius.circular(16),
-                          ),
-                          child: Row(
-                            children: [
-                              Container(
-                                padding: const EdgeInsets.all(8),
-                                decoration: BoxDecoration(
-                                  color: toneColor.withValues(
-                                    alpha: isDark ? 0.18 : 0.12,
-                                  ),
-                                  borderRadius: BorderRadius.circular(10),
-                                ),
-                                child: Icon(
-                                  isCustom
-                                      ? Icons.audio_file_rounded
-                                      : Icons.music_note_rounded,
-                                  color: toneColor,
-                                  size: 19,
-                                ),
-                              ),
-                              const SizedBox(width: 12),
-                              Expanded(
-                                child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    Row(
-                                      children: [
-                                        Flexible(
-                                          child: Text(
-                                            soundName,
-                                            maxLines: 1,
-                                            overflow: TextOverflow.ellipsis,
-                                            style: TextStyle(
-                                              fontSize: 13.5,
-                                              fontWeight: FontWeight.w600,
-                                              color:
-                                                  AppColors.textPrimary(context),
-                                            ),
-                                          ),
-                                        ),
-                                        const SizedBox(width: 6),
-                                        SanctuaryDotPill(
-                                          dotColor: toneColor,
-                                          label: isCustom
-                                              ? l10n.tr('roo_p5_sound_custom')
-                                              : l10n.tr('roo_p5_sound_built_in'),
-                                          padding: const EdgeInsets.symmetric(
-                                            horizontal: 8,
-                                            vertical: 2.5,
-                                          ),
-                                        ),
-                                      ],
-                                    ),
-                                    const SizedBox(height: 2),
-                                    Text(
-                                      l10n.tr('roo_p5_sound_tap_hint'),
-                                      maxLines: 1,
-                                      overflow: TextOverflow.ellipsis,
-                                      style: TextStyle(
-                                        fontSize: 11.5,
-                                        color: AppColors.textSecondary(context),
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                              ),
-                              IconButton(
-                                constraints: const BoxConstraints(
-                                  minWidth: 48,
-                                  minHeight: 48,
-                                ),
-                                icon: Icon(
-                                  Icons.play_circle_fill_rounded,
-                                  size: 26,
-                                  color: rooAccent,
-                                ),
-                                tooltip: l10n.tr('roo_p5_preview_tone'),
-                                onPressed: () {
-                                  AudioService().previewTone(
-                                    _sound,
-                                    _volume,
-                                    customFilePath: _soundFilePath,
-                                  );
-                                },
-                              ),
-                            ],
-                          ),
-                        ),
-                      );
-                    },
-                  ),
-                ],
-              ),
-            ),
-            const SizedBox(height: 20),
-
-            // ===============================================================
-            // 3. Volume, Ramp & Smart Shrinking Snooze Card (Neutral)
-            // ===============================================================
-            _sectionHeader(context, l10n.tr('roo_p5_volume_snooze_section')),
-            SanctuaryCard(
-              padding: const EdgeInsets.all(16),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    children: [
-                      Icon(
-                        Icons.volume_up_rounded,
-                        size: 18,
-                        color: AppColors.textSecondary(context),
-                      ),
-                      const SizedBox(width: 8),
-                      Text(
-                        l10n.tr('roo_p5_volume_pct', {
-                          'pct': (_volume * 100).round(),
-                        }),
-                        style: TextStyle(
-                          fontSize: 13,
-                          fontWeight: FontWeight.w500,
-                          color: AppColors.textPrimary(context),
-                          fontFeatures: const [FontFeature.tabularFigures()],
-                        ),
-                      ),
-                    ],
-                  ),
-                  Slider(
-                    value: _volume,
-                    min: 0.1,
-                    max: 1.0,
-                    divisions: 9,
-                    activeColor: rooAccent,
-                    onChanged: (val) => setState(() => _volume = val),
-                  ),
-                  SwitchListTile(
-                    title: Text(
-                      l10n.tr('roo_p5_gradual_ramp'),
-                      style: const TextStyle(
-                        fontSize: 13.5,
-                        fontWeight: FontWeight.w500,
-                      ),
-                    ),
-                    subtitle: Text(
-                      l10n.tr('roo_p5_gradual_ramp_sub', {
-                        'secs': _gradualDuration,
-                      }),
-                      style: TextStyle(
-                        fontSize: 11.5,
-                        color: AppColors.textSecondary(context),
-                      ),
-                    ),
-                    value: _gradualVolume,
-                    activeThumbColor: Colors.white,
-                    activeTrackColor: rooAccent,
-                    contentPadding: EdgeInsets.zero,
-                    onChanged: (val) => setState(() => _gradualVolume = val),
-                  ),
-                  SwitchListTile(
-                    title: Text(
-                      l10n.tr('roo_p5_vibration'),
-                      style: const TextStyle(
-                        fontSize: 13.5,
-                        fontWeight: FontWeight.w500,
-                      ),
-                    ),
-                    value: _vibration,
-                    activeThumbColor: Colors.white,
-                    activeTrackColor: rooAccent,
-                    contentPadding: EdgeInsets.zero,
-                    onChanged: (val) => setState(() => _vibration = val),
-                  ),
-                  const SizedBox(height: 8),
-                  Row(
-                    children: [
-                      Expanded(
-                        child: DropdownButtonFormField<int>(
-                          isExpanded: true,
-                          initialValue: _snoozeMinutes,
-                          decoration: _warmInputDecoration(
-                            context,
-                            label: l10n.tr('roo_p5_snooze_length'),
-                          ),
-                          items: [5, 9, 10, 15].map((m) {
-                            return DropdownMenuItem(
-                              value: m,
-                              child: Text(
-                                l10n.tr('roo_p5_x_minutes', {'mins': m}),
-                                overflow: TextOverflow.ellipsis,
-                                style: const TextStyle(fontSize: 13),
-                              ),
-                            );
-                          }).toList(),
-                          onChanged: (val) {
-                            if (val != null) {
-                              setState(() => _snoozeMinutes = val);
-                            }
-                          },
-                        ),
-                      ),
-                      const SizedBox(width: 10),
-                      Expanded(
-                        child: DropdownButtonFormField<int>(
-                          isExpanded: true,
-                          initialValue: _maxSnoozeCount,
-                          decoration: _warmInputDecoration(
-                            context,
-                            label: l10n.tr('roo_p5_max_snoozes'),
-                          ),
-                          items: [1, 2, 3, 5, 0].map((count) {
-                            return DropdownMenuItem(
-                              value: count,
-                              child: Text(
-                                count == 0
-                                    ? l10n.tr('roo_p5_unlimited')
-                                    : l10n.tr(
-                                        'roo_p5_x_times',
-                                        {'count': count},
-                                      ),
-                                overflow: TextOverflow.ellipsis,
-                                style: const TextStyle(fontSize: 13),
-                              ),
-                            );
-                          }).toList(),
-                          onChanged: (val) {
-                            if (val != null) {
-                              setState(() => _maxSnoozeCount = val);
-                            }
-                          },
-                        ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 8),
-                  SwitchListTile.adaptive(
-                    key: const Key('alarm_shrinking_snooze_switch'),
-                    contentPadding: EdgeInsets.zero,
-                    value: _shrinkingSnoozeEnabled,
-                    activeThumbColor: Colors.white,
-                    activeTrackColor: rooAccent,
-                    onChanged: (val) {
-                      setState(() => _shrinkingSnoozeEnabled = val);
-                    },
-                    title: Text(
-                      l10n.tr('smart_shrinking_snooze_title'),
-                      style: const TextStyle(
-                        fontSize: 13.5,
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
-                    subtitle: _shrinkingSnoozeEnabled
-                        ? Padding(
-                            padding: const EdgeInsets.only(top: 6),
-                            child: Align(
-                              alignment: Alignment.centerLeft,
-                              child: SanctuaryDotPill(
-                                dotColor: rooAccent,
-                                tabular: true,
-                                label: l10n.tr(
-                                  'smart_shrinking_snooze_preview',
-                                  {
-                                    'sequence': Alarm.shrinkingPreviewSequence(
-                                      baseMinutes: _snoozeMinutes,
-                                      maxCount: _maxSnoozeCount,
-                                    ).map((m) => '${m}m').join(' → '),
-                                  },
-                                ),
-                              ),
-                            ),
-                          )
-                        : Text(
-                            l10n.tr('smart_shrinking_snooze_desc'),
-                            style: TextStyle(
-                              fontSize: 11.5,
-                              color: AppColors.textSecondary(context),
-                            ),
-                          ),
-                  ),
-                ],
-              ),
-            ),
-            const SizedBox(height: 20),
-
-            // ===============================================================
-            // 4. Wake-Up Challenge Gate Card (Neutral)
-            // ===============================================================
-            _sectionHeader(context, l10n.tr('roo_p5_challenge_gate_title')),
-            SanctuaryCard(
-              padding: const EdgeInsets.all(16),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    l10n.tr('roo_p5_challenge_gate_sub'),
-                    style: TextStyle(
-                      fontSize: 12,
-                      color: AppColors.textSecondary(context),
-                    ),
-                  ),
-                  const SizedBox(height: 10),
-                  RadioGroup<bool>(
-                    groupValue: _challengeInherited,
-                    onChanged: (val) {
-                      setState(() => _challengeInherited = val ?? true);
-                    },
-                    child: Column(
-                      children: [
-                        RadioListTile<bool>(
-                          title: Text(
-                            l10n.tr('roo_p5_challenge_inherit'),
-                            style: const TextStyle(
-                              fontSize: 13.5,
-                              fontWeight: FontWeight.w500,
-                            ),
-                          ),
-                          subtitle: Text(
-                            l10n.tr('roo_p5_challenge_inherit_sub', {
-                              'type': globalProfile.typeLabel,
-                              'difficulty': globalProfile.difficultyLabel,
-                              'count': globalProfile.questionsCount,
-                            }),
-                            style: TextStyle(
-                              fontSize: 11.5,
-                              color: AppColors.textSecondary(context),
-                            ),
-                          ),
-                          value: true,
-                          activeColor: rooAccent,
-                          contentPadding: EdgeInsets.zero,
-                        ),
-                        RadioListTile<bool>(
-                          title: Text(
-                            l10n.tr('roo_p5_challenge_custom'),
-                            style: const TextStyle(
-                              fontSize: 13.5,
-                              fontWeight: FontWeight.w500,
-                            ),
-                          ),
-                          subtitle: Text(
-                            l10n.tr('roo_p5_challenge_custom_sub'),
-                            style: TextStyle(
-                              fontSize: 11.5,
-                              color: AppColors.textSecondary(context),
-                            ),
-                          ),
-                          value: false,
-                          activeColor: rooAccent,
-                          contentPadding: EdgeInsets.zero,
-                        ),
-                      ],
-                    ),
-                  ),
-                  if (!_challengeInherited) ...[
-                    const SizedBox(height: 8),
-                    SwitchListTile(
-                      title: Text(
-                        l10n.tr('roo_p5_challenge_enable'),
-                        style: const TextStyle(
-                          fontSize: 13.5,
-                          fontWeight: FontWeight.w500,
-                        ),
-                      ),
-                      value: _challengeEnabled,
-                      activeThumbColor: Colors.white,
-                      activeTrackColor: rooAccent,
-                      contentPadding: EdgeInsets.zero,
-                      onChanged: (val) =>
-                          setState(() => _challengeEnabled = val),
-                    ),
-                    if (_challengeEnabled) ...[
-                      const SizedBox(height: 10),
-                      DropdownButtonFormField<ChallengeType>(
-                        isExpanded: true,
-                        initialValue: _challengeType,
-                        decoration: _warmInputDecoration(
-                          context,
-                          label: l10n.tr('roo_p5_challenge_type_field'),
-                        ),
-                        items: [
-                          DropdownMenuItem(
-                            value: ChallengeType.math,
-                            child: Text(l10n.tr('roo_p5_challenge_math')),
-                          ),
-                          DropdownMenuItem(
-                            value: ChallengeType.memory,
-                            child: Text(l10n.tr('roo_p5_challenge_memory')),
-                          ),
-                          DropdownMenuItem(
-                            value: ChallengeType.typing,
-                            child: Text(l10n.tr('roo_p5_challenge_typing')),
-                          ),
+                          const OpenCanvasHairline(indent: 24, endIndent: 24),
                         ],
-                        onChanged: (val) {
-                          if (val != null) setState(() => _challengeType = val);
-                        },
-                      ),
-                      const SizedBox(height: 10),
-                      DropdownButtonFormField<ChallengeDifficulty>(
-                        isExpanded: true,
-                        initialValue: _challengeDifficulty,
-                        decoration: _warmInputDecoration(
-                          context,
-                          label: l10n.tr('roo_p5_difficulty_field'),
-                        ),
-                        items: [
-                          DropdownMenuItem(
-                            value: ChallengeDifficulty.easy,
-                            child: Text(l10n.tr('roo_p5_diff_easy')),
-                          ),
-                          DropdownMenuItem(
-                            value: ChallengeDifficulty.medium,
-                            child: Text(l10n.tr('roo_p5_diff_medium')),
-                          ),
-                          DropdownMenuItem(
-                            value: ChallengeDifficulty.hard,
-                            child: Text(l10n.tr('roo_p5_diff_hard')),
-                          ),
-                        ],
-                        onChanged: (val) {
-                          if (val != null) {
-                            setState(() => _challengeDifficulty = val);
-                          }
-                        },
-                      ),
-                      const SizedBox(height: 10),
-                      DropdownButtonFormField<int>(
-                        isExpanded: true,
-                        initialValue: _questionsCount,
-                        decoration: _warmInputDecoration(
-                          context,
-                          label: l10n.tr('roo_p5_rounds_field'),
-                        ),
-                        items: [1, 2, 3, 5].map((cnt) {
-                          return DropdownMenuItem(
-                            value: cnt,
-                            child: Text(
-                              cnt == 1
-                                  ? l10n.tr('roo_p5_round_one')
-                                  : l10n.tr(
-                                      'roo_p5_rounds_many',
-                                      {'count': cnt},
-                                    ),
-                            ),
-                          );
-                        }).toList(),
-                        onChanged: (val) {
-                          if (val != null) {
-                            setState(() => _questionsCount = val);
-                          }
-                        },
-                      ),
-                      SwitchListTile(
-                        title: Text(
-                          l10n.tr('roo_p5_allow_snooze_challenge'),
-                          style: const TextStyle(
-                            fontSize: 13.5,
-                            fontWeight: FontWeight.w500,
-                          ),
-                        ),
-                        value: _allowSnoozeDuringChallenge,
-                        activeThumbColor: Colors.white,
-                        activeTrackColor: rooAccent,
-                        contentPadding: EdgeInsets.zero,
-                        onChanged: (val) => setState(
-                          () => _allowSnoozeDuringChallenge = val,
-                        ),
-                      ),
-                    ],
-                    Align(
-                      alignment: Alignment.centerLeft,
-                      child: TextButton.icon(
-                        onPressed: () {
-                          setState(() => _challengeInherited = true);
-                        },
-                        icon: const Icon(Icons.restart_alt_rounded, size: 17),
-                        label: Text(l10n.tr('roo_p5_reset_inherit')),
-                        style: TextButton.styleFrom(
-                          foregroundColor: rooAccent,
-                          minimumSize: const Size(48, 40),
-                        ),
                       ),
                     ),
                   ],
-                ],
-              ),
-            ),
-            const SizedBox(height: 20),
-
-            // ===============================================================
-            // 5. Seren Peaceful Awakening Handoff Card (Neutral + Periwinkle)
-            // ===============================================================
-            _sectionHeader(context, l10n.tr('alarm_handoff_section_title')),
-            SanctuaryCard(
-              key: const ValueKey('alarm_seren_handoff_card'),
-              padding: const EdgeInsets.all(16),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    l10n.tr('alarm_handoff_section_subtitle'),
-                    style: TextStyle(
-                      fontSize: 12,
-                      color: AppColors.textSecondary(context),
-                    ),
-                  ),
-                  const SizedBox(height: 12),
-                  Column(
-                    children: [
-                      for (final mode in SerenAwakeningHandoffMode.values) ...[
-                        InkWell(
-                          key: ValueKey('alarm_edit_handoff_${mode.name}'),
-                          onTap: () {
-                            HapticFeedback.selectionClick();
-                            setState(() => _serenAwakeningHandoff = mode);
-                          },
-                          borderRadius: BorderRadius.circular(14),
-                          child: AnimatedContainer(
-                            duration: const Duration(milliseconds: 160),
-                            margin: const EdgeInsets.only(bottom: 8),
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 12,
-                              vertical: 11,
-                            ),
-                            decoration: BoxDecoration(
-                              color: _serenAwakeningHandoff == mode
-                                  ? serenAccent.withValues(
-                                      alpha: isDark ? 0.18 : 0.12,
-                                    )
-                                  : AppColors.recessedSurface(context),
-                              borderRadius: BorderRadius.circular(14),
-                            ),
-                            child: Row(
-                              children: [
-                                Icon(
-                                  _handoffIcon(mode),
-                                  size: 18,
-                                  color: _serenAwakeningHandoff == mode
-                                      ? serenAccent
-                                      : AppColors.textSecondary(context),
-                                ),
-                                const SizedBox(width: 10),
-                                Expanded(
-                                  child: Column(
-                                    crossAxisAlignment:
-                                        CrossAxisAlignment.start,
-                                    children: [
-                                      Text(
-                                        l10n.tr(mode.labelKey),
-                                        style: TextStyle(
-                                          fontSize: 13.5,
-                                          fontWeight:
-                                              _serenAwakeningHandoff == mode
-                                                  ? FontWeight.w600
-                                                  : FontWeight.w500,
-                                          color: AppColors.textPrimary(context),
-                                        ),
-                                      ),
-                                      if (mode.descriptionKey != null) ...[
-                                        const SizedBox(height: 2),
-                                        Text(
-                                          l10n.tr(mode.descriptionKey!),
-                                          style: TextStyle(
-                                            fontSize: 11.5,
-                                            color: AppColors.textSecondary(
-                                              context,
-                                            ),
-                                          ),
-                                        ),
-                                      ],
-                                    ],
-                                  ),
-                                ),
-                                const SizedBox(width: 8),
-                                Container(
-                                  width: 20,
-                                  height: 20,
-                                  decoration: BoxDecoration(
-                                    shape: BoxShape.circle,
-                                    color: _serenAwakeningHandoff == mode
-                                        ? serenAccent
-                                        : Colors.transparent,
-                                    border: Border.all(
-                                      color: _serenAwakeningHandoff == mode
-                                          ? serenAccent
-                                          : AppColors.textSecondary(context)
-                                              .withValues(alpha: 0.45),
-                                      width: 1.6,
-                                    ),
-                                  ),
-                                  child: _serenAwakeningHandoff == mode
-                                      ? const Icon(
-                                          Icons.check_rounded,
-                                          size: 13,
-                                          color: Colors.white,
-                                        )
-                                      : null,
-                                ),
-                              ],
-                            ),
-                          ),
-                        ),
-                      ],
-                    ],
-                  ),
-                ],
-              ),
-            ),
-            const SizedBox(height: 20),
-
-            // Secondary Test Ring Preview Button
-            SizedBox(
-              height: 48,
-              child: FilledButton.icon(
-                key: const Key('alarm_edit_test_ring_btn'),
-                onPressed: () {
-                  HapticFeedback.lightImpact();
-                  alarmProvider.triggerAlarm(_buildAlarmModel(l10n));
-                },
-                icon: Icon(Icons.play_arrow_rounded, size: 18, color: rooAccent),
-                label: Text(
-                  l10n.tr('test_ring'),
-                  style: TextStyle(
-                    fontSize: 13.5,
-                    fontWeight: FontWeight.w600,
-                    color: AppColors.textPrimary(context),
-                  ),
-                ),
-                style: FilledButton.styleFrom(
-                  backgroundColor: AppColors.cardSurface(context),
-                  foregroundColor: AppColors.textPrimary(context),
-                  elevation: 0,
-                  shape: const StadiumBorder(),
                 ),
               ),
-            ),
-          ],
+            );
+          },
         ),
       ),
     );
   }
 
-  Widget _buildDayToggle(
-    BuildContext context,
-    AppLocalizations l10n,
-    int day,
-    Color rooAccent,
-  ) {
-    final dayLabels = [
-      l10n.tr('roo_p5_weekday_mon'),
-      l10n.tr('roo_p5_weekday_tue'),
-      l10n.tr('roo_p5_weekday_wed'),
-      l10n.tr('roo_p5_weekday_thu'),
-      l10n.tr('roo_p5_weekday_fri'),
-      l10n.tr('roo_p5_weekday_sat'),
-      l10n.tr('roo_p5_weekday_sun'),
-    ];
-    final isSelected = _selectedDays.contains(day);
-    final isDark = AppColors.isDark(context);
+  Widget _buildBareRollingTimePicker(
+    BuildContext context, {
+    required bool use24,
+  }) {
+    const double wheelHeight = 148;
+    const double itemExtent = 46;
+    final textPrimary = AppColors.textPrimary(context);
+    final textMuted = AppColors.textMuted(context);
 
-    return InkWell(
-      onTap: () {
-        HapticFeedback.selectionClick();
-        setState(() {
-          if (isSelected) {
-            _selectedDays.remove(day);
-          } else {
-            _selectedDays.add(day);
-          }
-        });
-      },
-      borderRadius: BorderRadius.circular(24),
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(minWidth: 42, minHeight: 48),
-        child: Center(
-          child: Container(
-            width: 38,
-            height: 38,
-            decoration: BoxDecoration(
-              color: isSelected
-                  ? rooAccent
-                  : (isDark ? AppColors.darkRecessed : AppColors.lightCard),
-              shape: BoxShape.circle,
-            ),
-            alignment: Alignment.center,
-            child: Text(
-              dayLabels[day - 1],
-              style: TextStyle(
-                fontSize: 12.5,
-                fontWeight: FontWeight.w600,
-                color: isSelected
-                    ? Colors.white
-                    : AppColors.textSecondary(context),
+    return SizedBox(
+      key: const Key('alarm_bare_time_wheel'),
+      height: wheelHeight,
+      child: Stack(
+        alignment: Alignment.center,
+        children: [
+          // Strictly two 0.5dp horizontal hairline guides (no box around wheel)
+          IgnorePointer(
+            child: SizedBox(
+              height: itemExtent,
+              child: const Column(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  OpenCanvasHairline(indent: 28, endIndent: 28),
+                  OpenCanvasHairline(indent: 28, endIndent: 28),
+                ],
               ),
             ),
+          ),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              // Hour drum
+              SizedBox(
+                width: 72,
+                child: ListWheelScrollView.useDelegate(
+                  controller: _hourWheelCtrl,
+                  itemExtent: itemExtent,
+                  perspective: 0.003,
+                  diameterRatio: 1.5,
+                  physics: const FixedExtentScrollPhysics(),
+                  onSelectedItemChanged: (idx) {
+                    HapticFeedback.selectionClick();
+                    setState(() {
+                      if (use24) {
+                        _hour = ((idx % 24) + 24) % 24;
+                      } else {
+                        final h12 = (((idx % 12) + 12) % 12) + 1; // 1..12
+                        final isPm = _hour >= 12;
+                        _hour = isPm
+                            ? (h12 == 12 ? 12 : h12 + 12)
+                            : (h12 == 12 ? 0 : h12);
+                      }
+                    });
+                  },
+                  childDelegate: ListWheelChildBuilderDelegate(
+                    childCount: _kLoopBase * 2,
+                    builder: (ctx, idx) {
+                      final int val = use24
+                          ? (((idx % 24) + 24) % 24)
+                          : ((((idx % 12) + 12) % 12) + 1);
+                      final bool active = use24
+                          ? val == _hour
+                          : val == (_hour % 12 == 0 ? 12 : _hour % 12);
+                      return Center(
+                        child: Text(
+                          val.toString().padLeft(2, '0'),
+                          style: TextStyle(
+                            fontSize: active ? 36 : 20,
+                            fontWeight:
+                                active ? FontWeight.w500 : FontWeight.w400,
+                            color: active
+                                ? textPrimary
+                                : textMuted.withValues(alpha: 0.48),
+                            fontFeatures: const [FontFeature.tabularFigures()],
+                          ),
+                        ),
+                      );
+                    },
+                  ),
+                ),
+              ),
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 6),
+                child: Text(
+                  ':',
+                  style: TextStyle(
+                    fontSize: 32,
+                    fontWeight: FontWeight.w400,
+                    color: textPrimary,
+                  ),
+                ),
+              ),
+              // Minute drum
+              SizedBox(
+                width: 72,
+                child: ListWheelScrollView.useDelegate(
+                  controller: _minuteWheelCtrl,
+                  itemExtent: itemExtent,
+                  perspective: 0.003,
+                  diameterRatio: 1.5,
+                  physics: const FixedExtentScrollPhysics(),
+                  onSelectedItemChanged: (idx) {
+                    HapticFeedback.selectionClick();
+                    setState(() {
+                      _minute = ((idx % 60) + 60) % 60;
+                    });
+                  },
+                  childDelegate: ListWheelChildBuilderDelegate(
+                    childCount: _kLoopBase * 2,
+                    builder: (ctx, idx) {
+                      final val = ((idx % 60) + 60) % 60;
+                      final active = val == _minute;
+                      return Center(
+                        child: Text(
+                          val.toString().padLeft(2, '0'),
+                          style: TextStyle(
+                            fontSize: active ? 36 : 20,
+                            fontWeight:
+                                active ? FontWeight.w500 : FontWeight.w400,
+                            color: active
+                                ? textPrimary
+                                : textMuted.withValues(alpha: 0.48),
+                            fontFeatures: const [FontFeature.tabularFigures()],
+                          ),
+                        ),
+                      );
+                    },
+                  ),
+                ),
+              ),
+              if (!use24) ...[
+                const SizedBox(width: 10),
+                SizedBox(
+                  width: 52,
+                  child: ListWheelScrollView.useDelegate(
+                    controller: _ampmWheelCtrl,
+                    itemExtent: itemExtent,
+                    perspective: 0.003,
+                    diameterRatio: 1.5,
+                    physics: const FixedExtentScrollPhysics(),
+                    onSelectedItemChanged: (idx) {
+                      HapticFeedback.selectionClick();
+                      setState(() {
+                        final wantPm = idx == 1;
+                        final h12 = _hour % 12;
+                        _hour = wantPm ? h12 + 12 : h12;
+                      });
+                    },
+                    childDelegate: ListWheelChildListDelegate(
+                      children: [
+                        for (final p in const ['AM', 'PM'])
+                          Center(
+                            child: Text(
+                              p,
+                              style: TextStyle(
+                                fontSize:
+                                    ((p == 'PM') == (_hour >= 12)) ? 20 : 15,
+                                fontWeight: ((p == 'PM') == (_hour >= 12))
+                                    ? FontWeight.w600
+                                    : FontWeight.w400,
+                                color: ((p == 'PM') == (_hour >= 12))
+                                    ? textPrimary
+                                    : textMuted.withValues(alpha: 0.48),
+                              ),
+                            ),
+                          ),
+                      ],
+                    ),
+                  ),
+                ),
+              ],
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildTwoLineRecurrenceZone(
+    BuildContext context,
+    AppLocalizations l10n,
+    Color coral,
+  ) {
+    final letters = l10n.isIndonesian
+        ? const ['S', 'S', 'R', 'K', 'J', 'S', 'M']
+        : const ['M', 'T', 'W', 'T', 'F', 'S', 'S'];
+
+    final presets = <(ScheduleType, String)>[
+      (ScheduleType.oneTime, l10n.tr('once')),
+      (ScheduleType.weekdays, l10n.tr('roo_preset_weekdays')),
+      (ScheduleType.weekends, l10n.tr('roo_preset_weekends')),
+      (ScheduleType.daily, l10n.tr('roo_preset_every_day')),
+    ];
+
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        // Line 1: Plain weekday letters with tiny 4dp coral dot beneath active days
+        Row(
+          children: List.generate(7, (i) {
+            final day = i + 1;
+            final isActive = _selectedDays.contains(day);
+            return Expanded(
+              child: InkWell(
+                key: Key('alarm_day_letter_$day'),
+                borderRadius: BorderRadius.circular(24),
+                onTap: () => _toggleDay(day),
+                child: SizedBox(
+                  height: 48,
+                  child: Column(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      Text(
+                        letters[i],
+                        style: TextStyle(
+                          fontSize: 13.5,
+                          fontWeight:
+                              isActive ? FontWeight.w600 : FontWeight.w400,
+                          color: isActive
+                              ? AppColors.textPrimary(context)
+                              : AppColors.textMuted(context),
+                        ),
+                      ),
+                      const SizedBox(height: 4),
+                      AnimatedContainer(
+                        duration: const Duration(milliseconds: 150),
+                        width: 4,
+                        height: 4,
+                        decoration: BoxDecoration(
+                          shape: BoxShape.circle,
+                          color: isActive ? coral : Colors.transparent,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            );
+          }),
+        ),
+        // Line 2: Quiet 11.5sp borderless text presets
+        Wrap(
+          alignment: WrapAlignment.center,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          spacing: 4,
+          children: [
+            for (var i = 0; i < presets.length; i++) ...[
+              InkWell(
+                key: Key('alarm_preset_${presets[i].$1.name}'),
+                borderRadius: BorderRadius.circular(8),
+                onTap: () => _applyPreset(presets[i].$1),
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(minHeight: 36),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 6,
+                      vertical: 8,
+                    ),
+                    child: Text(
+                      presets[i].$2,
+                      style: TextStyle(
+                        fontSize: 11.5,
+                        fontWeight: _scheduleType == presets[i].$1
+                            ? FontWeight.w600
+                            : FontWeight.w400,
+                        color: _scheduleType == presets[i].$1
+                            ? coral
+                            : AppColors.textMuted(context),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+              if (i < presets.length - 1)
+                Text(
+                  '·',
+                  style: TextStyle(
+                    fontSize: 11.5,
+                    color: AppColors.textMuted(context),
+                  ),
+                ),
+            ],
+          ],
+        ),
+      ],
+    );
+  }
+}
+
+class _PetiteIconToggle extends StatelessWidget {
+  final Key? toggleKey;
+  final IconData icon;
+  final String label;
+  final bool isActive;
+  final Color activeColor;
+  final VoidCallback onTap;
+
+  const _PetiteIconToggle({
+    this.toggleKey,
+    required this.icon,
+    required this.label,
+    required this.isActive,
+    required this.activeColor,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final fillColor = isActive
+        ? activeColor.withValues(alpha: 0.13)
+        : AppColors.inactiveIconFill(context);
+    final glyphColor = isActive ? activeColor : AppColors.textMuted(context);
+
+    return Semantics(
+      button: true,
+      toggled: isActive,
+      label: label,
+      child: InkWell(
+        key: toggleKey,
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(14),
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minWidth: 64, minHeight: 56),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 4),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                AnimatedContainer(
+                  duration: const Duration(milliseconds: 160),
+                  width: 35,
+                  height: 35,
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    color: fillColor,
+                  ),
+                  child: Icon(icon, size: 18, color: glyphColor),
+                ),
+                const SizedBox(height: 5),
+                Text(
+                  label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: 11,
+                    fontWeight: isActive ? FontWeight.w500 : FontWeight.w400,
+                    color: isActive
+                        ? AppColors.textPrimary(context)
+                        : AppColors.textMuted(context),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _FlatHairlineRow extends StatelessWidget {
+  final Key? rowKey;
+  final String title;
+  final String value;
+  final VoidCallback onTap;
+
+  const _FlatHairlineRow({
+    this.rowKey,
+    required this.title,
+    required this.value,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return InkWell(
+      key: rowKey,
+      onTap: () {
+        HapticFeedback.selectionClick();
+        onTap();
+      },
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(minHeight: 49),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
+          child: Row(
+            children: [
+              Text(
+                title,
+                style: TextStyle(
+                  fontSize: 14,
+                  fontWeight: FontWeight.w500,
+                  color: AppColors.textPrimary(context),
+                ),
+              ),
+              const SizedBox(width: 16),
+              Expanded(
+                child: Text(
+                  value,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  textAlign: TextAlign.right,
+                  style: TextStyle(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w400,
+                    color: AppColors.textSecondary(context),
+                    fontFeatures: const [FontFeature.tabularFigures()],
+                  ),
+                ),
+              ),
+              const SizedBox(width: 4),
+              Icon(
+                Icons.chevron_right_rounded,
+                size: 18,
+                color: AppColors.textMuted(context),
+              ),
+            ],
           ),
         ),
       ),

@@ -11,47 +11,29 @@ import '../../widgets/mascot_milestone_stamp_overlay.dart';
 import '../../widgets/sanctuary_roo_controls.dart';
 
 class RoutinesScreen extends StatelessWidget {
-  const RoutinesScreen({super.key});
+  final bool embedded;
 
-  InputDecoration _warmInput(
+  const RoutinesScreen({
+    super.key,
+    this.embedded = false,
+  });
+
+  static void showAddRoutineSheet(
     BuildContext context, {
-    String? label,
-    String? hint,
-    IconData? prefixIcon,
+    RoutineItem? existing,
   }) {
-    return InputDecoration(
-      labelText: label,
-      hintText: hint,
-      filled: true,
-      fillColor: AppColors.recessedSurface(context),
-      prefixIcon: prefixIcon != null
-          ? Icon(prefixIcon, size: 19, color: AppColors.textSecondary(context))
-          : null,
-      border: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(14),
-        borderSide: BorderSide.none,
-      ),
-      enabledBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(14),
-        borderSide: BorderSide.none,
-      ),
-      focusedBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(14),
-        borderSide: BorderSide.none,
-      ),
-      isDense: true,
-    );
-  }
-
-  void _showAddRoutineDialog(BuildContext context) {
-    final titleController = TextEditingController();
-    final descController = TextEditingController();
-    final List<TextEditingController> stepControllers = [
-      TextEditingController(),
-      TextEditingController(),
-      TextEditingController(),
-    ];
-    RoutineType type = RoutineType.morning;
+    final titleController = TextEditingController(text: existing?.title ?? '');
+    final descController =
+        TextEditingController(text: existing?.description ?? '');
+    final List<TextEditingController> stepControllers = existing != null &&
+            existing.steps.isNotEmpty
+        ? existing.steps.map((s) => TextEditingController(text: s)).toList()
+        : [
+            TextEditingController(),
+            TextEditingController(),
+            TextEditingController(),
+          ];
+    RoutineType type = existing?.type ?? RoutineType.morning;
 
     showModalBottomSheet<void>(
       context: context,
@@ -59,9 +41,9 @@ class RoutinesScreen extends StatelessWidget {
       backgroundColor: Colors.transparent,
       builder: (ctx) {
         return StatefulBuilder(
-          builder: (context, setSheetState) {
-            final l10n = context.l10n;
-            final rooAccent = AppColors.rooAdaptive(context);
+          builder: (sheetCtx, setSheetState) {
+            final l10n = sheetCtx.l10n;
+            final coral = AppColors.rooAdaptive(sheetCtx);
 
             final typeIndex = switch (type) {
               RoutineType.morning => 0,
@@ -72,182 +54,180 @@ class RoutinesScreen extends StatelessWidget {
             return Container(
               padding: EdgeInsets.only(
                 top: 12,
-                left: 18,
-                right: 18,
-                bottom: MediaQuery.of(context).viewInsets.bottom + 22,
+                left: 20,
+                right: 20,
+                bottom: MediaQuery.viewInsetsOf(sheetCtx).bottom + 22,
               ),
               decoration: BoxDecoration(
-                color: AppColors.sheetSurface(context),
+                color: AppColors.sheetSurface(sheetCtx),
                 borderRadius:
                     const BorderRadius.vertical(top: Radius.circular(24)),
               ),
-              child: SingleChildScrollView(
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    Center(
-                      child: Container(
-                        width: 38,
-                        height: 4,
-                        margin: const EdgeInsets.only(bottom: 10),
-                        decoration: BoxDecoration(
-                          color: AppColors.scrimHandle(context),
-                          borderRadius: BorderRadius.circular(999),
+              child: SafeArea(
+                top: false,
+                child: SingleChildScrollView(
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Center(
+                        child: Container(
+                          width: 36,
+                          height: 4,
+                          margin: const EdgeInsets.only(bottom: 10),
+                          decoration: BoxDecoration(
+                            color: AppColors.scrimHandle(sheetCtx),
+                            borderRadius: BorderRadius.circular(999),
+                          ),
                         ),
                       ),
-                    ),
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                      children: [
-                        Expanded(
-                          child: Text(
-                            l10n.tr('roo_p5_new_routine'),
+                      Row(
+                        children: [
+                          Expanded(
+                            child: Text(
+                              l10n.tr('roo_p5_new_routine'),
+                              style: TextStyle(
+                                fontSize: 17,
+                                fontWeight: FontWeight.w600,
+                                color: AppColors.textPrimary(sheetCtx),
+                              ),
+                            ),
+                          ),
+                          TextButton(
+                            onPressed: () {
+                              final t = titleController.text.trim();
+                              final steps = stepControllers
+                                  .map((c) => c.text.trim())
+                                  .where((s) => s.isNotEmpty)
+                                  .toList();
+
+                              if (t.isNotEmpty && steps.isNotEmpty) {
+                                final rp = Provider.of<RoutineProvider>(
+                                  sheetCtx,
+                                  listen: false,
+                                );
+                                if (existing != null) {
+                                  rp.updateRoutine(
+                                    existing.copyWith(
+                                      title: t,
+                                      description: descController.text.trim(),
+                                      type: type,
+                                      steps: steps,
+                                    ),
+                                  );
+                                } else {
+                                  rp.addRoutine(
+                                    RoutineItem(
+                                      id: const Uuid().v4(),
+                                      title: t,
+                                      description: descController.text.trim(),
+                                      type: type,
+                                      steps: steps,
+                                      createdAt: DateTime.now(),
+                                    ),
+                                  );
+                                }
+                                Navigator.of(sheetCtx).pop();
+                              }
+                            },
+                            style: TextButton.styleFrom(
+                              foregroundColor: coral,
+                              minimumSize: const Size(48, 44),
+                            ),
+                            child: Text(
+                              l10n.tr('save'),
+                              style: TextStyle(
+                                fontSize: 14,
+                                fontWeight: FontWeight.w600,
+                                color: coral,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 8),
+                      SanctuarySegmentedFilterBar(
+                        labels: [
+                          l10n.tr('roo_p5_routine_morning'),
+                          l10n.tr('roo_p5_routine_evening'),
+                          l10n.tr('roo_p5_routine_custom'),
+                        ],
+                        selectedIndex: typeIndex,
+                        onSelected: (idx) {
+                          setSheetState(() {
+                            type = switch (idx) {
+                              0 => RoutineType.morning,
+                              1 => RoutineType.evening,
+                              _ => RoutineType.custom,
+                            };
+                          });
+                        },
+                      ),
+                      const SizedBox(height: 12),
+                      TextField(
+                        controller: titleController,
+                        style: const TextStyle(
+                          fontSize: 14,
+                          fontWeight: FontWeight.w500,
+                        ),
+                        decoration: InputDecoration(
+                          labelText: l10n.tr('roo_p5_routine_name_field'),
+                        ),
+                      ),
+                      const SizedBox(height: 10),
+                      TextField(
+                        controller: descController,
+                        style: const TextStyle(fontSize: 13.5),
+                        decoration: InputDecoration(
+                          labelText: l10n.tr('roo_p5_routine_desc_field'),
+                        ),
+                      ),
+                      const SizedBox(height: 14),
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        children: [
+                          Text(
+                            l10n.tr('roo_p5_routine_steps_label'),
                             style: TextStyle(
-                              fontSize: 17,
-                              fontWeight: FontWeight.w600,
-                              color: AppColors.textPrimary(context),
+                              fontSize: 12,
+                              fontWeight: FontWeight.w500,
+                              color: AppColors.textSecondary(sheetCtx),
+                            ),
+                          ),
+                          TextButton.icon(
+                            onPressed: () {
+                              setSheetState(() {
+                                stepControllers.add(TextEditingController());
+                              });
+                            },
+                            icon: const Icon(Icons.add_rounded, size: 16),
+                            label: Text(
+                              l10n.tr('roo_p5_routine_add_step'),
+                              style: const TextStyle(fontSize: 12),
+                            ),
+                            style: TextButton.styleFrom(
+                              foregroundColor: coral,
+                              minimumSize: const Size(48, 36),
+                            ),
+                          ),
+                        ],
+                      ),
+                      for (var i = 0; i < stepControllers.length; i++)
+                        Padding(
+                          padding: const EdgeInsets.only(bottom: 8),
+                          child: TextField(
+                            controller: stepControllers[i],
+                            style: const TextStyle(fontSize: 13.5),
+                            decoration: InputDecoration(
+                              hintText: l10n.tr(
+                                'roo_p5_routine_step_n',
+                                {'n': i + 1},
+                              ),
                             ),
                           ),
                         ),
-                        IconButton(
-                          constraints:
-                              const BoxConstraints(minWidth: 48, minHeight: 48),
-                          icon: const Icon(Icons.close_rounded),
-                          onPressed: () => Navigator.of(context).pop(),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 8),
-                    SanctuarySegmentedFilterBar(
-                      labels: [
-                        l10n.tr('roo_p5_routine_morning'),
-                        l10n.tr('roo_p5_routine_evening'),
-                        l10n.tr('roo_p5_routine_custom'),
-                      ],
-                      selectedIndex: typeIndex,
-                      onSelected: (idx) {
-                        setSheetState(() {
-                          type = switch (idx) {
-                            0 => RoutineType.morning,
-                            1 => RoutineType.evening,
-                            _ => RoutineType.custom,
-                          };
-                        });
-                      },
-                    ),
-                    const SizedBox(height: 12),
-                    TextField(
-                      controller: titleController,
-                      style: const TextStyle(
-                        fontSize: 14,
-                        fontWeight: FontWeight.w500,
-                      ),
-                      decoration: _warmInput(
-                        context,
-                        label: l10n.tr('roo_p5_routine_name_field'),
-                        prefixIcon: Icons.wb_sunny_outlined,
-                      ),
-                    ),
-                    const SizedBox(height: 10),
-                    TextField(
-                      controller: descController,
-                      style: const TextStyle(fontSize: 13.5),
-                      decoration: _warmInput(
-                        context,
-                        label: l10n.tr('roo_p5_routine_desc_field'),
-                      ),
-                    ),
-                    const SizedBox(height: 14),
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                      children: [
-                        Text(
-                          l10n.tr('roo_p5_routine_steps_label'),
-                          style: TextStyle(
-                            fontSize: 12,
-                            fontWeight: FontWeight.w600,
-                            color: AppColors.textSecondary(context),
-                          ),
-                        ),
-                        TextButton.icon(
-                          onPressed: () {
-                            setSheetState(() {
-                              stepControllers.add(TextEditingController());
-                            });
-                          },
-                          icon: const Icon(Icons.add_rounded, size: 16),
-                          label: Text(
-                            l10n.tr('roo_p5_routine_add_step'),
-                            style: const TextStyle(fontSize: 12),
-                          ),
-                          style: TextButton.styleFrom(
-                            foregroundColor: rooAccent,
-                            minimumSize: const Size(48, 36),
-                          ),
-                        ),
-                      ],
-                    ),
-                    for (var i = 0; i < stepControllers.length; i++) ...[
-                      Padding(
-                        padding: const EdgeInsets.only(bottom: 8),
-                        child: TextField(
-                          controller: stepControllers[i],
-                          style: const TextStyle(fontSize: 13.5),
-                          decoration: _warmInput(
-                            context,
-                            hint: l10n.tr('roo_p5_routine_step_n', {
-                              'n': i + 1,
-                            }),
-                          ),
-                        ),
-                      ),
                     ],
-                    const SizedBox(height: 12),
-                    SizedBox(
-                      height: 50,
-                      child: FilledButton(
-                        onPressed: () {
-                          final t = titleController.text.trim();
-                          final steps = stepControllers
-                              .map((c) => c.text.trim())
-                              .where((s) => s.isNotEmpty)
-                              .toList();
-
-                          if (t.isNotEmpty && steps.isNotEmpty) {
-                            Provider.of<RoutineProvider>(
-                              context,
-                              listen: false,
-                            ).addRoutine(
-                              RoutineItem(
-                                id: const Uuid().v4(),
-                                title: t,
-                                description: descController.text.trim(),
-                                type: type,
-                                steps: steps,
-                                createdAt: DateTime.now(),
-                              ),
-                            );
-                            Navigator.of(context).pop();
-                          }
-                        },
-                        style: FilledButton.styleFrom(
-                          backgroundColor: rooAccent,
-                          foregroundColor: Colors.white,
-                          elevation: 0,
-                          shape: const StadiumBorder(),
-                        ),
-                        child: Text(
-                          l10n.tr('roo_p5_create_routine'),
-                          style: const TextStyle(
-                            fontSize: 14.5,
-                            fontWeight: FontWeight.w600,
-                            color: Colors.white,
-                          ),
-                        ),
-                      ),
-                    ),
-                  ],
+                  ),
                 ),
               ),
             );
@@ -257,101 +237,94 @@ class RoutinesScreen extends StatelessWidget {
     );
   }
 
-  Widget _buildRoutineCard(
+  Widget _buildOpenRoutineBlock(
     BuildContext context, {
     required RoutineItem routine,
     required RoutineProvider routineProvider,
   }) {
-    final rooAccent = AppColors.rooAdaptive(context);
-    final sageAccent = AppColors.primaryAdaptive(context);
-    final isDark = AppColors.isDark(context);
+    final coral = AppColors.rooAdaptive(context);
+    final sage = AppColors.sageAdaptive(context);
+    final activeBarColor = routine.isCompletedToday ? sage : coral;
 
-    final (icon, typeColor) = switch (routine.type) {
-      RoutineType.morning => (
-          Icons.wb_sunny_outlined,
-          AppColors.twillAdaptive(context),
-        ),
-      RoutineType.evening => (
-          Icons.bedtime_outlined,
-          AppColors.serenAdaptive(context),
-        ),
-      RoutineType.custom => (Icons.repeat_rounded, rooAccent),
-    };
-
-    return SanctuaryCard(
-      cardKey: Key('routine_card_${routine.id}'),
-      padding: const EdgeInsets.fromLTRB(16, 16, 16, 10),
+    return Padding(
+      key: Key('routine_card_${routine.id}'),
+      padding: const EdgeInsets.fromLTRB(20, 14, 20, 10),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Row(
-            children: [
-              Container(
-                padding: const EdgeInsets.all(9),
-                decoration: BoxDecoration(
-                  color: typeColor.withValues(alpha: isDark ? 0.18 : 0.12),
-                  borderRadius: BorderRadius.circular(12),
-                ),
-                child: Icon(icon, color: typeColor, size: 19),
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      routine.title,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        fontSize: 15,
-                        fontWeight: FontWeight.w600,
-                        color: AppColors.textPrimary(context),
-                      ),
-                    ),
-                    if (routine.description.isNotEmpty) ...[
-                      const SizedBox(height: 2),
+          InkWell(
+            onLongPress: () => _showRoutineMenu(context, routine, routineProvider),
+            borderRadius: BorderRadius.circular(8),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
                       Text(
-                        routine.description,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
+                        routine.title,
                         style: TextStyle(
-                          fontSize: 12,
-                          color: AppColors.textSecondary(context),
+                          fontSize: 14.5,
+                          fontWeight: FontWeight.w500,
+                          color: AppColors.textPrimary(context),
                         ),
                       ),
+                      if (routine.description.isNotEmpty) ...[
+                        const SizedBox(height: 3),
+                        Text(
+                          routine.description,
+                          style: TextStyle(
+                            fontSize: 12.5,
+                            height: 1.3,
+                            color: AppColors.textSecondary(context),
+                          ),
+                        ),
+                      ],
                     ],
-                  ],
+                  ),
                 ),
-              ),
-              if (routine.streakCount > 0) ...[
-                const SizedBox(width: 8),
-                SanctuaryDotPill(
-                  dotColor: rooAccent,
-                  leadingIcon: Icons.local_fire_department_rounded,
-                  label: '${routine.streakCount}d',
-                  tabular: true,
-                ),
+                if (routine.streakCount > 0) ...[
+                  const SizedBox(width: 10),
+                  Padding(
+                    padding: const EdgeInsets.only(top: 1),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(
+                          Icons.local_fire_department_rounded,
+                          size: 14,
+                          color: coral,
+                        ),
+                        const SizedBox(width: 3),
+                        Text(
+                          '${routine.streakCount}d',
+                          style: TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w500,
+                            color: AppColors.textSecondary(context),
+                            fontFeatures: const [FontFeature.tabularFigures()],
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
               ],
-            ],
-          ),
-          const SizedBox(height: 14),
-
-          // Slim Rounded Progress Bar (#C96A5B / #DA8577)
-          ClipRRect(
-            borderRadius: BorderRadius.circular(999),
-            child: LinearProgressIndicator(
-              value: routine.progress,
-              minHeight: 5,
-              backgroundColor: AppColors.trackSurface(context),
-              valueColor: AlwaysStoppedAnimation<Color>(
-                routine.isCompletedToday ? sageAccent : rooAccent,
-              ),
             ),
           ),
-          const SizedBox(height: 8),
+          const SizedBox(height: 10),
 
-          // Checklist of Steps with 48dp Circular Check Rings
+          // Ultra-thin 3dp smoothly sliding progress bar (shifts to sage at 100%)
+          OpenCanvasSlimProgressBar(
+            barKey: Key('routine_progress_${routine.id}'),
+            progress: routine.progress,
+            activeColor: activeBarColor,
+            height: 3.0,
+          ),
+          const SizedBox(height: 6),
+
+          // Steps with petite 19dp circular spring check rings inside 48dp targets
           ...routine.steps.asMap().entries.map((entry) {
             final idx = entry.key;
             final stepText = entry.value;
@@ -372,22 +345,22 @@ class RoutinesScreen extends StatelessWidget {
 
             return InkWell(
               onTap: handleStepToggle,
-              borderRadius: BorderRadius.circular(12),
               child: ConstrainedBox(
-                constraints: const BoxConstraints(minHeight: 48),
+                constraints: const BoxConstraints(minHeight: 46),
                 child: Row(
                   children: [
-                    SanctuaryCircularCheckRing(
-                      ringKey: Key('routine_step_ring_${routine.id}_$idx'),
-                      isChecked: isChecked,
-                      activeColor:
-                          routine.isCompletedToday ? sageAccent : rooAccent,
-                      circleSize: 20,
-                      tapTargetSize: 44,
-                      semanticLabel: stepText,
-                      onTap: handleStepToggle,
+                    Transform.translate(
+                      offset: const Offset(-12, 0),
+                      child: SanctuaryCircularCheckRing(
+                        ringKey: Key('routine_step_ring_${routine.id}_$idx'),
+                        isChecked: isChecked,
+                        activeColor: activeBarColor,
+                        circleSize: 19,
+                        tapTargetSize: 48,
+                        semanticLabel: stepText,
+                        onTap: handleStepToggle,
+                      ),
                     ),
-                    const SizedBox(width: 6),
                     Expanded(
                       child: Text(
                         stepText,
@@ -397,7 +370,7 @@ class RoutinesScreen extends StatelessWidget {
                           decoration:
                               isChecked ? TextDecoration.lineThrough : null,
                           color: isChecked
-                              ? AppColors.textSecondary(context)
+                              ? AppColors.textMuted(context)
                               : AppColors.textPrimary(context),
                         ),
                       ),
@@ -412,12 +385,58 @@ class RoutinesScreen extends StatelessWidget {
     );
   }
 
+  void _showRoutineMenu(
+    BuildContext context,
+    RoutineItem routine,
+    RoutineProvider provider,
+  ) {
+    HapticFeedback.mediumImpact();
+    final l10n = context.l10n;
+    final coral = AppColors.rooAdaptive(context);
+    showModalBottomSheet<void>(
+      context: context,
+      backgroundColor: AppColors.sheetSurface(context),
+      builder: (ctx) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            ListTile(
+              leading: Icon(
+                Icons.edit_outlined,
+                color: AppColors.textPrimary(ctx),
+              ),
+              title: Text(l10n.tr('edit')),
+              onTap: () {
+                Navigator.pop(ctx);
+                showAddRoutineSheet(context, existing: routine);
+              },
+            ),
+            ListTile(
+              leading: Icon(Icons.delete_outline_rounded, color: coral),
+              title: Text(
+                l10n.tr('delete'),
+                style: TextStyle(color: coral),
+              ),
+              onTap: () {
+                Navigator.pop(ctx);
+                provider.deleteRoutine(routine.id);
+              },
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
     final routineProvider = Provider.of<RoutineProvider>(context);
     final routines = routineProvider.routines;
-    final rooAccent = AppColors.rooAdaptive(context);
+    final canvasBg = AppColors.openCanvas(context);
+    final coral = AppColors.rooAdaptive(context);
+    final isEmbedded =
+        embedded || DefaultTabController.maybeOf(context) != null;
 
     final morning =
         routines.where((r) => r.type == RoutineType.morning).toList();
@@ -426,102 +445,108 @@ class RoutinesScreen extends StatelessWidget {
     final custom = routines.where((r) => r.type == RoutineType.custom).toList();
 
     final groups = <(String, List<RoutineItem>)>[
-      if (morning.isNotEmpty) (l10n.tr('roo_p5_routine_group_morning'), morning),
-      if (evening.isNotEmpty) (l10n.tr('roo_p5_routine_group_evening'), evening),
-      if (custom.isNotEmpty) (l10n.tr('roo_p5_routine_group_custom'), custom),
+      if (morning.isNotEmpty)
+        (l10n.tr('roo_p5_routine_morning').toUpperCase(), morning),
+      if (evening.isNotEmpty)
+        (l10n.tr('roo_p5_routine_evening').toUpperCase(), evening),
+      if (custom.isNotEmpty)
+        (l10n.tr('roo_p5_routine_custom').toUpperCase(), custom),
     ];
 
-    return Scaffold(
-      key: const Key('routines_screen'),
-      body: routines.isEmpty
-          ? Center(
-              child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 32),
-                child: Column(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    SizedBox(
-                      width: 84,
-                      height: 84,
-                      child: Image.asset(
-                        'assets/mascots/sprites/roo/quiet_day.png',
-                        fit: BoxFit.contain,
-                        errorBuilder: (_, _, _) => Icon(
-                          Icons.repeat_rounded,
-                          size: 44,
-                          color: rooAccent,
-                        ),
-                      ),
-                    ),
-                    const SizedBox(height: 14),
-                    Text(
-                      l10n.tr('roo_p5_no_routines'),
-                      style: TextStyle(
-                        fontSize: 16,
-                        fontWeight: FontWeight.w600,
-                        color: AppColors.textPrimary(context),
-                      ),
-                    ),
-                    const SizedBox(height: 4),
-                    Text(
-                      l10n.tr('roo_p5_no_routines_sub'),
-                      textAlign: TextAlign.center,
-                      style: TextStyle(
-                        fontSize: 12.5,
-                        color: AppColors.textSecondary(context),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            )
-          : ListView(
-              padding: const EdgeInsets.fromLTRB(16, 14, 16, 96),
-              children: [
-                for (var g = 0; g < groups.length; g++) ...[
-                  Padding(
-                    padding: EdgeInsets.only(
-                      left: 2,
-                      top: g == 0 ? 0 : 12,
-                      bottom: 10,
-                    ),
-                    child: Text(
-                      groups[g].$1,
-                      style: TextStyle(
-                        fontSize: 14,
-                        fontWeight: FontWeight.w600,
-                        color: AppColors.textPrimary(context),
+    final body = routines.isEmpty
+        ? Center(
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 32),
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  SizedBox(
+                    width: 76,
+                    height: 76,
+                    child: Image.asset(
+                      'assets/mascots/sprites/roo/quiet_day.png',
+                      fit: BoxFit.contain,
+                      errorBuilder: (_, _, _) => Icon(
+                        Icons.repeat_rounded,
+                        size: 40,
+                        color: coral,
                       ),
                     ),
                   ),
-                  for (var i = 0; i < groups[g].$2.length; i++) ...[
-                    _buildRoutineCard(
-                      context,
-                      routine: groups[g].$2[i],
-                      routineProvider: routineProvider,
+                  const SizedBox(height: 14),
+                  Text(
+                    l10n.tr('roo_p5_no_routines'),
+                    style: TextStyle(
+                      fontSize: 15.5,
+                      fontWeight: FontWeight.w600,
+                      color: AppColors.textPrimary(context),
                     ),
-                    if (i < groups[g].$2.length - 1)
-                      const SizedBox(height: 12),
-                  ],
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    l10n.tr('roo_p5_no_routines_sub'),
+                    textAlign: TextAlign.center,
+                    style: TextStyle(
+                      fontSize: 12.5,
+                      color: AppColors.textSecondary(context),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          )
+        : ListView(
+            padding: const EdgeInsets.only(top: 10, bottom: 36),
+            children: [
+              for (var g = 0; g < groups.length; g++) ...[
+                Padding(
+                  padding: EdgeInsets.fromLTRB(20, g == 0 ? 6 : 18, 20, 4),
+                  child: Text(
+                    groups[g].$1,
+                    style: TextStyle(
+                      fontSize: 11,
+                      fontWeight: FontWeight.w600,
+                      letterSpacing: 0.8,
+                      color: AppColors.textMuted(context),
+                    ),
+                  ),
+                ),
+                for (var i = 0; i < groups[g].$2.length; i++) ...[
+                  _buildOpenRoutineBlock(
+                    context,
+                    routine: groups[g].$2[i],
+                    routineProvider: routineProvider,
+                  ),
+                  const OpenCanvasHairline(indent: 20),
                 ],
               ],
-            ),
-      floatingActionButton: FloatingActionButton.extended(
-        onPressed: () => _showAddRoutineDialog(context),
-        backgroundColor: rooAccent,
-        foregroundColor: Colors.white,
-        elevation: 2,
-        shape: const StadiumBorder(),
-        icon: const Icon(Icons.add_rounded, color: Colors.white),
-        label: Text(
-          l10n.tr('roo_p5_new_routine'),
-          style: const TextStyle(
-            fontSize: 13.5,
-            fontWeight: FontWeight.w600,
-            color: Colors.white,
+            ],
+          );
+
+    if (isEmbedded) {
+      return ColoredBox(
+        key: const Key('routines_screen'),
+        color: canvasBg,
+        child: body,
+      );
+    }
+
+    return Scaffold(
+      key: const Key('routines_screen'),
+      backgroundColor: canvasBg,
+      appBar: AppBar(
+        backgroundColor: canvasBg,
+        title: Text(l10n.tr('tab_routines')),
+        actions: [
+          OpenCanvasTopAddButton(
+            buttonKey: const Key('routines_top_add_btn'),
+            tooltip: l10n.tr('roo_p5_new_routine'),
+            onPressed: () => showAddRoutineSheet(context),
           ),
-        ),
+          const SizedBox(width: 6),
+        ],
       ),
+      body: body,
     );
   }
 }

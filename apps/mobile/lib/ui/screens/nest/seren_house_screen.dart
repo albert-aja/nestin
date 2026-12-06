@@ -1,5 +1,5 @@
-import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../../../core/l10n/app_localizations.dart';
 import '../../../core/theme/app_colors.dart';
@@ -11,21 +11,23 @@ import '../../../providers/medication_provider.dart';
 import '../../../providers/seren_relaxation_provider.dart';
 import '../../../providers/sleep_wellness_provider.dart';
 import '../../../providers/wearable_provider.dart';
-import '../../widgets/caffeine_tracker_sheet.dart';
-import '../../widgets/health_wellness_sheet.dart';
-import '../../widgets/hydration_settings_sheet.dart';
 import '../../widgets/mascot_milestone_stamp_overlay.dart';
-import '../../widgets/medication_tracker_sheet.dart';
-import '../../widgets/sleep_cycle_sheet.dart';
 import '../../widgets/wearable_sync_sheet.dart';
+import '../seren/comfort_and_habits_screen.dart';
 import '../seren/mental_wellness_screen.dart';
+import '../seren/seren_breathing_screen.dart';
+import '../seren/seren_caffeine_screen.dart';
+import '../seren/seren_health_screen.dart';
+import '../seren/seren_hydration_screen.dart';
+import '../seren/seren_medication_screen.dart';
 import '../seren/seren_relaxation_screen.dart';
+import '../seren/seren_sleep_screen.dart';
 import 'bird_house_shared.dart';
 
-/// Seren's House — Personal Wellness, Calm Support & Body Care (`#8B5CF6`).
+/// Seren's House — Personal Wellness, Calm Support & Body Care.
 ///
 /// Strictly unlocked even when Diary PIN/Biometric lock is active, with zero
-/// guilt or streak metrics anywhere in Seren's sanctuary.
+/// guilt, zero scores, and zero streak metrics anywhere in Seren's sanctuary.
 class SerenHouseScreen extends StatelessWidget {
   static const Color serenColor = AppColors.seren;
 
@@ -40,6 +42,9 @@ class SerenHouseScreen extends StatelessWidget {
     final med = tryWatchProvider<MedicationProvider>(context);
     final caffeine = tryWatchProvider<CaffeineProvider>(context);
     final relax = tryWatchProvider<SerenRelaxationProvider>(context);
+
+    final serenAccent = AppColors.serenAdaptive(context);
+    final sageAccent = AppColors.sageAdaptive(context);
 
     final now = DateTime.now();
     String sleepSub = l10n.tr('house_seren_sleep_sub_off');
@@ -75,21 +80,57 @@ class SerenHouseScreen extends StatelessWidget {
 
     return Scaffold(
       key: const Key('seren_house_screen'),
-      appBar: buildBirdHouseAppBar(
-        context,
-        title: l10n.tr('house_seren_title'),
-        subtitle: l10n.tr('nest_seren_subtitle'),
+      backgroundColor: AppColors.scaffoldBg(context),
+      appBar: AppBar(
+        backgroundColor: AppColors.scaffoldBg(context),
+        surfaceTintColor: Colors.transparent,
+        titleSpacing: 4,
+        title: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(
+              l10n.tr('house_seren_title'),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                fontSize: 20,
+                fontWeight: FontWeight.w600,
+                color: AppColors.textPrimary(context),
+              ),
+            ),
+            Text(
+              l10n.tr('nest_seren_subtitle'),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                fontSize: 12,
+                fontWeight: FontWeight.w400,
+                color: AppColors.textSecondary(context),
+              ),
+            ),
+          ],
+        ),
       ),
       body: ListView(
         padding: const EdgeInsets.fromLTRB(16, 12, 16, 28),
         children: [
-          _buildMentalWellnessHero(context, l10n),
+          _buildMentalWellnessHero(context, l10n, serenAccent),
           const SizedBox(height: 12),
-          _buildRelaxAudioBar(context, l10n, relax, sleep),
-          const SizedBox(height: 20),
-          BirdSectionLabel(
-            text: l10n.tr('house_seren_body_care'),
-            accentColor: serenColor,
+          _buildRelaxAudioBar(context, l10n, relax, sleep, serenAccent, sageAccent),
+          const SizedBox(height: 22),
+          Padding(
+            padding: const EdgeInsets.only(bottom: 10),
+            child: Text(
+              l10n.tr('house_seren_body_care'),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                fontSize: 14,
+                fontWeight: FontWeight.w600,
+                color: AppColors.textPrimary(context),
+              ),
+            ),
           ),
           BirdToolGrid(
             tiles: [
@@ -98,15 +139,19 @@ class SerenHouseScreen extends StatelessWidget {
                 title: l10n.tr('house_seren_sleep_title'),
                 subtitle: sleepSub,
                 icon: Icons.nightlight_round,
-                accentColor: serenColor,
-                onTap: () => SleepCycleSheet.show(context),
+                accentColor: serenAccent,
+                onTap: () => Navigator.of(context).push(
+                  MaterialPageRoute<void>(
+                    builder: (_) => const SerenSleepScreen(),
+                  ),
+                ),
               ),
               BirdToolTile(
                 tileKey: const Key('seren_tool_hydration'),
                 title: l10n.tr('house_seren_hydration_title'),
                 subtitle: hydrationSub,
                 icon: Icons.water_drop_rounded,
-                accentColor: AppColors.sky,
+                accentColor: sageAccent,
                 trailingBadge: hydration != null
                     ? SizedBox(
                         width: 48,
@@ -134,36 +179,48 @@ class SerenHouseScreen extends StatelessWidget {
                               );
                             }
                           },
-                          icon: const Icon(
+                          icon: Icon(
                             Icons.add_circle_rounded,
-                            color: serenColor,
+                            color: serenAccent,
                             size: 24,
                           ),
                         ),
                       )
                     : null,
-                onTap: () => HydrationSettingsSheet.show(context),
+                onTap: () => Navigator.of(context).push(
+                  MaterialPageRoute<void>(
+                    builder: (_) => const SerenHydrationScreen(),
+                  ),
+                ),
               ),
               BirdToolTile(
                 tileKey: const Key('seren_tool_medication'),
                 title: l10n.tr('house_seren_med_title'),
                 subtitle: medSub,
                 icon: Icons.medication_rounded,
-                accentColor: AppColors.purple,
-                onTap: () => MedicationTrackerSheet.show(context),
+                accentColor: serenAccent,
+                onTap: () => Navigator.of(context).push(
+                  MaterialPageRoute<void>(
+                    builder: (_) => const SerenMedicationScreen(),
+                  ),
+                ),
               ),
               BirdToolTile(
                 tileKey: const Key('seren_tool_caffeine'),
                 title: l10n.tr('house_seren_caffeine_title'),
                 subtitle: caffeineSub,
                 icon: Icons.coffee_rounded,
-                accentColor: AppColors.warning,
-                onTap: () => CaffeineTrackerSheet.show(context),
+                accentColor: sageAccent,
+                onTap: () => Navigator.of(context).push(
+                  MaterialPageRoute<void>(
+                    builder: (_) => const SerenCaffeineScreen(),
+                  ),
+                ),
               ),
             ],
           ),
           const SizedBox(height: 10),
-          _buildHealthAndWearablesTile(context, l10n),
+          _buildHealthAndWearablesTile(context, l10n, serenAccent, sageAccent),
         ],
       ),
     );
@@ -172,16 +229,15 @@ class SerenHouseScreen extends StatelessWidget {
   Widget _buildMentalWellnessHero(
     BuildContext context,
     AppLocalizations l10n,
+    Color serenAccent,
   ) {
-    final isDark = AppColors.isDark(context);
-
     return Container(
       key: const Key('seren_house_mental_hero'),
-      padding: const EdgeInsets.all(18),
+      padding: const EdgeInsets.fromLTRB(18, 18, 18, 10),
       decoration: birdHouseCardDecoration(
         context,
         heroTintColor: serenColor,
-        radius: 22,
+        radius: 20,
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -195,17 +251,18 @@ class SerenHouseScreen extends StatelessWidget {
                     Text(
                       l10n.tr('house_seren_hero_title'),
                       style: TextStyle(
-                        fontSize: 19,
-                        fontWeight: FontWeight.w900,
+                        fontSize: 20,
+                        fontWeight: FontWeight.w600,
+                        letterSpacing: -0.3,
                         color: AppColors.textPrimary(context),
                       ),
                     ),
-                    const SizedBox(height: 5),
+                    const SizedBox(height: 6),
                     Text(
                       l10n.tr('house_seren_hero_subtitle'),
                       style: TextStyle(
-                        fontSize: 12.5,
-                        height: 1.35,
+                        fontSize: 13,
+                        height: 1.4,
                         color: AppColors.textSecondary(context),
                       ),
                     ),
@@ -213,85 +270,157 @@ class SerenHouseScreen extends StatelessWidget {
                 ),
               ),
               const SizedBox(width: 10),
-              const BirdHeroSpriteHalo(
-                assetPath:
-                    'assets/mascots/sprites/seren/gentle_breath_lotus.png',
-                accentColor: serenColor,
-                fallbackIcon: Icons.spa_rounded,
-                size: 80,
+              Container(
+                width: 84,
+                height: 84,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  gradient: RadialGradient(
+                    colors: [
+                      serenAccent.withValues(alpha: 0.12),
+                      Colors.transparent,
+                    ],
+                  ),
+                ),
+                child: BirdHeroSpriteHalo(
+                  assetPath: 'assets/mascots/sprites/seren/peace.png',
+                  accentColor: serenAccent,
+                  fallbackIcon: Icons.spa_rounded,
+                  size: 80,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 16),
+          Row(
+            children: [
+              Expanded(
+                child: FilledButton.icon(
+                  key: const Key('seren_hero_open_support_btn'),
+                  onPressed: () => Navigator.of(context).push(
+                    MaterialPageRoute<void>(
+                      builder: (_) => const MentalWellnessScreen(),
+                    ),
+                  ),
+                  style: FilledButton.styleFrom(
+                    backgroundColor: serenAccent,
+                    foregroundColor: Colors.white,
+                    minimumSize: const Size(0, 48),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 12,
+                      vertical: 12,
+                    ),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(999),
+                    ),
+                  ),
+                  icon: const Icon(Icons.spa_rounded, size: 17),
+                  label: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Text(
+                      l10n.tr('house_seren_hero_cta'),
+                      maxLines: 1,
+                      softWrap: false,
+                      style: const TextStyle(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: TextButton.icon(
+                  key: const Key('seren_hero_quick_breath_btn'),
+                  onPressed: () => SerenBreathingScreen.open(
+                    context,
+                    initialSessionId: 'breath_coherent',
+                    initialDurationMinutes: 1,
+                    autoStart: true,
+                  ),
+                  style: TextButton.styleFrom(
+                    backgroundColor: serenAccent.withValues(alpha: 0.12),
+                    foregroundColor: AppColors.textPrimary(context),
+                    minimumSize: const Size(0, 48),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 12,
+                      vertical: 12,
+                    ),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(999),
+                    ),
+                  ),
+                  icon: Icon(
+                    Icons.air_rounded,
+                    size: 17,
+                    color: serenAccent,
+                  ),
+                  label: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Text(
+                      l10n.tr('house_seren_hero_quick_breath'),
+                      maxLines: 1,
+                      softWrap: false,
+                      style: TextStyle(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w600,
+                        color: AppColors.textPrimary(context),
+                      ),
+                    ),
+                  ),
+                ),
               ),
             ],
           ),
           const SizedBox(height: 14),
-          Wrap(
-            spacing: 8,
-            runSpacing: 8,
-            children: [
-              FilledButton.icon(
-                key: const Key('seren_hero_open_support_btn'),
-                onPressed: () => Navigator.of(context).push(
-                  MaterialPageRoute<void>(
-                    builder: (_) => const MentalWellnessScreen(),
-                  ),
-                ),
-                style: FilledButton.styleFrom(
-                  backgroundColor: serenColor,
-                  foregroundColor: Colors.white,
-                  minimumSize: const Size(48, 48),
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 14,
-                    vertical: 10,
-                  ),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(999),
-                  ),
-                ),
-                icon: const Icon(Icons.spa_rounded, size: 16),
-                label: Text(
-                  l10n.tr('house_seren_hero_cta'),
-                  style: const TextStyle(
-                    fontSize: 12.5,
-                    fontWeight: FontWeight.w700,
-                  ),
+          Divider(
+            height: 1,
+            thickness: 0.5,
+            color: AppColors.divider(context),
+          ),
+          const SizedBox(height: 4),
+          InkWell(
+            key: const Key('seren_hero_comfort_habits_footer'),
+            borderRadius: BorderRadius.circular(12),
+            onTap: () => Navigator.of(context).push(
+              MaterialPageRoute<void>(
+                builder: (_) => const ComfortAndHabitsScreen(),
+              ),
+            ),
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(minHeight: 48),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 2, vertical: 8),
+                child: Row(
+                  children: [
+                    Icon(
+                      Icons.bookmark_border_rounded,
+                      size: 18,
+                      color: serenAccent,
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Text(
+                        l10n.tr('house_seren_comfort_habits_footer'),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontSize: 13.5,
+                          fontWeight: FontWeight.w600,
+                          color: AppColors.textPrimary(context),
+                        ),
+                      ),
+                    ),
+                    Icon(
+                      Icons.chevron_right_rounded,
+                      size: 19,
+                      color: AppColors.textSecondary(context),
+                    ),
+                  ],
                 ),
               ),
-              TextButton.icon(
-                key: const Key('seren_hero_quick_aid_btn'),
-                onPressed: () => Navigator.of(context).push(
-                  MaterialPageRoute<void>(
-                    builder: (_) =>
-                        const MentalWellnessScreen(initialLayer: 1),
-                  ),
-                ),
-                style: TextButton.styleFrom(
-                  backgroundColor: serenColor.withValues(
-                    alpha: isDark ? 0.16 : 0.12,
-                  ),
-                  foregroundColor: AppColors.textPrimary(context),
-                  minimumSize: const Size(48, 48),
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 14,
-                    vertical: 10,
-                  ),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(999),
-                  ),
-                ),
-                icon: const Icon(
-                  Icons.favorite_outline_rounded,
-                  size: 16,
-                  color: serenColor,
-                ),
-                label: Text(
-                  l10n.tr('house_seren_hero_quick_aid'),
-                  style: TextStyle(
-                    fontSize: 12.5,
-                    fontWeight: FontWeight.w700,
-                    color: AppColors.textPrimary(context),
-                  ),
-                ),
-              ),
-            ],
+            ),
           ),
         ],
       ),
@@ -303,19 +432,17 @@ class SerenHouseScreen extends StatelessWidget {
     AppLocalizations l10n,
     SerenRelaxationProvider? relax,
     SleepWellnessProvider? sleep,
+    Color serenAccent,
+    Color sageAccent,
   ) {
     final isDark = AppColors.isDark(context);
-    final isPlaying = (relax?.isMixerPlaying ?? false) ||
-        (sleep?.isWindDownAudioPlaying ?? false);
+    final isSleepPlaying = sleep != null && sleep.isWindDownAudioPlaying;
+    final isAnyPlaying = (relax?.isMixerPlaying ?? false) || isSleepPlaying;
 
     return Container(
       key: const Key('seren_relax_audio_card'),
       padding: const EdgeInsets.all(16),
-      decoration: birdHouseCardDecoration(
-        context,
-        heroTintColor: isPlaying ? serenColor : null,
-        radius: 18,
-      ),
+      decoration: birdHouseCardDecoration(context, radius: 20),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -337,9 +464,9 @@ class SerenHouseScreen extends StatelessWidget {
                     child: Image.asset(
                       'assets/mascots/sprites/seren/headphones_bliss.png',
                       fit: BoxFit.contain,
-                      errorBuilder: (_, _, _) => const Icon(
+                      errorBuilder: (_, _, _) => Icon(
                         Icons.surround_sound_rounded,
-                        color: serenColor,
+                        color: serenAccent,
                         size: 24,
                       ),
                     ),
@@ -355,158 +482,214 @@ class SerenHouseScreen extends StatelessWidget {
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           style: TextStyle(
-                            fontSize: 14,
-                            fontWeight: FontWeight.w800,
+                            fontSize: 14.5,
+                            fontWeight: FontWeight.w600,
                             color: AppColors.textPrimary(context),
                           ),
                         ),
                         const SizedBox(height: 2),
                         Text(
-                          isPlaying
+                          isAnyPlaying
                               ? l10n.tr('house_seren_relax_playing')
                               : l10n.tr('house_seren_relax_idle'),
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           style: TextStyle(
-                            fontSize: 11.5,
+                            fontSize: 12,
                             color: AppColors.textSecondary(context),
                           ),
                         ),
                       ],
                     ),
                   ),
-                  if (sleep != null && sleep.isWindDownAudioPlaying)
-                    IconButton(
-                      constraints: const BoxConstraints(
-                        minWidth: 48,
-                        minHeight: 48,
-                      ),
-                      icon: const Icon(
-                        Icons.stop_circle_rounded,
-                        color: AppColors.error,
-                      ),
-                      tooltip: l10n.tr('stop_audio'),
-                      onPressed: () => sleep.stopWindDownAudio(),
-                    )
-                  else
-                    Icon(
-                      Icons.chevron_right_rounded,
-                      color: AppColors.textSecondary(context),
-                    ),
+                  Icon(
+                    Icons.chevron_right_rounded,
+                    color: AppColors.textSecondary(context),
+                  ),
                 ],
               ),
             ),
           ),
-          if (sleep != null && !sleep.isWindDownAudioPlaying) ...[
-            const SizedBox(height: 10),
-            Row(
-              children: [
-                Expanded(
-                  child: InkWell(
-                    key: const Key('seren_quick_rain_btn'),
-                    onTap: () {
-                      sleep.startWindDownAudio(
-                        soundType: AmbientSoundType.rain,
-                        durationMinutes: 30,
-                      );
-                    },
-                    borderRadius: BorderRadius.circular(999),
-                    child: Container(
-                      constraints: const BoxConstraints(minHeight: 48),
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 10,
-                        vertical: 8,
-                      ),
-                      decoration: BoxDecoration(
-                        color: AppColors.sky.withValues(
-                          alpha: isDark ? 0.14 : 0.10,
-                        ),
-                        borderRadius: BorderRadius.circular(999),
-                      ),
-                      child: Row(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          Icon(
-                            Icons.water_drop_rounded,
-                            size: 15,
-                            color: AppColors.skyAdaptive(context),
+          const SizedBox(height: 12),
+          AnimatedSwitcher(
+            duration: const Duration(milliseconds: 220),
+            child: isSleepPlaying
+                ? Container(
+                    key: const Key('seren_wind_down_live_strip'),
+                    constraints: const BoxConstraints(minHeight: 48),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 14,
+                      vertical: 6,
+                    ),
+                    decoration: BoxDecoration(
+                      color: serenAccent.withValues(alpha: isDark ? 0.14 : 0.10),
+                      borderRadius: BorderRadius.circular(999),
+                    ),
+                    child: Row(
+                      children: [
+                        Container(
+                          width: 8,
+                          height: 8,
+                          decoration: BoxDecoration(
+                            color: sageAccent,
+                            shape: BoxShape.circle,
                           ),
-                          const SizedBox(width: 6),
-                          Flexible(
-                            child: Text(
-                              l10n.tr('k_1_tap_30m_rain'),
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: TextStyle(
-                                fontSize: 11.5,
-                                fontWeight: FontWeight.w700,
-                                color: AppColors.textPrimary(context),
-                                fontFeatures: const [
-                                  FontFeature.tabularFigures(),
-                                ],
-                              ),
+                        ),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: Text(
+                            l10n.tr('seren_playing_timer_strip', {
+                              'time': sleep.formattedRemainingTime,
+                            }),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              fontSize: 12.5,
+                              fontWeight: FontWeight.w600,
+                              color: AppColors.textPrimary(context),
+                              fontFeatures: const [
+                                FontFeature.tabularFigures(),
+                              ],
                             ),
                           ),
-                        ],
-                      ),
-                    ),
-                  ),
-                ),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: InkWell(
-                    key: const Key('seren_quick_forest_btn'),
-                    onTap: () {
-                      sleep.startWindDownAudio(
-                        soundType: AmbientSoundType.forest,
-                        durationMinutes: 30,
-                      );
-                    },
-                    borderRadius: BorderRadius.circular(999),
-                    child: Container(
-                      constraints: const BoxConstraints(minHeight: 48),
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 10,
-                        vertical: 8,
-                      ),
-                      decoration: BoxDecoration(
-                        color: AppColors.pippin.withValues(
-                          alpha: isDark ? 0.14 : 0.10,
                         ),
-                        borderRadius: BorderRadius.circular(999),
-                      ),
-                      child: Row(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          Icon(
-                            Icons.park_rounded,
-                            size: 15,
-                            color: AppColors.pippinAdaptive(context),
+                        TextButton.icon(
+                          key: const Key('seren_quick_stop_audio_btn'),
+                          onPressed: () => sleep.stopWindDownAudio(),
+                          style: TextButton.styleFrom(
+                            minimumSize: const Size(48, 48),
+                            foregroundColor: AppColors.textPrimary(context),
+                            padding: const EdgeInsets.symmetric(horizontal: 12),
                           ),
-                          const SizedBox(width: 6),
-                          Flexible(
-                            child: Text(
-                              l10n.tr('k_1_tap_30m_forest'),
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: TextStyle(
-                                fontSize: 11.5,
-                                fontWeight: FontWeight.w700,
-                                color: AppColors.textPrimary(context),
-                                fontFeatures: const [
-                                  FontFeature.tabularFigures(),
-                                ],
-                              ),
+                          icon: Icon(
+                            Icons.stop_circle_outlined,
+                            size: 18,
+                            color: serenAccent,
+                          ),
+                          label: Text(
+                            l10n.tr('seren_mini_player_stop'),
+                            style: const TextStyle(
+                              fontSize: 12.5,
+                              fontWeight: FontWeight.w600,
                             ),
                           ),
-                        ],
-                      ),
+                        ),
+                      ],
                     ),
+                  )
+                : Row(
+                    key: const Key('seren_wind_down_quick_pills'),
+                    children: [
+                      Expanded(
+                        child: InkWell(
+                          key: const Key('seren_quick_rain_btn'),
+                          onTap: sleep == null
+                              ? null
+                              : () {
+                                  sleep.startWindDownAudio(
+                                    soundType: AmbientSoundType.rain,
+                                    durationMinutes: 30,
+                                  );
+                                },
+                          borderRadius: BorderRadius.circular(999),
+                          child: Container(
+                            constraints: const BoxConstraints(minHeight: 48),
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 10,
+                              vertical: 8,
+                            ),
+                            decoration: BoxDecoration(
+                              color: AppColors.scout.withValues(
+                                alpha: isDark ? 0.14 : 0.10,
+                              ),
+                              borderRadius: BorderRadius.circular(999),
+                            ),
+                            child: Row(
+                              mainAxisAlignment: MainAxisAlignment.center,
+                              children: [
+                                Icon(
+                                  Icons.water_drop_rounded,
+                                  size: 15,
+                                  color: AppColors.scoutAdaptive(context),
+                                ),
+                                const SizedBox(width: 6),
+                                Flexible(
+                                  child: Text(
+                                    l10n.tr('k_1_tap_30m_rain'),
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: TextStyle(
+                                      fontSize: 12,
+                                      fontWeight: FontWeight.w600,
+                                      color: AppColors.textPrimary(context),
+                                      fontFeatures: const [
+                                        FontFeature.tabularFigures(),
+                                      ],
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: InkWell(
+                          key: const Key('seren_quick_forest_btn'),
+                          onTap: sleep == null
+                              ? null
+                              : () {
+                                  sleep.startWindDownAudio(
+                                    soundType: AmbientSoundType.forest,
+                                    durationMinutes: 30,
+                                  );
+                                },
+                          borderRadius: BorderRadius.circular(999),
+                          child: Container(
+                            constraints: const BoxConstraints(minHeight: 48),
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 10,
+                              vertical: 8,
+                            ),
+                            decoration: BoxDecoration(
+                              color: AppColors.semanticSage.withValues(
+                                alpha: isDark ? 0.14 : 0.10,
+                              ),
+                              borderRadius: BorderRadius.circular(999),
+                            ),
+                            child: Row(
+                              mainAxisAlignment: MainAxisAlignment.center,
+                              children: [
+                                Icon(
+                                  Icons.park_rounded,
+                                  size: 15,
+                                  color: sageAccent,
+                                ),
+                                const SizedBox(width: 6),
+                                Flexible(
+                                  child: Text(
+                                    l10n.tr('k_1_tap_30m_forest'),
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: TextStyle(
+                                      fontSize: 12,
+                                      fontWeight: FontWeight.w600,
+                                      color: AppColors.textPrimary(context),
+                                      fontFeatures: const [
+                                        FontFeature.tabularFigures(),
+                                      ],
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                      ),
+                    ],
                   ),
-                ),
-              ],
-            ),
-          ],
+          ),
         ],
       ),
     );
@@ -515,30 +698,36 @@ class SerenHouseScreen extends StatelessWidget {
   Widget _buildHealthAndWearablesTile(
     BuildContext context,
     AppLocalizations l10n,
+    Color serenAccent,
+    Color sageAccent,
   ) {
     final isDark = AppColors.isDark(context);
 
     return InkWell(
       key: const Key('seren_tool_health_wearables'),
-      onTap: () => HealthWellnessSheet.show(context),
-      borderRadius: BorderRadius.circular(18),
+      onTap: () => Navigator.of(context).push(
+        MaterialPageRoute<void>(
+          builder: (_) => const SerenHealthScreen(),
+        ),
+      ),
+      borderRadius: BorderRadius.circular(20),
       child: Container(
         constraints: const BoxConstraints(minHeight: 48),
         padding: const EdgeInsets.all(16),
-        decoration: birdHouseCardDecoration(context, radius: 18),
+        decoration: birdHouseCardDecoration(context, radius: 20),
         child: Row(
           children: [
             Container(
               padding: const EdgeInsets.all(10),
               decoration: BoxDecoration(
-                color: AppColors.success.withValues(
+                color: sageAccent.withValues(
                   alpha: isDark ? 0.16 : 0.11,
                 ),
                 borderRadius: BorderRadius.circular(12),
               ),
-              child: const Icon(
+              child: Icon(
                 Icons.favorite_rounded,
-                color: AppColors.success,
+                color: sageAccent,
                 size: 20,
               ),
             ),
@@ -552,8 +741,8 @@ class SerenHouseScreen extends StatelessWidget {
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: TextStyle(
-                      fontSize: 13.5,
-                      fontWeight: FontWeight.w800,
+                      fontSize: 14,
+                      fontWeight: FontWeight.w600,
                       color: AppColors.textPrimary(context),
                     ),
                   ),
@@ -563,7 +752,7 @@ class SerenHouseScreen extends StatelessWidget {
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: TextStyle(
-                      fontSize: 11.5,
+                      fontSize: 12,
                       color: AppColors.textSecondary(context),
                     ),
                   ),
@@ -580,7 +769,7 @@ class SerenHouseScreen extends StatelessWidget {
                 child: Center(
                   child: BirdStatusPill(
                     label: l10n.tr('house_seren_wearable_btn'),
-                    dotColor: AppColors.success,
+                    dotColor: sageAccent,
                   ),
                 ),
               ),

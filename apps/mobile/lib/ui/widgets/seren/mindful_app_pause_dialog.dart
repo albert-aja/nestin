@@ -54,7 +54,7 @@ class MindfulAppPauseDialog extends StatefulWidget {
 }
 
 class _MindfulAppPauseDialogState extends State<MindfulAppPauseDialog> {
-  static const Color _serenPurple = AppColors.seren;
+  late int _initialPauseSeconds;
   late int _secondsLeft;
   Timer? _countdownTimer;
 
@@ -68,7 +68,8 @@ class _MindfulAppPauseDialogState extends State<MindfulAppPauseDialog> {
         listen: false,
       ).mindfulAppPauseConfig.pauseDurationSeconds;
     } catch (_) {}
-    _secondsLeft = initialSeconds.clamp(3, 5);
+    _initialPauseSeconds = initialSeconds.clamp(3, 5);
+    _secondsLeft = _initialPauseSeconds;
     _countdownTimer = Timer.periodic(const Duration(seconds: 1), (timer) {
       if (!mounted) {
         timer.cancel();
@@ -112,44 +113,96 @@ class _MindfulAppPauseDialogState extends State<MindfulAppPauseDialog> {
         ? activeWhys.first
         : l10n.tr('btc_mindful_pause_default_why');
 
+    final serenAccent = AppColors.serenAdaptive(context);
+    final heroWash = AppColors.heroWashForAccent(context, AppColors.seren);
+    final reducedMotion = MediaQuery.maybeDisableAnimationsOf(context) ?? false;
+    final progress = _initialPauseSeconds > 0
+        ? ((_initialPauseSeconds - _secondsLeft) / _initialPauseSeconds)
+            .clamp(0.0, 1.0)
+        : 1.0;
+
     return AlertDialog(
       backgroundColor: AppColors.sheetSurface(context),
+      elevation: 0,
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
-      contentPadding: const EdgeInsets.fromLTRB(20, 20, 20, 16),
+      contentPadding: const EdgeInsets.fromLTRB(22, 24, 22, 18),
       content: SingleChildScrollView(
         child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Center(
-              child: Container(
-                width: 96,
-                height: 96,
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  color: _serenPurple.withValues(alpha: 0.14),
-                ),
-                padding: const EdgeInsets.all(8),
-                child: Image.asset(
-                  strictBlockMode
-                      ? 'assets/mascots/sprites/seren/strict_sanctuary_gate.png'
-                      : 'assets/mascots/sprites/seren/mindful_doorway_hourglass.png',
-                  fit: BoxFit.contain,
-                  errorBuilder: (_, _, _) => const Icon(
-                    Icons.nights_stay_rounded,
-                    size: 48,
-                    color: _serenPurple,
-                  ),
+              child: SizedBox(
+                key: const Key('btc_mindful_pause_breath_ring'),
+                width: 108,
+                height: 108,
+                child: Stack(
+                  alignment: Alignment.center,
+                  children: [
+                    SizedBox(
+                      width: 104,
+                      height: 104,
+                      child: reducedMotion
+                          ? CircularProgressIndicator(
+                              value: progress,
+                              strokeWidth: 3.5,
+                              backgroundColor:
+                                  serenAccent.withValues(alpha: 0.14),
+                              valueColor:
+                                  AlwaysStoppedAnimation<Color>(serenAccent),
+                            )
+                          : TweenAnimationBuilder<double>(
+                              tween: Tween<double>(begin: 0, end: progress),
+                              duration: const Duration(milliseconds: 650),
+                              curve: Curves.easeOutCubic,
+                              builder: (_, val, _) => CircularProgressIndicator(
+                                value: val,
+                                strokeWidth: 3.5,
+                                backgroundColor:
+                                    serenAccent.withValues(alpha: 0.14),
+                                valueColor:
+                                    AlwaysStoppedAnimation<Color>(serenAccent),
+                              ),
+                            ),
+                    ),
+                    AnimatedScale(
+                      scale: reducedMotion
+                          ? 1.0
+                          : (_secondsLeft > 0 ? 1.05 : 0.98),
+                      duration: const Duration(milliseconds: 900),
+                      curve: Curves.easeInOut,
+                      child: Container(
+                        width: 84,
+                        height: 84,
+                        decoration: BoxDecoration(
+                          shape: BoxShape.circle,
+                          color: serenAccent.withValues(alpha: 0.12),
+                        ),
+                        padding: const EdgeInsets.all(8),
+                        child: Image.asset(
+                          strictBlockMode
+                              ? 'assets/mascots/sprites/seren/strict_sanctuary_gate.png'
+                              : 'assets/mascots/sprites/seren/mindful_doorway_hourglass.png',
+                          fit: BoxFit.contain,
+                          errorBuilder: (_, _, _) => Icon(
+                            Icons.nights_stay_rounded,
+                            size: 40,
+                            color: serenAccent,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
                 ),
               ),
             ),
-            const SizedBox(height: 12),
+            const SizedBox(height: 14),
             Text(
               '${l10n.tr('btc_mindful_pause_dialog_title')} • ${widget.appDisplayName}',
               textAlign: TextAlign.center,
               style: TextStyle(
-                fontSize: 16,
-                fontWeight: FontWeight.w800,
+                fontSize: 17,
+                fontWeight: FontWeight.w600,
                 color: AppColors.textPrimary(context),
               ),
             ),
@@ -163,13 +216,12 @@ class _MindfulAppPauseDialogState extends State<MindfulAppPauseDialog> {
                 color: AppColors.textSecondary(context),
               ),
             ),
-            const SizedBox(height: 12),
+            const SizedBox(height: 14),
             Container(
-              padding: const EdgeInsets.all(12),
+              padding: const EdgeInsets.all(14),
               decoration: BoxDecoration(
-                color: AppColors.elevatedSurface(context),
-                borderRadius: BorderRadius.circular(14),
-                border: Border.all(color: _serenPurple.withValues(alpha: 0.35)),
+                color: heroWash,
+                borderRadius: BorderRadius.circular(16),
               ),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -177,46 +229,43 @@ class _MindfulAppPauseDialogState extends State<MindfulAppPauseDialog> {
                   Text(
                     l10n.tr('btc_mindful_pause_why_prefix'),
                     style: TextStyle(
-                      fontSize: 11,
-                      fontWeight: FontWeight.w700,
-                      color: AppColors.adaptive(
-                        context,
-                        dark: AppColors.serenLight,
-                        light: _serenPurple,
-                      ),
+                      fontSize: 11.5,
+                      fontWeight: FontWeight.w600,
+                      color: serenAccent,
                     ),
                   ),
                   const SizedBox(height: 4),
                   Text(
                     displayedWhy,
                     style: TextStyle(
-                      fontSize: 13,
-                      fontWeight: FontWeight.w600,
+                      fontSize: 13.5,
+                      fontWeight: FontWeight.w500,
+                      height: 1.35,
                       color: AppColors.textPrimary(context),
                     ),
                   ),
                 ],
               ),
             ),
-            const SizedBox(height: 14),
+            const SizedBox(height: 16),
             if (strictBlockMode) ...[
               Container(
-                padding: const EdgeInsets.all(10),
+                padding: const EdgeInsets.all(12),
                 decoration: BoxDecoration(
-                  color: _serenPurple.withValues(alpha: 0.12),
-                  borderRadius: BorderRadius.circular(12),
+                  color: serenAccent.withValues(alpha: 0.12),
+                  borderRadius: BorderRadius.circular(14),
                 ),
                 child: Text(
                   l10n.tr('btc_mindful_pause_strict_blocked_note'),
                   textAlign: TextAlign.center,
                   style: TextStyle(
-                    fontSize: 12,
-                    fontWeight: FontWeight.w600,
+                    fontSize: 12.5,
+                    fontWeight: FontWeight.w500,
                     color: AppColors.textPrimary(context),
                   ),
                 ),
               ),
-              const SizedBox(height: 10),
+              const SizedBox(height: 12),
             ] else ...[
               OutlinedButton(
                 key: const Key('btc_mindful_pause_continue_btn'),
@@ -229,9 +278,16 @@ class _MindfulAppPauseDialogState extends State<MindfulAppPauseDialog> {
                         Navigator.of(context).pop('continue');
                       },
                 style: OutlinedButton.styleFrom(
-                  padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 12),
+                  backgroundColor: AppColors.recessedSurface(context),
+                  foregroundColor: AppColors.textPrimary(context),
+                  side: BorderSide.none,
+                  minimumSize: const Size(48, 48),
+                  padding: const EdgeInsets.symmetric(
+                    vertical: 12,
+                    horizontal: 14,
+                  ),
                   shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(14),
+                    borderRadius: BorderRadius.circular(999),
                   ),
                 ),
                 child: Text(
@@ -239,7 +295,11 @@ class _MindfulAppPauseDialogState extends State<MindfulAppPauseDialog> {
                       ? '${l10n.tr('btc_mindful_pause_continue_btn')} ($_secondsLeft)'
                       : l10n.tr('btc_mindful_pause_continue_btn'),
                   textAlign: TextAlign.center,
-                  style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700),
+                  style: const TextStyle(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w600,
+                    fontFeatures: [FontFeature.tabularFigures()],
+                  ),
                 ),
               ),
               const SizedBox(height: 8),
@@ -253,18 +313,25 @@ class _MindfulAppPauseDialogState extends State<MindfulAppPauseDialog> {
                 widget.onStepBackToUrgeSupport?.call();
               },
               style: FilledButton.styleFrom(
-                backgroundColor: _serenPurple,
+                backgroundColor: serenAccent,
                 foregroundColor: Colors.white,
-                padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 12),
+                minimumSize: const Size(48, 48),
+                padding: const EdgeInsets.symmetric(
+                  vertical: 12,
+                  horizontal: 14,
+                ),
                 shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(14),
+                  borderRadius: BorderRadius.circular(999),
                 ),
               ),
               icon: const Icon(Icons.spa_rounded, size: 18),
               label: Text(
                 l10n.tr('btc_mindful_pause_step_back_btn'),
                 textAlign: TextAlign.center,
-                style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700),
+                style: const TextStyle(
+                  fontSize: 13,
+                  fontWeight: FontWeight.w600,
+                ),
               ),
             ),
             const SizedBox(height: 6),
@@ -272,6 +339,7 @@ class _MindfulAppPauseDialogState extends State<MindfulAppPauseDialog> {
               TextButton(
                 key: const Key('btc_mindful_pause_close_btn'),
                 onPressed: () => Navigator.of(context).pop('close'),
+                style: TextButton.styleFrom(minimumSize: const Size(48, 48)),
                 child: Text(
                   l10n.tr('btc_mindful_pause_close_btn'),
                   style: TextStyle(
@@ -288,6 +356,7 @@ class _MindfulAppPauseDialogState extends State<MindfulAppPauseDialog> {
                   if (!context.mounted) return;
                   Navigator.of(context).pop('snooze_1h');
                 },
+                style: TextButton.styleFrom(minimumSize: const Size(48, 48)),
                 child: Text(
                   l10n.tr('btc_mindful_pause_snooze_btn'),
                   style: TextStyle(
@@ -301,7 +370,7 @@ class _MindfulAppPauseDialogState extends State<MindfulAppPauseDialog> {
               l10n.tr('btc_mindful_pause_zero_inspection_note'),
               textAlign: TextAlign.center,
               style: TextStyle(
-                fontSize: 10,
+                fontSize: 11,
                 color: AppColors.textMuted(context),
               ),
             ),

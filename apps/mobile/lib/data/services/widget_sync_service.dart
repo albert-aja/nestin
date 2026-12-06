@@ -48,6 +48,20 @@ class WidgetSyncService {
     return _hydrationUpdateController!.stream;
   }
 
+  StreamController<Map<String, dynamic>>? _nativeAlarmTimerController;
+  Stream<Map<String, dynamic>> get nativeAlarmTimerEvents {
+    _nativeAlarmTimerController ??=
+        StreamController<Map<String, dynamic>>.broadcast();
+    return _nativeAlarmTimerController!.stream;
+  }
+
+  @visibleForTesting
+  void emitNativeAlarmTimerEventForTesting(Map<String, dynamic> event) {
+    _nativeAlarmTimerController ??=
+        StreamController<Map<String, dynamic>>.broadcast();
+    _nativeAlarmTimerController!.add(event);
+  }
+
   bool _initialized = false;
   bool _showMascotsEnabled = true;
 
@@ -61,17 +75,284 @@ class WidgetSyncService {
   /// `setTurnScreenOn` + `FLAG_KEEP_SCREEN_ON`) strictly while an alarm is
   /// actively ringing so normal app usage locks cleanly with the phone.
   Future<void> setAlarmLockScreenMode(bool enabled) async {
+    if (methodInvoker != null) {
+      await methodInvoker!('setAlarmLockScreenMode', {'enabled': enabled});
+      return;
+    }
     if (kIsWeb || defaultTargetPlatform != TargetPlatform.android) return;
     try {
-      if (methodInvoker != null) {
-        await methodInvoker!('setAlarmLockScreenMode', {'enabled': enabled});
-        return;
-      }
       await _channel.invokeMethod<void>(
         'setAlarmLockScreenMode',
         {'enabled': enabled},
       );
     } catch (_) {}
+  }
+
+  Future<Map<String, dynamic>?> consumeInitialRingingLaunch() async {
+    if (methodInvoker != null) {
+      final res = await methodInvoker!('consumeInitialRingingLaunch', const {});
+      if (res is Map) return Map<String, dynamic>.from(res);
+      return null;
+    }
+    if (kIsWeb || defaultTargetPlatform != TargetPlatform.android) return null;
+    try {
+      final res = await _channel.invokeMapMethod<String, dynamic>(
+        'consumeInitialRingingLaunch',
+      );
+      return res;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  Future<bool> scheduleNativeAlarmClock({
+    required String id,
+    required DateTime triggerAt,
+    required String title,
+    required String body,
+    required int snoozeMinutes,
+    required bool canSnooze,
+    required bool hasChallenge,
+    required String snoozeLabel,
+    required String dismissLabel,
+    required String solveLabel,
+  }) async {
+    final args = <String, dynamic>{
+      'id': id,
+      'triggerAtMs': triggerAt.millisecondsSinceEpoch,
+      'title': title,
+      'body': body,
+      'snoozeMinutes': snoozeMinutes,
+      'canSnooze': canSnooze,
+      'hasChallenge': hasChallenge,
+      'snoozeLabel': snoozeLabel,
+      'dismissLabel': dismissLabel,
+      'solveLabel': solveLabel,
+    };
+    if (methodInvoker != null) {
+      final r = await methodInvoker!('scheduleNativeAlarmClock', args);
+      return r as bool? ?? true;
+    }
+    if (kIsWeb || defaultTargetPlatform != TargetPlatform.android) return false;
+    try {
+      return (await _channel.invokeMethod<bool>(
+            'scheduleNativeAlarmClock',
+            args,
+          )) ??
+          false;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  Future<void> cancelNativeAlarmClock(String id) async {
+    if (methodInvoker != null) {
+      await methodInvoker!('cancelNativeAlarmClock', {'id': id});
+      return;
+    }
+    if (kIsWeb || defaultTargetPlatform != TargetPlatform.android) return;
+    try {
+      await _channel.invokeMethod<void>('cancelNativeAlarmClock', {'id': id});
+    } catch (_) {}
+  }
+
+  Future<bool> scheduleNativeTimerClock({
+    required String id,
+    required DateTime triggerAt,
+    required String title,
+    required String body,
+    required String add1mLabel,
+    required String stopLabel,
+  }) async {
+    final args = <String, dynamic>{
+      'id': id,
+      'triggerAtMs': triggerAt.millisecondsSinceEpoch,
+      'title': title,
+      'body': body,
+      'add1mLabel': add1mLabel,
+      'stopLabel': stopLabel,
+    };
+    if (methodInvoker != null) {
+      final r = await methodInvoker!('scheduleNativeTimerClock', args);
+      return r as bool? ?? true;
+    }
+    if (kIsWeb || defaultTargetPlatform != TargetPlatform.android) return false;
+    try {
+      return (await _channel.invokeMethod<bool>(
+            'scheduleNativeTimerClock',
+            args,
+          )) ??
+          false;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  Future<void> cancelNativeTimerClock(String id) async {
+    if (methodInvoker != null) {
+      await methodInvoker!('cancelNativeTimerClock', {'id': id});
+      return;
+    }
+    if (kIsWeb || defaultTargetPlatform != TargetPlatform.android) return;
+    try {
+      await _channel.invokeMethod<void>('cancelNativeTimerClock', {'id': id});
+    } catch (_) {}
+  }
+
+  Future<void> cancelNativeRingingNotification({
+    String? alarmId,
+    String? timerId,
+  }) async {
+    final args = <String, dynamic>{
+      'alarmId': ?alarmId,
+      'timerId': ?timerId,
+    };
+    if (methodInvoker != null) {
+      await methodInvoker!('cancelNativeRingingNotification', args);
+      return;
+    }
+    if (kIsWeb || defaultTargetPlatform != TargetPlatform.android) return;
+    try {
+      await _channel.invokeMethod<void>(
+        'cancelNativeRingingNotification',
+        args,
+      );
+    } catch (_) {}
+  }
+
+  bool get supportsNativeOngoingNotifications =>
+      methodInvoker != null ||
+      (!kIsWeb && defaultTargetPlatform == TargetPlatform.android);
+
+  Future<void> showNativePomodoroOngoingNotification({
+    required String title,
+    required String body,
+    required bool isPaused,
+    DateTime? endAt,
+    required int totalSeconds,
+    required int elapsedSeconds,
+    required String pauseResumeLabel,
+    required String skipLabel,
+    required String stopLabel,
+  }) async {
+    final args = <String, dynamic>{
+      'title': title,
+      'body': body,
+      'isPaused': isPaused,
+      'endAtMs': endAt?.millisecondsSinceEpoch ?? 0,
+      'totalSeconds': totalSeconds,
+      'elapsedSeconds': elapsedSeconds,
+      'pauseResumeLabel': pauseResumeLabel,
+      'skipLabel': skipLabel,
+      'stopLabel': stopLabel,
+    };
+    if (methodInvoker != null) {
+      await methodInvoker!('showNativePomodoroOngoingNotification', args);
+      return;
+    }
+    if (kIsWeb || defaultTargetPlatform != TargetPlatform.android) return;
+    try {
+      await _channel.invokeMethod<void>(
+        'showNativePomodoroOngoingNotification',
+        args,
+      );
+    } catch (_) {}
+  }
+
+  Future<void> cancelNativePomodoroOngoingNotification() async {
+    if (methodInvoker != null) {
+      await methodInvoker!('cancelNativePomodoroOngoingNotification', const {});
+      return;
+    }
+    if (kIsWeb || defaultTargetPlatform != TargetPlatform.android) return;
+    try {
+      await _channel.invokeMethod<void>(
+        'cancelNativePomodoroOngoingNotification',
+      );
+    } catch (_) {}
+  }
+
+  Future<void> showNativeCustomTimerOngoingNotification({
+    required String timerId,
+    required String title,
+    required String body,
+    required bool isPaused,
+    DateTime? endAt,
+    required int totalSeconds,
+    required int elapsedSeconds,
+    required String pauseResumeLabel,
+    required String add1mLabel,
+    required String stopLabel,
+  }) async {
+    final args = <String, dynamic>{
+      'id': timerId,
+      'title': title,
+      'body': body,
+      'isPaused': isPaused,
+      'endAtMs': endAt?.millisecondsSinceEpoch ?? 0,
+      'totalSeconds': totalSeconds,
+      'elapsedSeconds': elapsedSeconds,
+      'pauseResumeLabel': pauseResumeLabel,
+      'add1mLabel': add1mLabel,
+      'stopLabel': stopLabel,
+    };
+    if (methodInvoker != null) {
+      await methodInvoker!('showNativeCustomTimerOngoingNotification', args);
+      return;
+    }
+    if (kIsWeb || defaultTargetPlatform != TargetPlatform.android) return;
+    try {
+      await _channel.invokeMethod<void>(
+        'showNativeCustomTimerOngoingNotification',
+        args,
+      );
+    } catch (_) {}
+  }
+
+  Future<void> cancelNativeCustomTimerOngoingNotification(String timerId) async {
+    if (methodInvoker != null) {
+      await methodInvoker!(
+        'cancelNativeCustomTimerOngoingNotification',
+        {'id': timerId},
+      );
+      return;
+    }
+    if (kIsWeb || defaultTargetPlatform != TargetPlatform.android) return;
+    try {
+      await _channel.invokeMethod<void>(
+        'cancelNativeCustomTimerOngoingNotification',
+        {'id': timerId},
+      );
+    } catch (_) {}
+  }
+
+  Future<bool> canUseFullScreenIntent() async {
+    if (methodInvoker != null) {
+      final r = await methodInvoker!('canUseFullScreenIntent', const {});
+      return r as bool? ?? true;
+    }
+    if (kIsWeb || defaultTargetPlatform != TargetPlatform.android) return true;
+    try {
+      return (await _channel.invokeMethod<bool>('canUseFullScreenIntent')) ??
+          true;
+    } catch (_) {
+      return true;
+    }
+  }
+
+  Future<bool> openFullScreenIntentSettings() async {
+    if (methodInvoker != null) {
+      final r = await methodInvoker!('openFullScreenIntentSettings', const {});
+      return r as bool? ?? true;
+    }
+    if (kIsWeb || defaultTargetPlatform != TargetPlatform.android) return false;
+    try {
+      return (await _channel
+              .invokeMethod<bool>('openFullScreenIntentSettings')) ??
+          false;
+    } catch (_) {
+      return false;
+    }
   }
 
   static const List<WidgetMascotAvatar> quickCaptureMascots = [
@@ -271,6 +552,8 @@ class WidgetSyncService {
     _initialized = true;
     _deepLinkController ??= StreamController<Uri>.broadcast();
     _hydrationUpdateController ??= StreamController<void>.broadcast();
+    _nativeAlarmTimerController ??=
+        StreamController<Map<String, dynamic>>.broadcast();
 
     _channel.setMethodCallHandler((call) async {
       if (call.method == 'onDeepLink') {
@@ -283,6 +566,11 @@ class WidgetSyncService {
         }
       } else if (call.method == 'onHydrationUpdatedFromWidget') {
         _hydrationUpdateController?.add(null);
+      } else if (call.method == 'onNativeAlarmTimerEvent') {
+        final raw = call.arguments;
+        if (raw is Map) {
+          _nativeAlarmTimerController?.add(Map<String, dynamic>.from(raw));
+        }
       }
     });
 

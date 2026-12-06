@@ -7,6 +7,8 @@ import 'package:nestin/core/theme/app_colors.dart';
 import 'package:nestin/core/theme/app_theme.dart';
 import 'package:nestin/data/models/challenge_profile.dart';
 import 'package:nestin/data/services/audio_service.dart';
+import 'package:nestin/data/services/backend_gateway_service.dart';
+import 'package:nestin/data/services/inspiration_service.dart';
 import 'package:nestin/data/services/notification_service.dart';
 import 'package:nestin/data/services/oem_hardening_service.dart';
 import 'package:nestin/data/services/storage_service.dart';
@@ -20,6 +22,8 @@ import 'package:nestin/providers/geofence_provider.dart';
 import 'package:nestin/providers/health_wellness_provider.dart';
 import 'package:nestin/providers/hobby_provider.dart';
 import 'package:nestin/providers/hydration_provider.dart';
+import 'package:nestin/providers/inspiration_provider.dart';
+import 'package:nestin/providers/interactive_experience_provider.dart';
 import 'package:nestin/providers/journal_provider.dart';
 import 'package:nestin/providers/medication_provider.dart';
 import 'package:nestin/providers/money_provider.dart';
@@ -177,6 +181,16 @@ class _TestEnv {
         ),
         ChangeNotifierProvider<BeforeYouGoProvider>(
           create: (_) => BeforeYouGoProvider(storage, notifications),
+        ),
+        ChangeNotifierProvider<InteractiveExperienceProvider>(
+          create: (_) => InteractiveExperienceProvider(storage),
+        ),
+        ChangeNotifierProvider<InspirationProvider>(
+          create: (_) => InspirationProvider(
+            InspirationService(storage.prefs, BackendGatewayService(storage.prefs)),
+            notificationService: notifications,
+            storageService: storage,
+          ),
         ),
       ],
       child: MaterialApp(

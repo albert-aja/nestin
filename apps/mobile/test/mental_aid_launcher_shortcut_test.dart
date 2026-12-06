@@ -74,10 +74,10 @@ void main() {
     });
   });
 
-  group('nestin://mental_aid Layer 1 Immediate Support Destination', () {
+  group('nestin://mental_aid Starry-Sky Immediate Support Destination', () {
     testWidgets(
-      'MentalWellnessScreen(initialLayer: 1) opens directly in Layer 1 '
-      'Immediate Support with felt-state doors, Urge Support, and Crisis Bridge',
+      'MentalWellnessScreen(initialLayer: 1) opens directly in tab-free starry-sky '
+      'Beat 1 with starting need pills, Urge Support path, and Crisis Bridge',
       (tester) async {
         SharedPreferences.setMockInitialValues({});
         final storage = await StorageService.init();
@@ -104,12 +104,10 @@ void main() {
             ),
           ),
         );
-        await tester.pumpAndSettle();
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 350));
 
-        expect(
-          find.byKey(const Key('mw_immediate_urge_support_btn')),
-          findsOneWidget,
-        );
+        expect(find.byKey(const Key('mw_starry_beat_1')), findsOneWidget);
         expect(
           find.byKey(const Key('mw_l4_open_crisis_bridge_btn')),
           findsOneWidget,
@@ -118,7 +116,9 @@ void main() {
           find.byKey(const Key('mw_felt_state_overwhelmed')),
           findsOneWidget,
         );
-        // Layer 2 & 3-only sections stay hidden when launched directly into Layer 1
+        expect(find.byKey(const Key('mw_felt_state_urge')), findsOneWidget);
+        // Zero tabs & zero Comfort/Habits clutter on immediate sanctuary
+        expect(find.byKey(const Key('mw_layer_chip_1')), findsNothing);
         expect(
           find.byKey(const Key('mw_comfort_kit_add_item_btn')),
           findsNothing,

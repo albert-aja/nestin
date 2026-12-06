@@ -3,6 +3,8 @@ import 'dart:io';
 import 'package:material_ui/material_ui.dart';
 import '../../../core/l10n/app_localizations.dart';
 import '../../../core/theme/app_colors.dart';
+import '../../../providers/timer_provider.dart';
+import '../nest/bird_house_shared.dart';
 import 'seasonal_loading_theme.dart';
 import 'seasonal_wallpaper_painter.dart';
 
@@ -56,6 +58,8 @@ class _SplashScreenState extends State<SplashScreen>
   Timer? _phaseTimer;
   Timer? _finishTimer;
   bool _precachedWallpaper = false;
+  final Object _overlayExclusionToken = Object();
+  TimerProvider? _timerProvider;
 
   int _computePhase1Ms(Duration minDuration) {
     final totalMs = minDuration.inMilliseconds;
@@ -111,6 +115,12 @@ class _SplashScreenState extends State<SplashScreen>
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
+    final timerProvider = tryReadProvider<TimerProvider>(context);
+    if (!identical(timerProvider, _timerProvider)) {
+      _timerProvider?.unregisterOverlayExclusion(_overlayExclusionToken);
+      _timerProvider = timerProvider;
+      _timerProvider?.registerOverlayExclusion(_overlayExclusionToken);
+    }
     if (!_precachedWallpaper && _seasonalSpec.wallpaperAsset != null) {
       _precachedWallpaper = true;
       unawaited(
@@ -184,6 +194,7 @@ class _SplashScreenState extends State<SplashScreen>
 
   @override
   void dispose() {
+    _timerProvider?.unregisterOverlayExclusion(_overlayExclusionToken);
     _phaseTimer?.cancel();
     _finishTimer?.cancel();
     _introController.dispose();

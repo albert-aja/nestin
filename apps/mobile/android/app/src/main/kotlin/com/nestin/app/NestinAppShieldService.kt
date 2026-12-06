@@ -1,22 +1,27 @@
 package com.nestin.app
 
 import android.accessibilityservice.AccessibilityService
+import android.app.AppOpsManager
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
+import android.app.usage.UsageStatsManager
 import android.content.Context
 import android.content.Intent
 import android.os.Build
+import android.os.Process
 import android.provider.Settings
 import android.view.accessibility.AccessibilityEvent
 import androidx.core.app.NotificationCompat
 import org.json.JSONArray
 import org.json.JSONObject
 import java.util.Calendar
+import java.util.Locale
 
 /**
  * Play-policy transparent AccessibilityService for Shared Device Integration
- * (enforcing both Roo Digital Discipline policies and Seren's Break the Cycle — Mindful App Pause).
+ * (enforcing both Roo Digital Discipline policies, real-time external Usage Limit rules,
+ * and Seren's Break the Cycle — Mindful App Pause).
  *
  * Strictly listens only to foreground window transitions (`TYPE_WINDOW_STATE_CHANGED`)
  * with `canRetrieveWindowContent="false"` — never inspects screen text, passwords,
@@ -27,8 +32,10 @@ class NestinAppShieldService : AccessibilityService() {
     companion object {
         const val PREFS_NAME = "nestin_restriction_policy"
         const val KEY_POLICIES_JSON = "policies_json"
+        const val KEY_USAGE_LIMIT_RULES_JSON = "usage_limit_rules_json"
         const val KEY_FOCUS_EXPIRES_AT_MS = "focus_expires_at_ms"
         const val KEY_GRACE_PREFIX = "grace_"
+        const val KEY_WARN_DEBOUNCE_PREFIX = "usage_warn_"
         const val REMINDER_GRACE_MS = 5 * 60 * 1000L
 
         const val KEY_BTC_MINDFUL_PAUSE_JSON = "btc_mindful_pause_json"
@@ -37,7 +44,9 @@ class NestinAppShieldService : AccessibilityService() {
         const val KEY_BTC_STEP_BACK_COUNT = "btc_step_back_count"
 
         private const val SHIELD_NOTIF_CHANNEL_ID = "nestin_app_shield_alert_channel"
+        private const val WELLBEING_NOTIF_CHANNEL_ID = "nestin_wellbeing_channel"
         private const val SHIELD_NOTIF_ID = 9410
+        private const val USAGE_WARN_BASE_ID = 9600
 
         @Volatile
         private var lastHandledPackage: String? = null
@@ -99,12 +108,14 @@ class NestinAppShieldService : AccessibilityService() {
             val canContinue = matched.optBoolean("canContinue", true)
             val appName = matched.optString("appName", pkg)
             val interventionKind = matched.optString("interventionKind", "roo_discipline")
-            val sourceLabel = matched.optString("sourceLabel", "Roo Digital Discipline")
-            val title = matched.optString("title", "App Paused")
+            val sourceLabel = matched.optString("sourceLabel", "Digital Discipline")
+            val title = matched.optString("title", "Focus Guard Active")
             val reason = matched.optString("reason", "Mindful pause is active for this app.")
             val motivation = matched.optString("motivation", "")
             val pauseSeconds = matched.optInt("pauseDurationSeconds", 0)
             val graceMinutes = matched.optInt("cooldownGraceMinutes", 5)
+            val hasAppFast = matched.optBoolean("hasActiveAppFast", false) ||
+                sourceLabel.contains("App Fast", ignoreCase = true)
 
             val intent = Intent(appCtx, NestinShieldActivity::class.java).apply {
                 addFlags(
@@ -122,6 +133,7 @@ class NestinAppShieldService : AccessibilityService() {
                 putExtra(NestinShieldActivity.EXTRA_CAN_CONTINUE, canContinue)
                 putExtra(NestinShieldActivity.EXTRA_PAUSE_SECONDS, pauseSeconds)
                 putExtra(NestinShieldActivity.EXTRA_GRACE_MINUTES, graceMinutes)
+                putExtra(NestinShieldActivity.EXTRA_HAS_APP_FAST, hasAppFast)
             }
 
             try {
@@ -154,9 +166,20 @@ class NestinAppShieldService : AccessibilityService() {
                 null
             }
 
-            // If Roo has a strict non-bypassable policy, Roo strict takes highest precedence
+            // Evaluate live external usage-limit rules directly via UsageStatsManager
+            val usageRaw = prefs.getString(KEY_USAGE_LIMIT_RULES_JSON, null)
+            val liveUsageMatch = if (!usageRaw.isNullOrBlank()) {
+                evaluateLiveUsageRuleForPackage(context, usageRaw, prefs, pkg, nowMs)
+            } else {
+                null
+            }
+
+            // Strict non-bypassable policy from either Roo policy or live Usage Limit takes top precedence
             if (rooMatch != null && !rooMatch.optBoolean("canContinue", true)) {
                 return rooMatch
+            }
+            if (liveUsageMatch != null && !liveUsageMatch.optBoolean("canContinue", true)) {
+                return liveUsageMatch
             }
 
             val btcRaw = prefs.getString(KEY_BTC_MINDFUL_PAUSE_JSON, null)
@@ -169,7 +192,274 @@ class NestinAppShieldService : AccessibilityService() {
             if (btcMatch != null) {
                 return btcMatch
             }
-            return rooMatch
+            if (rooMatch != null) {
+                return rooMatch
+            }
+            return liveUsageMatch
+        }
+
+        private fun evaluateLiveUsageRuleForPackage(
+            context: Context,
+            rawJson: String,
+            prefs: android.content.SharedPreferences,
+            pkg: String,
+            nowMs: Long
+        ): JSONObject? {
+            return try {
+                val arr = JSONArray(rawJson)
+                var ruleObj: JSONObject? = null
+                for (i in 0 until arr.length()) {
+                    val item = arr.optJSONObject(i) ?: continue
+                    if (!item.optBoolean("isEnabled", true)) continue
+                    if (item.optString("packageName") == pkg) {
+                        ruleObj = item
+                        break
+                    }
+                }
+                val rule = ruleObj ?: return null
+
+                val appName = rule.optString("displayName").takeIf { it.isNotBlank() }
+                    ?: resolvePackageLabel(context, pkg)
+                val resetHour = rule.optInt("dailyResetHour", 0).coerceIn(0, 23)
+                val resetMinute = rule.optInt("dailyResetMinute", 0).coerceIn(0, 59)
+                val interventionLevel = rule.optString("interventionLevel", "preLimitWarning")
+                val limitAction = rule.optString("limitAction", "warningOnly")
+
+                val nowCal = Calendar.getInstance().apply { timeInMillis = nowMs }
+                val dayOfWeek = nowCal.get(Calendar.DAY_OF_WEEK)
+                val isWeekend = dayOfWeek == Calendar.SATURDAY || dayOfWeek == Calendar.SUNDAY
+                val dailyDefault = rule.optInt("dailyLimitMinutes", 45).coerceAtLeast(1)
+                val limitMinutes = if (isWeekend && !rule.isNull("weekendLimitMinutes")) {
+                    rule.optInt("weekendLimitMinutes", dailyDefault).coerceAtLeast(1)
+                } else if (!isWeekend && !rule.isNull("weekdayLimitMinutes")) {
+                    rule.optInt("weekdayLimitMinutes", dailyDefault).coerceAtLeast(1)
+                } else {
+                    dailyDefault
+                }
+                val warningPct = rule.optInt("warningThresholdPercent", 80).coerceIn(10, 99)
+                val warningMinutes = ((limitMinutes * warningPct) / 100.0).toInt().coerceAtLeast(1)
+
+                val boundaryCal = Calendar.getInstance().apply {
+                    timeInMillis = nowMs
+                    set(Calendar.HOUR_OF_DAY, resetHour)
+                    set(Calendar.MINUTE, resetMinute)
+                    set(Calendar.SECOND, 0)
+                    set(Calendar.MILLISECOND, 0)
+                    if (timeInMillis > nowMs) {
+                        add(Calendar.DAY_OF_YEAR, -1)
+                    }
+                }
+                val startMs = boundaryCal.timeInMillis
+                val windowKey = String.format(
+                    Locale.US,
+                    "%04d-%02d-%02d@%02d:%02d",
+                    boundaryCal.get(Calendar.YEAR),
+                    boundaryCal.get(Calendar.MONTH) + 1,
+                    boundaryCal.get(Calendar.DAY_OF_MONTH),
+                    resetHour,
+                    resetMinute
+                )
+
+                // Check overnight/blocked schedule window if configured
+                val schedStart = rule.optString("blockedScheduleStart", "")
+                val schedEnd = rule.optString("blockedScheduleEnd", "")
+                val inBlockedSchedule = isWithinScheduleWindow(nowCal, schedStart, schedEnd) &&
+                    (interventionLevel == "blockingSchedule" ||
+                        interventionLevel == "strictModeGuard" ||
+                        interventionLevel == "timedSoftPause")
+
+                val usedMinutes = queryPackageForegroundMinutes(context, pkg, startMs, nowMs)
+
+                if (usedMinutes >= limitMinutes) {
+                    if (limitAction == "warningOnly" && interventionLevel != "trackOnly") {
+                        postDebouncedUsageWarning(
+                            context = context,
+                            prefs = prefs,
+                            pkg = pkg,
+                            windowKey = windowKey,
+                            tier = "limit_reached",
+                            title = "$appName · Daily limit reached",
+                            body = "Used ${usedMinutes}m of your ${limitMinutes}m daily allowance."
+                        )
+                        return null
+                    }
+                    if (limitAction == "reminderPause" || limitAction == "strictBlock") {
+                        val canContinue = limitAction != "strictBlock"
+                        if (canContinue) {
+                            val graceUntil = prefs.getLong("$KEY_GRACE_PREFIX$pkg", 0L)
+                            if (nowMs < graceUntil) {
+                                return null
+                            }
+                        }
+                        return JSONObject().apply {
+                            put("packageName", pkg)
+                            put("appName", appName)
+                            put("interventionKind", "roo_discipline")
+                            put("sourceLabel", "Daily Allowance")
+                            put("title", "Daily limit reached · ${usedMinutes}m / ${limitMinutes}m")
+                            put(
+                                "reason",
+                                "You have reached today's ${limitMinutes}m allowance for $appName."
+                            )
+                            put("motivation", "")
+                            put("canContinue", canContinue)
+                            put("pauseDurationSeconds", 0)
+                            put("cooldownGraceMinutes", 5)
+                            put("hasActiveAppFast", false)
+                        }
+                    }
+                } else if (usedMinutes >= warningMinutes && interventionLevel != "trackOnly") {
+                    postDebouncedUsageWarning(
+                        context = context,
+                        prefs = prefs,
+                        pkg = pkg,
+                        windowKey = windowKey,
+                        tier = "pre_limit_$warningPct",
+                        title = "$appName · ${limitMinutes - usedMinutes}m left today",
+                        body = "Used ${usedMinutes}m of your ${limitMinutes}m daily allowance ($warningPct%)."
+                    )
+                }
+
+                if (inBlockedSchedule) {
+                    val strictSchedule = interventionLevel == "strictModeGuard" ||
+                        interventionLevel == "blockingSchedule"
+                    val canContinue = !strictSchedule
+                    if (canContinue) {
+                        val graceUntil = prefs.getLong("$KEY_GRACE_PREFIX$pkg", 0L)
+                        if (nowMs < graceUntil) return null
+                    }
+                    return JSONObject().apply {
+                        put("packageName", pkg)
+                        put("appName", appName)
+                        put("interventionKind", "roo_discipline")
+                        put("sourceLabel", "Quiet Schedule")
+                        put("title", "Scheduled quiet window · $schedStart–$schedEnd")
+                        put("reason", "$appName is paused during your scheduled quiet hours.")
+                        put("motivation", "")
+                        put("canContinue", canContinue)
+                        put("pauseDurationSeconds", 0)
+                        put("cooldownGraceMinutes", 5)
+                        put("hasActiveAppFast", false)
+                    }
+                }
+
+                null
+            } catch (_: Exception) {
+                null
+            }
+        }
+
+        private fun isWithinScheduleWindow(nowCal: Calendar, startStr: String, endStr: String): Boolean {
+            if (startStr.isBlank() || endStr.isBlank()) return false
+            val sParts = startStr.split(":")
+            val eParts = endStr.split(":")
+            if (sParts.size != 2 || eParts.size != 2) return false
+            val sMin = (sParts[0].toIntOrNull() ?: return false) * 60 + (sParts[1].toIntOrNull() ?: return false)
+            val eMin = (eParts[0].toIntOrNull() ?: return false) * 60 + (eParts[1].toIntOrNull() ?: return false)
+            val nowMin = nowCal.get(Calendar.HOUR_OF_DAY) * 60 + nowCal.get(Calendar.MINUTE)
+            return if (sMin <= eMin) {
+                nowMin in sMin until eMin
+            } else {
+                nowMin >= sMin || nowMin < eMin
+            }
+        }
+
+        private fun hasUsageAccess(context: Context): Boolean {
+            return try {
+                val appOps = context.getSystemService(Context.APP_OPS_SERVICE) as? AppOpsManager ?: return false
+                val mode = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                    appOps.unsafeCheckOpNoThrow(
+                        AppOpsManager.OPSTR_GET_USAGE_STATS,
+                        Process.myUid(),
+                        context.packageName
+                    )
+                } else {
+                    @Suppress("DEPRECATION")
+                    appOps.checkOpNoThrow(
+                        AppOpsManager.OPSTR_GET_USAGE_STATS,
+                        Process.myUid(),
+                        context.packageName
+                    )
+                }
+                mode == AppOpsManager.MODE_ALLOWED
+            } catch (_: Exception) {
+                false
+            }
+        }
+
+        private fun queryPackageForegroundMinutes(
+            context: Context,
+            pkg: String,
+            startMs: Long,
+            endMs: Long
+        ): Int {
+            if (!hasUsageAccess(context)) return 0
+            return try {
+                val usm = context.getSystemService(Context.USAGE_STATS_SERVICE) as? UsageStatsManager
+                    ?: return 0
+                val aggregated = usm.queryAndAggregateUsageStats(startMs, endMs) ?: return 0
+                val stat = aggregated[pkg] ?: return 0
+                (stat.totalTimeInForeground / 60_000L).toInt().coerceAtLeast(0)
+            } catch (_: Exception) {
+                0
+            }
+        }
+
+        private fun postDebouncedUsageWarning(
+            context: Context,
+            prefs: android.content.SharedPreferences,
+            pkg: String,
+            windowKey: String,
+            tier: String,
+            title: String,
+            body: String
+        ) {
+            val debounceKey = "${KEY_WARN_DEBOUNCE_PREFIX}${pkg}_${windowKey}_$tier"
+            if (prefs.getBoolean(debounceKey, false)) return
+            prefs.edit().putBoolean(debounceKey, true).apply()
+
+            try {
+                val nm = context.getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager
+                    ?: return
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                    val channel = NotificationChannel(
+                        WELLBEING_NOTIF_CHANNEL_ID,
+                        "Digital Discipline & Allowance Alerts",
+                        NotificationManager.IMPORTANCE_HIGH
+                    ).apply {
+                        description = "Heads-up alerts when approaching or reaching daily app allowances"
+                    }
+                    nm.createNotificationChannel(channel)
+                }
+                val launchIntent = context.packageManager
+                    .getLaunchIntentForPackage(context.packageName)
+                    ?.apply {
+                        addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
+                    }
+                val flags = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+                    PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+                } else {
+                    PendingIntent.FLAG_UPDATE_CURRENT
+                }
+                val pending = if (launchIntent != null) {
+                    PendingIntent.getActivity(context, USAGE_WARN_BASE_ID, launchIntent, flags)
+                } else {
+                    null
+                }
+                val notif = NotificationCompat.Builder(context, WELLBEING_NOTIF_CHANNEL_ID)
+                    .setSmallIcon(android.R.drawable.ic_dialog_info)
+                    .setContentTitle(title)
+                    .setContentText(body)
+                    .setPriority(NotificationCompat.PRIORITY_HIGH)
+                    .setCategory(NotificationCompat.CATEGORY_REMINDER)
+                    .setAutoCancel(true)
+                    .apply {
+                        if (pending != null) setContentIntent(pending)
+                    }
+                    .build()
+                val notifId = USAGE_WARN_BASE_ID + ((pkg.hashCode() and 0x7FFFFFFF) % 300)
+                nm.notify(notifId, notif)
+            } catch (_: Exception) {}
         }
 
         private fun findActiveRooPolicy(
@@ -194,10 +484,12 @@ class NestinAppShieldService : AccessibilityService() {
                             continue
                         }
                     }
+                    val src = obj.optString("sourceLabel", "")
                     return JSONObject(obj.toString()).apply {
                         put("interventionKind", "roo_discipline")
                         put("pauseDurationSeconds", 0)
                         put("cooldownGraceMinutes", 5)
+                        put("hasActiveAppFast", src.contains("App Fast", ignoreCase = true))
                     }
                 }
                 null
@@ -270,7 +562,7 @@ class NestinAppShieldService : AccessibilityService() {
                     put("packageName", pkg)
                     put("appName", resolvedName)
                     put("interventionKind", "btc_mindful_pause")
-                    put("sourceLabel", "Break the Cycle • Mindful App Pause")
+                    put("sourceLabel", "Break the Cycle · Mindful App Pause")
                     put(
                         "title",
                         if (strictBlockMode) "Strict App Pause Active" else "Mindful Pause Check-In"
@@ -325,13 +617,13 @@ class NestinAppShieldService : AccessibilityService() {
                 }
                 val pending = PendingIntent.getActivity(context, SHIELD_NOTIF_ID, shieldIntent, flags)
                 val bodyText = if (motivation.isNotBlank()) {
-                    "$reason\nRemember your Why: “$motivation”"
+                    "$reason\n“$motivation”"
                 } else {
                     reason
                 }
                 val notif = NotificationCompat.Builder(context, SHIELD_NOTIF_CHANNEL_ID)
                     .setSmallIcon(android.R.drawable.ic_dialog_info)
-                    .setContentTitle("$appName is paused • $title")
+                    .setContentTitle("$appName is paused · $title")
                     .setContentText(bodyText)
                     .setStyle(NotificationCompat.BigTextStyle().bigText(bodyText))
                     .setPriority(NotificationCompat.PRIORITY_HIGH)
