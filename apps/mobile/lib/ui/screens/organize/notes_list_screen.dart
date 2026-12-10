@@ -9,20 +9,23 @@ import '../../../data/models/alarm_category.dart';
 import '../../../domain/notes/markdown_checklist_helper.dart';
 import '../../../providers/note_provider.dart';
 import '../../widgets/markdown_content_view.dart';
+import '../../widgets/sanctuary_primitives.dart';
 import '../../widgets/swipe_action_card.dart';
 import '../../widgets/linked_entities_section.dart';
 import '../../../data/models/entity_link.dart';
 import '../nest/bird_house_shared.dart';
 
 class NotesListScreen extends StatefulWidget {
-  const NotesListScreen({super.key});
+  final bool standalone;
+
+  const NotesListScreen({super.key, this.standalone = false});
 
   @override
   State<NotesListScreen> createState() => _NotesListScreenState();
 }
 
 class _NotesListScreenState extends State<NotesListScreen> {
-  int _tabIndex = 0; // 0 = Active, 1 = Archived
+  int _tabIndex = 0; // 0 = Active, 1 = Pinned, 2 = Archived
 
   void _showNoteEditor({NoteItem? existing}) {
     final noteProvider = Provider.of<NoteProvider>(context, listen: false);
@@ -95,11 +98,14 @@ class _NotesListScreenState extends State<NotesListScreen> {
                           ),
                           const SizedBox(width: 10),
                           Text(
-                            existing == null ? 'New Note' : 'Edit Note',
+                            existing == null
+                                ? ctx.l10n.tr('w4_notes_new')
+                                : ctx.l10n.tr('w4_notes_edit'),
                             style: TextStyle(
-                                fontSize: 17,
-                                fontWeight: FontWeight.w800,
-                                color: AppColors.textPrimary(context)),
+                              fontSize: 17,
+                              fontWeight: FontWeight.w700,
+                              color: AppColors.textPrimary(context),
+                            ),
                           ),
                         ],
                       ),
@@ -144,7 +150,7 @@ class _NotesListScreenState extends State<NotesListScreen> {
                                   ),
                                   const SizedBox(width: 6),
                                   Text(
-                                    'Edit Markdown',
+                                    ctx.l10n.tr('w4_notes_edit_md'),
                                     style: TextStyle(
                                       fontSize: 12,
                                       fontWeight: FontWeight.w700,
@@ -181,7 +187,7 @@ class _NotesListScreenState extends State<NotesListScreen> {
                                   ),
                                   const SizedBox(width: 6),
                                   Text(
-                                    'Live Preview',
+                                    ctx.l10n.tr('w4_notes_live_preview'),
                                     style: TextStyle(
                                       fontSize: 12,
                                       fontWeight: FontWeight.w700,
@@ -205,26 +211,15 @@ class _NotesListScreenState extends State<NotesListScreen> {
                     controller: titleController,
                     autofocus: existing == null && !isPreviewMode,
                     style: TextStyle(
-                        fontSize: 15,
-                        fontWeight: FontWeight.w700,
-                        color: AppColors.textPrimary(context)),
-                    decoration: InputDecoration(
-                      labelText: 'Title',
-                      labelStyle:
-                          TextStyle(color: AppColors.textSecondary(context)),
-                      prefixIcon: Icon(Icons.title_rounded,
-                          color: AppColors.adaptive(
-                            context,
-                            dark: AppColors.accent,
-                            light: AppColors.twillDark,
-                          ),
-                          size: 20),
-                      filled: true,
-                      fillColor: AppColors.cardSurface(context),
-                      border: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(12),
-                        borderSide: BorderSide.none,
-                      ),
+                      fontSize: 15,
+                      fontWeight: FontWeight.w700,
+                      color: AppColors.textPrimary(context),
+                    ),
+                    decoration: sanctuarySoftInputDecoration(
+                      context,
+                      focusColor: AppColors.twillAdaptive(context),
+                      hintText: ctx.l10n.tr('w4_notes_hint_title'),
+                      prefixIcon: Icons.title_rounded,
                     ),
                   ),
                   const SizedBox(height: 10),
@@ -316,18 +311,12 @@ class _NotesListScreenState extends State<NotesListScreen> {
                                       fontSize: 13,
                                       color: AppColors.textPrimary(context),
                                       height: 1.45),
-                                  decoration: InputDecoration(
+                                  decoration: sanctuarySoftInputDecoration(
+                                    context,
+                                    focusColor:
+                                        AppColors.twillAdaptive(context),
                                     hintText:
-                                        'Write your thoughts, # headers, **bold**, `code` or - bullet lists...',
-                                    hintStyle: TextStyle(
-                                        color: AppColors.textMuted(context),
-                                        fontSize: 13),
-                                    filled: true,
-                                    fillColor: AppColors.cardSurface(context),
-                                    border: OutlineInputBorder(
-                                      borderRadius: BorderRadius.circular(12),
-                                      borderSide: BorderSide.none,
-                                    ),
+                                        ctx.l10n.tr('w4_notes_hint_body'),
                                   ),
                                 ),
                               ),
@@ -347,8 +336,10 @@ class _NotesListScreenState extends State<NotesListScreen> {
                           child: ChoiceChip(
                             selected: isSelected,
                             label: Text(cat.name),
-                            selectedColor: cat.color.withValues(alpha: 0.25),
-                            backgroundColor: AppColors.cardSurface(context),
+                            selectedColor: cat.color.withValues(alpha: 0.22),
+                            backgroundColor: AppColors.recessedSurface(context),
+                            showCheckmark: false,
+                            side: BorderSide.none,
                             labelStyle: TextStyle(
                               color: isSelected
                                   ? cat.color
@@ -356,9 +347,6 @@ class _NotesListScreenState extends State<NotesListScreen> {
                               fontWeight:
                                   isSelected ? FontWeight.w700 : FontWeight.w500,
                               fontSize: 12,
-                            ),
-                            side: BorderSide(
-                              color: isSelected ? cat.color : Colors.transparent,
                             ),
                             onSelected: (val) {
                               if (val) setSheetState(() => category = cat);
@@ -417,9 +405,13 @@ class _NotesListScreenState extends State<NotesListScreen> {
                       shape: RoundedRectangleBorder(
                           borderRadius: BorderRadius.circular(14)),
                     ),
-                    child: const Text('Save Note',
-                        style: TextStyle(
-                            fontWeight: FontWeight.w700, color: Colors.black)),
+                    child: Text(
+                      ctx.l10n.tr('w4_notes_save'),
+                      style: const TextStyle(
+                        fontWeight: FontWeight.w700,
+                        color: Colors.black,
+                      ),
+                    ),
                   ),
                 ],
               ),
@@ -571,198 +563,252 @@ class _NotesListScreenState extends State<NotesListScreen> {
   Widget _buildFilterTab(String label, int index) {
     final isSelected = _tabIndex == index;
     return Builder(
-      builder: (context) => InkWell(
-        onTap: () => setState(() => _tabIndex = index),
-        borderRadius: BorderRadius.circular(12),
-        child: Container(
-          padding: const EdgeInsets.symmetric(vertical: 8),
-          decoration: BoxDecoration(
-            color:
-                isSelected ? AppColors.accent : AppColors.cardSurface(context),
-            borderRadius: BorderRadius.circular(12),
-            border: Border.all(
-              color:
-                  isSelected ? AppColors.accent : AppColors.border(context),
+      builder: (context) {
+        final twillAccent = AppColors.twillAdaptive(context);
+        final isDark = AppColors.isDark(context);
+        return InkWell(
+          onTap: () => setState(() => _tabIndex = index),
+          borderRadius: BorderRadius.circular(999),
+          child: Container(
+            padding: const EdgeInsets.symmetric(vertical: 8),
+            decoration: BoxDecoration(
+              color: isSelected
+                  ? twillAccent
+                  : (isDark ? AppColors.darkCard : AppColors.lightCard),
+              borderRadius: BorderRadius.circular(999),
+              border: !isSelected && !isDark
+                  ? Border.all(
+                      color: AppColors.lightCardEdgeHairline,
+                      width: 0.5,
+                    )
+                  : null,
+            ),
+            alignment: Alignment.center,
+            child: Text(
+              label,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                fontSize: 12,
+                fontWeight: FontWeight.w600,
+                color:
+                    isSelected ? Colors.white : AppColors.textPrimary(context),
+                fontFeatures: const [FontFeature.tabularFigures()],
+              ),
             ),
           ),
-          alignment: Alignment.center,
-          child: Text(
-            label,
-            style: TextStyle(
-              fontSize: 12,
-              fontWeight: FontWeight.w700,
-              color:
-                  isSelected ? Colors.black : AppColors.textSecondary(context),
-            ),
-          ),
-        ),
-      ),
+        );
+      },
     );
   }
 
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
+    final twillAccent = AppColors.twillAdaptive(context);
     final noteProvider = Provider.of<NoteProvider>(context);
     final activeNotes = noteProvider.activeNotes;
+    final pinnedNotes = noteProvider.pinnedNotes;
     final archivedNotes = noteProvider.archivedNotes;
-    final notes = _tabIndex == 0 ? activeNotes : archivedNotes;
-    final isArchivedView = _tabIndex == 1;
+    final notes = switch (_tabIndex) {
+      1 => pinnedNotes,
+      2 => archivedNotes,
+      _ => activeNotes,
+    };
+    final isArchivedView = _tabIndex == 2;
 
-    return Scaffold(
-      body: Column(
-        children: [
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-            child: Row(
-              children: [
-                Expanded(
-                  child: _buildFilterTab(
-                    l10n.tr('active_2', {'activeNotes_length': activeNotes.length}),
-                    0,
-                  ),
+    final mainContent = Column(
+      children: [
+        if (widget.standalone)
+          SanctuaryInnerHeader(
+            backButtonKey: const Key('notes_back_btn'),
+            title: l10n.tr('tab_notes'),
+            actions: [
+              sanctuarySculptedAddButton(
+                context: context,
+                buttonKey: const Key('notes_header_add_btn'),
+                accentColor: twillAccent,
+                tooltip: l10n.tr('w4_notes_new'),
+                onPressed: () => _showNoteEditor(),
+              ),
+            ],
+          ),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 4, 12, 8),
+          child: Row(
+            children: [
+              Expanded(
+                child: _buildFilterTab(
+                  l10n.tr('active_2', {'activeNotes_length': activeNotes.length}),
+                  0,
                 ),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: _buildFilterTab(
-                    l10n.tr('archived', {'archivedNotes_length': archivedNotes.length}),
-                    1,
-                  ),
+              ),
+              const SizedBox(width: 6),
+              Expanded(
+                child: _buildFilterTab(
+                  '${l10n.tr('w4_notes_filter_pinned')} (${pinnedNotes.length})',
+                  1,
+                ),
+              ),
+              const SizedBox(width: 6),
+              Expanded(
+                child: _buildFilterTab(
+                  l10n.tr('archived', {'archivedNotes_length': archivedNotes.length}),
+                  2,
+                ),
+              ),
+              if (!widget.standalone) ...[
+                const SizedBox(width: 4),
+                sanctuarySculptedAddButton(
+                  context: context,
+                  buttonKey: const Key('notes_header_add_btn'),
+                  accentColor: twillAccent,
+                  tooltip: l10n.tr('w4_notes_new'),
+                  onPressed: () => _showNoteEditor(),
                 ),
               ],
-            ),
+            ],
           ),
-          Expanded(
-            child: notes.isEmpty
-                ? Center(
-                    child: Column(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        Icon(
-                          isArchivedView
-                              ? Icons.archive_outlined
-                              : Icons.notes_rounded,
-                          size: 48,
+        ),
+        Expanded(
+          child: notes.isEmpty
+              ? Center(
+                  child: Column(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      Icon(
+                        isArchivedView
+                            ? Icons.archive_outlined
+                            : Icons.notes_rounded,
+                        size: 46,
+                        color: twillAccent,
+                      ),
+                      const SizedBox(height: 12),
+                      Text(
+                        isArchivedView
+                            ? l10n.tr('no_archived_notes')
+                            : l10n.tr('w4_notes_empty_active'),
+                        style: const TextStyle(
+                          fontSize: 16,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                      const SizedBox(height: 4),
+                      Text(
+                        isArchivedView
+                            ? l10n.tr('swipe_left_on_any_active_note')
+                            : l10n.tr('w4_notes_empty_sub'),
+                        style: TextStyle(
+                          fontSize: 12.5,
                           color: AppColors.textSecondary(context),
                         ),
-                        const SizedBox(height: 12),
-                        Text(
-                          isArchivedView
-                              ? l10n.tr('no_archived_notes')
-                              : l10n.tr('no_notes_yet'),
-                          style: const TextStyle(
-                              fontSize: 16, fontWeight: FontWeight.w700),
-                        ),
-                        const SizedBox(height: 4),
-                        Text(
-                          isArchivedView
-                              ? l10n.tr('swipe_left_on_any_active_note')
-                              : l10n.tr('tap_to_jot_down_thoughts_ideas'),
-                          style: TextStyle(
-                              fontSize: 12,
-                              color: AppColors.textSecondary(context)),
-                        ),
-                      ],
-                    ),
-                  )
-                : ListView.separated(
-                    padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
-                    itemCount: notes.length,
-                    separatorBuilder: (_, _) => const SizedBox(height: 10),
-                    itemBuilder: (context, index) {
-                      final note = notes[index];
-                      final checklistSummary = note.checklistSummary;
-                      final hasMarkdown = note.content.contains('#') ||
-                          note.content.contains('*') ||
-                          note.content.contains('`') ||
-                          checklistSummary.hasItems ||
-                          note.content.contains('> ');
+                      ),
+                    ],
+                  ),
+                )
+              : ListView.separated(
+                  padding: const EdgeInsets.fromLTRB(16, 4, 16, 36),
+                  itemCount: notes.length,
+                  separatorBuilder: (_, _) => const SizedBox(height: 10),
+                  itemBuilder: (context, index) {
+                    final note = notes[index];
+                    final checklistSummary = note.checklistSummary;
+                    final hasMarkdown = note.content.contains('#') ||
+                        note.content.contains('*') ||
+                        note.content.contains('`') ||
+                        checklistSummary.hasItems ||
+                        note.content.contains('> ');
 
-                      return SwipeActionCard(
-                        key: ValueKey('note_swipe_${note.id}'),
-                        dismissKey: ValueKey('note_${note.id}_${note.isArchived}'),
-                        swipeRightStyle: isArchivedView
-                            ? const SwipeActionStyle(
-                                label: 'Restore',
-                                icon: Icons.unarchive_outlined,
-                                color: AppColors.success,
-                              )
-                            : SwipeActionStyle(
-                                label: note.isPinned ? 'Unpin' : 'Pin',
-                                icon: note.isPinned
-                                    ? Icons.push_pin_outlined
-                                    : Icons.push_pin_rounded,
-                                color: AppColors.accent,
-                              ),
-                        swipeLeftStyle: isArchivedView
-                            ? const SwipeActionStyle(
-                                label: 'Delete',
-                                icon: Icons.delete_outline_rounded,
-                                color: AppColors.error,
-                              )
-                            : const SwipeActionStyle(
-                                label: 'Archive',
-                                icon: Icons.archive_outlined,
-                                color: AppColors.accent,
-                              ),
-                        onSwipeRight: () => isArchivedView
-                            ? _toggleArchiveWithUndo(
-                                context, noteProvider, note)
-                            : _togglePinWithUndo(context, noteProvider, note),
-                        onSwipeLeft: () => isArchivedView
-                            ? _deleteNoteWithUndo(context, noteProvider, note)
-                            : _toggleArchiveWithUndo(
-                                context, noteProvider, note),
-                        child: Container(
-                          key: ValueKey('note_card_${note.id}'),
-                          decoration: birdHouseCardDecoration(
-                            context,
-                            radius: 16,
-                          ),
-                          child: Material(
-                            color: Colors.transparent,
-                            borderRadius: BorderRadius.circular(16),
-                            child: InkWell(
-                              onTap: () => _showNoteEditor(existing: note),
-                              borderRadius: BorderRadius.circular(16),
-                              child: Padding(
-                                padding: const EdgeInsets.all(14),
-                                child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    Row(
-                                      children: [
-                                        Expanded(
-                                          child: Wrap(
-                                            spacing: 6,
-                                            runSpacing: 4,
-                                            crossAxisAlignment:
-                                                WrapCrossAlignment.center,
-                                            children: [
-                                              BirdStatusPill(
-                                                label: l10n.categoryName(
-                                                  note.category.type,
-                                                ),
-                                                dotColor: note.category.color,
+                    return SwipeActionCard(
+                      key: ValueKey('note_swipe_${note.id}'),
+                      dismissKey: ValueKey('note_${note.id}_${note.isArchived}'),
+                      borderRadius: 20,
+                      swipeRightStyle: isArchivedView
+                          ? SwipeActionStyle(
+                              label: l10n.tr('restore'),
+                              icon: Icons.unarchive_outlined,
+                              color: AppColors.sageAdaptive(context),
+                            )
+                          : SwipeActionStyle(
+                              label: note.isPinned
+                                  ? l10n.tr('unpin')
+                                  : l10n.tr('pin'),
+                              icon: note.isPinned
+                                  ? Icons.push_pin_outlined
+                                  : Icons.push_pin_rounded,
+                              color: twillAccent,
+                            ),
+                      swipeLeftStyle: isArchivedView
+                          ? SwipeActionStyle(
+                              label: l10n.tr('delete'),
+                              icon: Icons.delete_outline_rounded,
+                              color: AppColors.rooAdaptive(context),
+                            )
+                          : SwipeActionStyle(
+                              label: l10n.tr('archive'),
+                              icon: Icons.archive_outlined,
+                              color: twillAccent,
+                            ),
+                      onSwipeRight: () => isArchivedView
+                          ? _toggleArchiveWithUndo(context, noteProvider, note)
+                          : _togglePinWithUndo(context, noteProvider, note),
+                      onSwipeLeft: () => isArchivedView
+                          ? _deleteNoteWithUndo(context, noteProvider, note)
+                          : _toggleArchiveWithUndo(context, noteProvider, note),
+                      child: Container(
+                        key: ValueKey('note_card_${note.id}'),
+                        decoration: sanctuarySurfaceDecoration(
+                          context,
+                          radius: 20,
+                        ),
+                        child: Material(
+                          color: Colors.transparent,
+                          borderRadius: BorderRadius.circular(20),
+                          child: InkWell(
+                            onTap: () => _showNoteEditor(existing: note),
+                            borderRadius: BorderRadius.circular(20),
+                            child: Padding(
+                              padding: const EdgeInsets.all(14),
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Row(
+                                    children: [
+                                      Expanded(
+                                        child: Wrap(
+                                          spacing: 6,
+                                          runSpacing: 4,
+                                          crossAxisAlignment:
+                                              WrapCrossAlignment.center,
+                                          children: [
+                                            BirdStatusPill(
+                                              label: l10n.categoryName(
+                                                note.category.type,
                                               ),
+                                              dotColor: note.category.color,
+                                            ),
                                             if (hasMarkdown)
                                               Container(
                                                 padding:
                                                     const EdgeInsets.symmetric(
-                                                        horizontal: 6,
-                                                        vertical: 2),
-                                                decoration: BoxDecoration(
-                                                  color: AppColors.seren
-                                                      .withValues(alpha: 0.18),
-                                                  borderRadius:
-                                                      BorderRadius.circular(6),
+                                                  horizontal: 6,
+                                                  vertical: 2,
                                                 ),
-                                                child: const Text(
+                                                decoration: BoxDecoration(
+                                                  color: twillAccent.withValues(
+                                                    alpha: 0.14,
+                                                  ),
+                                                  borderRadius:
+                                                      BorderRadius.circular(
+                                                    999,
+                                                  ),
+                                                ),
+                                                child: Text(
                                                   'M↓',
                                                   style: TextStyle(
                                                     fontSize: 10,
-                                                    fontWeight: FontWeight.w800,
-                                                    color: AppColors.serenLight,
+                                                    fontWeight: FontWeight.w700,
+                                                    color: twillAccent,
                                                   ),
                                                 ),
                                               ),
@@ -781,13 +827,10 @@ class _NotesListScreenState extends State<NotesListScreen> {
                                                 : Icons.push_pin_outlined,
                                             size: 18,
                                             color: note.isPinned
-                                                ? AppColors.adaptive(
-                                                    context,
-                                                    dark: AppColors.accent,
-                                                    light: AppColors.twillDark,
-                                                  )
+                                                ? twillAccent
                                                 : AppColors.textSecondary(
-                                                    context),
+                                                    context,
+                                                  ),
                                           ),
                                           onPressed: () =>
                                               noteProvider.togglePin(note.id),
@@ -798,25 +841,31 @@ class _NotesListScreenState extends State<NotesListScreen> {
                                           icon: Icon(
                                             Icons.unarchive_outlined,
                                             size: 18,
-                                            color: AppColors.adaptive(
+                                            color: AppColors.sageAdaptive(
                                               context,
-                                              dark: AppColors.success,
-                                              light: AppColors.pippinDark,
                                             ),
                                           ),
                                           onPressed: () =>
                                               _toggleArchiveWithUndo(
-                                                  context, noteProvider, note),
+                                            context,
+                                            noteProvider,
+                                            note,
+                                          ),
                                           visualDensity: VisualDensity.compact,
                                         ),
                                       IconButton(
                                         icon: Icon(
-                                            Icons.delete_outline_rounded,
-                                            size: 18,
-                                            color: AppColors.textSecondary(
-                                                context)),
+                                          Icons.delete_outline_rounded,
+                                          size: 18,
+                                          color: AppColors.textSecondary(
+                                            context,
+                                          ),
+                                        ),
                                         onPressed: () => _deleteNoteWithUndo(
-                                            context, noteProvider, note),
+                                          context,
+                                          noteProvider,
+                                          note,
+                                        ),
                                         visualDensity: VisualDensity.compact,
                                       ),
                                     ],
@@ -826,13 +875,13 @@ class _NotesListScreenState extends State<NotesListScreen> {
                                     Text(
                                       note.title,
                                       style: const TextStyle(
-                                          fontSize: 16,
-                                          fontWeight: FontWeight.w700),
+                                        fontSize: 15.5,
+                                        fontWeight: FontWeight.w700,
+                                      ),
                                     ),
                                   ],
                                   if (note.content.isNotEmpty) ...[
                                     const SizedBox(height: 6),
-                                    // Rich Markdown Rendering in Note Card
                                     MarkdownContentView(
                                       content: note.content,
                                       isCompact: true,
@@ -844,26 +893,44 @@ class _NotesListScreenState extends State<NotesListScreen> {
                                           lineIndex,
                                         );
                                       },
-                                      ),
-                                    ],
+                                    ),
                                   ],
-                                ),
+                                ],
                               ),
                             ),
                           ),
                         ),
-                      );
-                    },
-                  ),
+                      ),
+                    );
+                  },
+                ),
+        ),
+      ],
+    );
+
+    if (!widget.standalone) {
+      return Scaffold(
+        backgroundColor: AppColors.scaffoldBg(context),
+        body: mainContent,
+      );
+    }
+
+    return Scaffold(
+      key: const Key('notes_list_screen'),
+      backgroundColor: AppColors.scaffoldBg(context),
+      body: Stack(
+        children: [
+          Positioned(
+            top: 0,
+            left: 0,
+            right: 0,
+            child: AtmosphericSkyWash.domain(
+              tint: AppColors.twill,
+              darkTint: AppColors.twillLight,
+            ),
           ),
+          SafeArea(child: mainContent),
         ],
-      ),
-      floatingActionButton: FloatingActionButton.extended(
-        onPressed: () => _showNoteEditor(),
-        backgroundColor: AppColors.accent,
-        icon: const Icon(Icons.add_rounded, color: Colors.black),
-        label: const Text('New Note',
-            style: TextStyle(fontWeight: FontWeight.w700, color: Colors.black)),
       ),
     );
   }

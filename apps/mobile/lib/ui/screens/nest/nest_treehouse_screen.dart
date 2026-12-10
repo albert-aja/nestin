@@ -22,17 +22,18 @@ import '../../../providers/settings_provider.dart';
 import '../../../providers/task_provider.dart';
 import '../../../providers/timer_provider.dart';
 import '../../widgets/animated_mascot_sprite.dart';
-import '../../widgets/before_you_go_sheet.dart';
 import '../../widgets/before_you_go_weather_banner.dart';
-import '../../widgets/gratitude_jar_sheet.dart';
+import '../echo/gratitude_jar_screen.dart';
 import '../../widgets/hobby_practice_sheet.dart';
-import '../../widgets/location_reminders_sheet.dart';
 import '../../widgets/money/money_editor_dialogs.dart';
 import '../../widgets/nestin_wordmark.dart';
 import '../../widgets/quick_capture_sheet.dart';
 import '../../widgets/reading_tracker_sheet.dart';
+import '../../widgets/sanctuary_primitives.dart';
 import '../alarms/alarm_edit_screen.dart';
 import '../inspiration/inspiration_screen.dart';
+import '../scout/before_you_go_screen.dart';
+import '../scout/location_reminders_screen.dart';
 import '../search/universal_search_screen.dart';
 import '../seren/mental_wellness_screen.dart';
 import '../seren/seren_relaxation_screen.dart';
@@ -385,7 +386,7 @@ class _NestTreehouseScreenState extends State<NestTreehouseScreen>
     AppLocalizations l10n,
   ) async {
     if (bygProvider == null || bygProvider.activePreset.items.isEmpty) {
-      BeforeYouGoSheet.show(context);
+      BeforeYouGoScreen.push(context);
       return;
     }
     final preset = bygProvider.activePreset;
@@ -446,11 +447,11 @@ class _NestTreehouseScreenState extends State<NestTreehouseScreen>
 
       // Scout
       case TreehouseLongPressAction.scoutBeforeYouGo:
-        BeforeYouGoSheet.show(context);
+        BeforeYouGoScreen.push(context);
       case TreehouseLongPressAction.scoutMarkAllReady:
         _microActionScoutMarkAllReady(bygProvider, l10n);
       case TreehouseLongPressAction.scoutLocationReminders:
-        LocationRemindersSheet.show(context);
+        LocationRemindersScreen.push(context);
 
       // Seren
       case TreehouseLongPressAction.serenAddGlass:
@@ -482,7 +483,7 @@ class _NestTreehouseScreenState extends State<NestTreehouseScreen>
 
       // Echo
       case TreehouseLongPressAction.echoShakeGratitudeJar:
-        GratitudeJarSheet.show(context, autoShake: true);
+        GratitudeJarScreen.push(context, autoShake: true);
       case TreehouseLongPressAction.echoQuickDiary:
         QuickCaptureSheet.show(context, initialType: CaptureType.journal);
       case TreehouseLongPressAction.echoDailyInspiration:
@@ -996,51 +997,70 @@ class _NestTreehouseScreenState extends State<NestTreehouseScreen>
         ),
       ];
 
+      final topSafeInset = MediaQuery.paddingOf(context).top + kToolbarHeight;
+
       bodyContent = TickerMode(
         key: const Key('nest_grid_ticker_mode'),
         enabled: gridTickerEnabled,
-        child: ListView(
+        child: Stack(
           key: const ValueKey('nest_mode_grid'),
-          padding: EdgeInsets.fromLTRB(
-            16,
-            6,
-            16,
-            math.max(100.0, 20 + widget.bottomOverlayClearance),
-          ),
           children: [
-            // Time-of-day header card (#FFFFFF 18dp card in Light Mode; atmospheric gradient in Dark Mode)
-            _buildTimeOfDayBanner(
-              context,
-              l10n: l10n,
-              phase: activePhase,
-              nextAlarmTime: nextAlarmTime,
-              weather: weather,
-              onTapAlarm: openRoo,
-              onTapWeather: openScout,
+            Positioned(
+              top: 0,
+              left: 0,
+              right: 0,
+              child: AtmosphericSkyWash.timeOfDay(
+                hour: now.hour,
+                height: 270,
+              ),
             ),
-            const SizedBox(height: 14),
+            ListView(
+              padding: EdgeInsets.fromLTRB(
+                16,
+                topSafeInset + 4,
+                16,
+                math.max(100.0, 20 + widget.bottomOverlayClearance),
+              ),
+              children: [
+                // Open-canvas time-of-day header + inline Next Alarm & Weather status
+                _buildTimeOfDayBanner(
+                  context,
+                  l10n: l10n,
+                  phase: activePhase,
+                  nextAlarmTime: nextAlarmTime,
+                  weather: weather,
+                  onTapAlarm: openRoo,
+                  onTapWeather: openScout,
+                ),
+                const SizedBox(height: 14),
 
-            // Compact 2×3 Bird Rooms Grid (animated flock + moving glow borders)
-            BirdToolGrid(
-              spacing: 12,
-              tiles: roomCards,
+                // Soft-Wash 2×3 Bird Rooms Grid
+                BirdToolGrid(
+                  spacing: 12,
+                  tiles: roomCards,
+                ),
+              ],
             ),
           ],
         ),
       );
     }
 
+    final isDark = AppColors.isDark(context);
     return Scaffold(
       key: const Key('nest_treehouse_screen'),
-      extendBodyBehindAppBar: isSceneMode,
+      backgroundColor: AppColors.scaffoldBg(context),
+      extendBodyBehindAppBar: true,
       appBar: AppBar(
         key: const Key('nest_top_app_bar'),
         titleSpacing: 16,
-        backgroundColor: isSceneMode ? Colors.transparent : null,
+        backgroundColor: Colors.transparent,
         surfaceTintColor: Colors.transparent,
         elevation: 0,
         scrolledUnderElevation: 0,
-        systemOverlayStyle: isSceneMode ? SystemUiOverlayStyle.light : null,
+        systemOverlayStyle: isSceneMode
+            ? SystemUiOverlayStyle.light
+            : (isDark ? SystemUiOverlayStyle.light : SystemUiOverlayStyle.dark),
         flexibleSpace: isSceneMode
             ? IgnorePointer(
                 child: DecoratedBox(
@@ -1154,7 +1174,6 @@ class _NestTreehouseScreenState extends State<NestTreehouseScreen>
     required VoidCallback onTapAlarm,
     required VoidCallback onTapWeather,
   }) {
-    final isDark = AppColors.isDark(context);
     final weatherVisual = weather != null
         ? BeforeYouGoWeatherBanner.resolveWeatherVisual(context, weather)
         : null;
@@ -1170,31 +1189,15 @@ class _NestTreehouseScreenState extends State<NestTreehouseScreen>
       TreehouseDayPhase.night => AppColors.serenAdaptive(context),
     };
 
-    return Container(
+    return Padding(
       key: const Key('nest_time_banner'),
-      padding: const EdgeInsets.fromLTRB(18, 16, 18, 6),
-      decoration: isDark
-          ? BoxDecoration(
-              color: AppColors.darkCard,
-              borderRadius: BorderRadius.circular(20),
-            )
-          : BoxDecoration(
-              color: AppColors.lightCard,
-              borderRadius: BorderRadius.circular(20),
-              boxShadow: [
-                BoxShadow(
-                  color: Colors.black.withValues(alpha: 0.04),
-                  blurRadius: 12,
-                  offset: const Offset(0, 4),
-                ),
-              ],
-            ),
+      padding: const EdgeInsets.fromLTRB(4, 6, 4, 2),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
             children: [
-              Icon(phase.icon, size: 18, color: phaseAccent),
+              Icon(phase.icon, size: 19, color: phaseAccent),
               const SizedBox(width: 8),
               Expanded(
                 child: Text(
@@ -1203,9 +1206,9 @@ class _NestTreehouseScreenState extends State<NestTreehouseScreen>
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(
-                    fontSize: 20,
-                    fontWeight: FontWeight.w600,
-                    letterSpacing: -0.3,
+                    fontSize: 24,
+                    fontWeight: FontWeight.w700,
+                    letterSpacing: -0.45,
                     color: AppColors.textPrimary(context),
                   ),
                 ),
@@ -1218,7 +1221,7 @@ class _NestTreehouseScreenState extends State<NestTreehouseScreen>
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
             style: TextStyle(
-              fontSize: 12.5,
+              fontSize: 13.5,
               fontWeight: FontWeight.w400,
               color: AppColors.textSecondary(context),
             ),
@@ -1648,24 +1651,37 @@ class _TreehouseRoomCard extends StatelessWidget {
         child: Container(
           constraints: BoxConstraints(minHeight: minCardHeight),
           clipBehavior: Clip.antiAlias,
-          padding: const EdgeInsets.fromLTRB(14, 12, 10, 12),
-          decoration: BoxDecoration(
-            color: surface,
-            borderRadius: BorderRadius.circular(_cardRadius),
-            boxShadow: isDark
-                ? null
-                : [
-                    BoxShadow(
-                      color: Colors.black.withValues(alpha: 0.04),
-                      blurRadius: 12,
-                      offset: const Offset(0, 4),
-                    ),
-                  ],
+          decoration: AppColors.sanctuaryHeroCardDecoration(
+            context,
+            lightBaseColor: surface,
+            radius: _cardRadius,
           ),
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            crossAxisAlignment: CrossAxisAlignment.start,
+          child: Stack(
             children: [
+              Positioned.fill(
+                child: IgnorePointer(
+                  child: DecoratedBox(
+                    decoration: BoxDecoration(
+                      gradient: LinearGradient(
+                        begin: Alignment.topCenter,
+                        end: Alignment.bottomCenter,
+                        stops: const [0.0, 0.42, 0.72],
+                        colors: [
+                          accentColor.withValues(alpha: isDark ? 0.10 : 0.09),
+                          accentColor.withValues(alpha: isDark ? 0.03 : 0.025),
+                          Colors.transparent,
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(14, 12, 10, 12),
+                child: Column(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
               // Top Row: Left-aligned Name + 2-line Subtitle, Right-side Living Sprite (no glow halo)
               Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -1775,6 +1791,9 @@ class _TreehouseRoomCard extends StatelessWidget {
                         ),
                       ),
                     ),
+                  ],
+                ),
+              ),
                   ],
                 ),
               ),

@@ -11,6 +11,8 @@ class BeforeYouGoWeatherBanner extends StatelessWidget {
   final BeforeYouGoProvider provider;
   final bool compact;
   final bool borderless;
+  final bool barePills;
+  final bool transparentSurface;
   final Color? stripTintColor;
 
   const BeforeYouGoWeatherBanner({
@@ -18,6 +20,8 @@ class BeforeYouGoWeatherBanner extends StatelessWidget {
     required this.provider,
     this.compact = false,
     this.borderless = false,
+    this.barePills = false,
+    this.transparentSurface = false,
     this.stripTintColor,
   });
 
@@ -44,23 +48,96 @@ class BeforeYouGoWeatherBanner extends StatelessWidget {
     final isDark = AppColors.isDark(context);
     final effectiveStripTint = stripTintColor ?? tint;
 
-    return Container(
-      width: double.infinity,
-      padding: EdgeInsets.all(compact ? 10 : 12),
-      decoration: borderless
-          ? BoxDecoration(
-              color: effectiveStripTint.withValues(alpha: isDark ? 0.10 : 0.08),
-              borderRadius: BorderRadius.circular(14),
-            )
-          : BoxDecoration(
-              color: AppColors.recessedSurface(context),
-              borderRadius: BorderRadius.circular(12),
-              border: Border.all(
-                color: suggestions.isNotEmpty
-                    ? tint.withValues(alpha: 0.36)
-                    : AppColors.border(context),
+    if (barePills) {
+      return Wrap(
+        spacing: 8,
+        runSpacing: 6,
+        crossAxisAlignment: WrapCrossAlignment.center,
+        children: [
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+            decoration: BoxDecoration(
+              color: isDark
+                  ? effectiveStripTint.withValues(alpha: 0.18)
+                  : Colors.white.withValues(alpha: 0.82),
+              borderRadius: BorderRadius.circular(999),
+            ),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(visual.icon, size: 14, color: tint),
+                const SizedBox(width: 6),
+                Flexible(
+                  child: Text(
+                    _advisorySummary(l10n, weather),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w600,
+                      color: AppColors.tintedHeroSecondaryPillFg(context),
+                      fontFeatures: const [FontFeature.tabularFigures()],
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+          ...suggestions.map(
+            (suggestion) => InkWell(
+              onTap: () =>
+                  _handleAddSingle(context, preset, suggestion, langCode, l10n),
+              borderRadius: BorderRadius.circular(999),
+              child: Container(
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                decoration: BoxDecoration(
+                  color: isDark
+                      ? tint.withValues(alpha: 0.20)
+                      : Colors.white.withValues(alpha: 0.82),
+                  borderRadius: BorderRadius.circular(999),
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(Icons.add_rounded, size: 13, color: tint),
+                    const SizedBox(width: 4),
+                    Text(
+                      suggestion.localizedLabel(langCode),
+                      style: TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w600,
+                        color: AppColors.tintedHeroSecondaryPillFg(context),
+                      ),
+                    ),
+                  ],
+                ),
               ),
             ),
+          ),
+        ],
+      );
+    }
+
+    return Container(
+      width: double.infinity,
+      padding: EdgeInsets.all(transparentSurface ? 0 : (compact ? 10 : 12)),
+      decoration: transparentSurface
+          ? null
+          : (borderless
+              ? BoxDecoration(
+                  color: effectiveStripTint.withValues(alpha: isDark ? 0.10 : 0.08),
+                  borderRadius: BorderRadius.circular(14),
+                )
+              : BoxDecoration(
+                  color: AppColors.recessedSurface(context),
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(
+                    color: suggestions.isNotEmpty
+                        ? tint.withValues(alpha: 0.36)
+                        : AppColors.border(context),
+                  ),
+                )),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -80,16 +157,17 @@ class BeforeYouGoWeatherBanner extends StatelessWidget {
                   compact
                       ? _advisorySummary(l10n, weather)
                       : '${weather.temperatureCelsius.round()}°C • ${weather.condition} (${weather.rainChancePercent}% ${l10n.tr('rain')})',
-                  maxLines: 1,
+                  maxLines: compact ? 1 : 2,
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(
                     fontSize: 12,
                     fontWeight: FontWeight.w700,
                     color: AppColors.textPrimary(context),
+                    fontFeatures: const [FontFeature.tabularFigures()],
                   ),
                 ),
               ),
-              if (suggestions.length >= 2)
+              if (compact && suggestions.length >= 2)
                 Padding(
                   padding: const EdgeInsets.only(left: 6),
                   child: InkWell(
@@ -115,16 +193,47 @@ class BeforeYouGoWeatherBanner extends StatelessWidget {
                     ),
                   ),
                 ),
-              if (!compact) ...[
-                const SizedBox(width: 6),
+            ],
+          ),
+          if (!compact) ...[
+            const SizedBox(height: 6),
+            Wrap(
+              spacing: 6,
+              runSpacing: 6,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: [
+                if (suggestions.length >= 2)
+                  InkWell(
+                    onTap: () => _handleAddAll(context, preset, suggestions, langCode, l10n),
+                    borderRadius: BorderRadius.circular(999),
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 9,
+                        vertical: 4,
+                      ),
+                      decoration: BoxDecoration(
+                        color: tint.withValues(alpha: 0.16),
+                        borderRadius: BorderRadius.circular(999),
+                      ),
+                      child: Text(
+                        l10n.tr('add_all', {'suggestions_length': suggestions.length}),
+                        style: TextStyle(
+                          fontSize: 11,
+                          fontWeight: FontWeight.w700,
+                          color: tint,
+                        ),
+                      ),
+                    ),
+                  ),
                 _ScenarioPickerPill(
                   provider: provider,
                   langCode: langCode,
                   tint: tint,
+                  borderless: borderless || transparentSurface,
                 ),
               ],
-            ],
-          ),
+            ),
+          ],
           if (suggestions.isNotEmpty) ...[
             if (!compact) ...[
               const SizedBox(height: 6),
@@ -204,19 +313,19 @@ class BeforeYouGoWeatherBanner extends StatelessWidget {
             const SizedBox(height: 6),
             Row(
               children: [
-                const Icon(
+                Icon(
                   Icons.verified_outlined,
                   size: 14,
-                  color: AppColors.success,
+                  color: AppColors.sageAdaptive(context),
                 ),
                 const SizedBox(width: 6),
                 Expanded(
                   child: Text(
                     l10n.tr('already_covers_today_s_weather_gear', {'preset_name': preset.name}),
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontSize: 11,
                       fontWeight: FontWeight.w600,
-                      color: AppColors.success,
+                      color: AppColors.sageAdaptive(context),
                     ),
                   ),
                 ),
@@ -361,11 +470,10 @@ class _SuggestionActionChip extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final label = suggestion.localizedLabel(langCode);
-    final isDark = AppColors.isDark(context);
     return Container(
       decoration: borderless
           ? BoxDecoration(
-              color: tint.withValues(alpha: isDark ? 0.18 : 0.12),
+              color: AppColors.tintedHeroSecondaryPillBg(context, tint),
               borderRadius: BorderRadius.circular(999),
             )
           : BoxDecoration(
@@ -376,25 +484,31 @@ class _SuggestionActionChip extends StatelessWidget {
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          InkWell(
-            onTap: onAdd,
-            borderRadius: const BorderRadius.horizontal(left: Radius.circular(20)),
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(9, 5, 6, 5),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Icon(suggestion.icon, size: 13, color: tint),
-                  const SizedBox(width: 4),
-                  Text(
-                    '+ $label',
-                    style: TextStyle(
-                      fontSize: 11,
-                      fontWeight: FontWeight.w700,
-                      color: AppColors.textPrimary(context),
+          Flexible(
+            child: InkWell(
+              onTap: onAdd,
+              borderRadius: const BorderRadius.horizontal(left: Radius.circular(20)),
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(9, 5, 6, 5),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(suggestion.icon, size: 13, color: tint),
+                    const SizedBox(width: 4),
+                    Flexible(
+                      child: Text(
+                        '+ $label',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontSize: 11,
+                          fontWeight: FontWeight.w700,
+                          color: AppColors.textPrimary(context),
+                        ),
+                      ),
                     ),
-                  ),
-                ],
+                  ],
+                ),
               ),
             ),
           ),
@@ -420,11 +534,13 @@ class _ScenarioPickerPill extends StatelessWidget {
   final BeforeYouGoProvider provider;
   final String langCode;
   final Color tint;
+  final bool borderless;
 
   const _ScenarioPickerPill({
     required this.provider,
     required this.langCode,
     required this.tint,
+    this.borderless = false,
   });
 
   @override
@@ -462,28 +578,37 @@ class _ScenarioPickerPill extends StatelessWidget {
           )
           .toList(),
       child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-        decoration: BoxDecoration(
-          color: AppColors.cardSurface(context),
-          borderRadius: BorderRadius.circular(10),
-          border: Border.all(color: AppColors.border(context)),
-        ),
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+        decoration: borderless
+            ? BoxDecoration(
+                color: AppColors.tintedHeroSecondaryPillBg(context, tint),
+                borderRadius: BorderRadius.circular(999),
+              )
+            : BoxDecoration(
+                color: AppColors.cardSurface(context),
+                borderRadius: BorderRadius.circular(10),
+                border: Border.all(color: AppColors.border(context)),
+              ),
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
             Text(
               current.localizedLabel(langCode),
               style: TextStyle(
-                fontSize: 10,
+                fontSize: 10.5,
                 fontWeight: FontWeight.w700,
-                color: AppColors.textSecondary(context),
+                color: borderless
+                    ? AppColors.tintedHeroSecondaryPillFg(context)
+                    : AppColors.textSecondary(context),
               ),
             ),
             const SizedBox(width: 2),
             Icon(
               Icons.arrow_drop_down_rounded,
               size: 15,
-              color: AppColors.textSecondary(context),
+              color: borderless
+                  ? AppColors.tintedHeroSecondaryPillFg(context)
+                  : AppColors.textSecondary(context),
             ),
           ],
         ),

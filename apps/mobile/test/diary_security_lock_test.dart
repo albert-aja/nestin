@@ -525,7 +525,7 @@ void main() {
         );
         await tester.pumpAndSettle();
 
-        await tester.tap(find.byType(FloatingActionButton));
+        await tester.tap(find.byKey(const Key('diary_header_add_btn')));
         await tester.pumpAndSettle();
 
         await tester.enterText(

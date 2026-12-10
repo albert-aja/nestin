@@ -3,7 +3,10 @@ import 'package:flutter/services.dart';
 import 'app_colors.dart';
 
 class AppTheme {
+  static const String primaryFontFamily = 'PlusJakartaSans';
+
   static const List<String> fontFallbacks = [
+    'PlusJakartaSans',
     'Plus Jakarta Sans',
     'DM Sans',
     'Roboto',
@@ -12,13 +15,15 @@ class AppTheme {
   static TextTheme _buildTextTheme(Color primary, Color secondary, Color muted) {
     return TextTheme(
       headlineMedium: TextStyle(
-        fontSize: 22,
-        fontWeight: FontWeight.w600,
+        fontFamily: primaryFontFamily,
+        fontSize: 24,
+        fontWeight: FontWeight.w700,
         letterSpacing: -0.4,
         color: primary,
         fontFamilyFallback: fontFallbacks,
       ),
       titleLarge: TextStyle(
+        fontFamily: primaryFontFamily,
         fontSize: 17.5,
         fontWeight: FontWeight.w600,
         letterSpacing: -0.25,
@@ -26,48 +31,56 @@ class AppTheme {
         fontFamilyFallback: fontFallbacks,
       ),
       titleMedium: TextStyle(
+        fontFamily: primaryFontFamily,
         fontSize: 14,
         fontWeight: FontWeight.w500,
         color: primary,
         fontFamilyFallback: fontFallbacks,
       ),
       titleSmall: TextStyle(
+        fontFamily: primaryFontFamily,
         fontSize: 13,
         fontWeight: FontWeight.w500,
         color: primary,
         fontFamilyFallback: fontFallbacks,
       ),
       bodyLarge: TextStyle(
+        fontFamily: primaryFontFamily,
         fontSize: 14,
         fontWeight: FontWeight.w400,
         color: primary,
         fontFamilyFallback: fontFallbacks,
       ),
       bodyMedium: TextStyle(
+        fontFamily: primaryFontFamily,
         fontSize: 13,
         fontWeight: FontWeight.w400,
         color: secondary,
         fontFamilyFallback: fontFallbacks,
       ),
       bodySmall: TextStyle(
+        fontFamily: primaryFontFamily,
         fontSize: 11.5,
         fontWeight: FontWeight.w400,
         color: muted,
         fontFamilyFallback: fontFallbacks,
       ),
       labelLarge: TextStyle(
+        fontFamily: primaryFontFamily,
         fontSize: 13,
         fontWeight: FontWeight.w500,
         color: primary,
         fontFamilyFallback: fontFallbacks,
       ),
       labelMedium: TextStyle(
+        fontFamily: primaryFontFamily,
         fontSize: 11.5,
         fontWeight: FontWeight.w500,
         color: secondary,
         fontFamilyFallback: fontFallbacks,
       ),
       labelSmall: TextStyle(
+        fontFamily: primaryFontFamily,
         fontSize: 11,
         fontWeight: FontWeight.w400,
         color: muted,
@@ -80,6 +93,7 @@ class AppTheme {
     return ThemeData(
       useMaterial3: true,
       brightness: Brightness.dark,
+      fontFamily: primaryFontFamily,
       scaffoldBackgroundColor: AppColors.darkBg,
       canvasColor: AppColors.darkCard,
       dividerColor: AppColors.darkHairline,
@@ -142,6 +156,7 @@ class AppTheme {
         systemOverlayStyle: SystemUiOverlayStyle.light,
         iconTheme: IconThemeData(color: AppColors.darkTextPrimary, size: 21),
         titleTextStyle: TextStyle(
+          fontFamily: primaryFontFamily,
           fontSize: 17.5,
           fontWeight: FontWeight.w600,
           color: AppColors.darkTextPrimary,
@@ -153,7 +168,7 @@ class AppTheme {
         color: AppColors.darkCard,
         elevation: 0,
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(20),
+          borderRadius: BorderRadius.circular(22),
         ),
         margin: EdgeInsets.zero,
       ),
@@ -163,6 +178,7 @@ class AppTheme {
         elevation: 0,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
         titleTextStyle: TextStyle(
+          fontFamily: primaryFontFamily,
           fontSize: 18,
           fontWeight: FontWeight.w600,
           letterSpacing: -0.25,
@@ -170,6 +186,7 @@ class AppTheme {
           fontFamilyFallback: fontFallbacks,
         ),
         contentTextStyle: TextStyle(
+          fontFamily: primaryFontFamily,
           fontSize: 14,
           fontWeight: FontWeight.w400,
           color: AppColors.darkTextSecondary,
@@ -222,6 +239,7 @@ class AppTheme {
     return ThemeData(
       useMaterial3: true,
       brightness: Brightness.light,
+      fontFamily: primaryFontFamily,
       scaffoldBackgroundColor: AppColors.lightBg,
       canvasColor: AppColors.lightCard,
       dividerColor: AppColors.lightHairline,
@@ -284,6 +302,7 @@ class AppTheme {
         systemOverlayStyle: SystemUiOverlayStyle.dark,
         iconTheme: IconThemeData(color: AppColors.lightTextPrimary, size: 21),
         titleTextStyle: TextStyle(
+          fontFamily: primaryFontFamily,
           fontSize: 17.5,
           fontWeight: FontWeight.w600,
           color: AppColors.lightTextPrimary,
@@ -295,7 +314,7 @@ class AppTheme {
         color: AppColors.lightCard,
         elevation: 0,
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(20),
+          borderRadius: BorderRadius.circular(22),
         ),
         margin: EdgeInsets.zero,
       ),
@@ -305,6 +324,7 @@ class AppTheme {
         elevation: 0,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
         titleTextStyle: TextStyle(
+          fontFamily: primaryFontFamily,
           fontSize: 18,
           fontWeight: FontWeight.w600,
           letterSpacing: -0.25,
@@ -312,6 +332,7 @@ class AppTheme {
           fontFamilyFallback: fontFallbacks,
         ),
         contentTextStyle: TextStyle(
+          fontFamily: primaryFontFamily,
           fontSize: 14,
           fontWeight: FontWeight.w400,
           color: AppColors.lightTextSecondary,

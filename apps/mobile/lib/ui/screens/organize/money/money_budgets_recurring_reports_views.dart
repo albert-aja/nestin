@@ -10,7 +10,30 @@ import '../../../../domain/money/money_amount.dart';
 import '../../../../domain/money/money_reports.dart';
 import '../../../../providers/money_provider.dart';
 import '../../../widgets/money/money_editor_dialogs.dart';
+import '../../nest/bird_house_shared.dart';
 import 'money_transactions_accounts_views.dart';
+
+Color _earthySliceColor(BuildContext context, int index) {
+  final isDark = AppColors.isDark(context);
+  final palette = isDark
+      ? const [
+          AppColors.twillLight,
+          AppColors.rooLight,
+          AppColors.semanticSageLight,
+          AppColors.scoutLight,
+          AppColors.serenLight,
+          AppColors.echoLight,
+        ]
+      : const [
+          AppColors.twill,
+          AppColors.roo,
+          AppColors.semanticSage,
+          AppColors.scout,
+          AppColors.seren,
+          AppColors.echo,
+        ];
+  return palette[index % palette.length];
+}
 
 // ---------------------------------------------------------------------------
 // Budgets View
@@ -155,21 +178,21 @@ class _BudgetCard extends StatelessWidget {
     String statusText;
     switch (summary.status) {
       case BudgetHealthStatus.exceeded:
-        statusColor = AppColors.error;
+        statusColor = AppColors.rooAdaptive(context);
         statusText = l10n.tr('over_budget_2', {'summary_utilizationPercent': summary.utilizationPercent});
         break;
       case BudgetHealthStatus.nearLimit:
-        statusColor = AppColors.warning;
+        statusColor = AppColors.twillAdaptive(context);
         statusText = l10n.tr('approaching_limit', {'summary_utilizationPercent': summary.utilizationPercent});
         break;
       case BudgetHealthStatus.healthy:
-        statusColor = AppColors.success;
+        statusColor = AppColors.sageAdaptive(context);
         statusText = l10n.tr('used', {'summary_utilizationPercent': summary.utilizationPercent});
         break;
     }
 
-    return Card(
-      color: AppColors.cardSurface(context),
+    return Container(
+      decoration: sanctuarySurfaceDecoration(context, radius: 20),
       margin: const EdgeInsets.only(bottom: 10),
       child: Padding(
         padding: const EdgeInsets.all(14),
@@ -234,10 +257,10 @@ class _BudgetCard extends StatelessWidget {
             ),
             const SizedBox(height: 10),
             ClipRRect(
-              borderRadius: BorderRadius.circular(6),
+              borderRadius: BorderRadius.circular(999),
               child: LinearProgressIndicator(
                 value: ratio,
-                minHeight: 8,
+                minHeight: 7,
                 backgroundColor: AppColors.trackSurface(context),
                 valueColor: AlwaysStoppedAnimation<Color>(statusColor),
               ),
@@ -647,7 +670,7 @@ class _MoneyReportsViewState extends State<MoneyReportsView> {
               label: l10n.tr('money_income'),
               valueText: provider.formatAmount(summary.totalIncomeMinor),
               ratio: MoneyAmount.barRatio(summary.totalIncomeMinor, maxCompare),
-              color: MoneyTransactionType.income.color,
+              color: AppColors.sageAdaptive(context),
             ),
             const SizedBox(height: 10),
             _ComparisonBarRow(
@@ -655,9 +678,9 @@ class _MoneyReportsViewState extends State<MoneyReportsView> {
               valueText: provider.formatAmount(summary.totalExpenseMinor),
               ratio:
                   MoneyAmount.barRatio(summary.totalExpenseMinor, maxCompare),
-              color: MoneyTransactionType.expense.color,
+              color: AppColors.rooAdaptive(context),
             ),
-            const Divider(height: 22),
+            Divider(height: 22, thickness: 0.5, color: AppColors.hairline(context)),
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
@@ -677,10 +700,11 @@ class _MoneyReportsViewState extends State<MoneyReportsView> {
                   ),
                   style: TextStyle(
                     fontSize: 15,
-                    fontWeight: FontWeight.w900,
+                    fontWeight: FontWeight.w800,
+                    fontFeatures: const [FontFeature.tabularFigures()],
                     color: summary.netCashFlowMinor >= 0
-                        ? AppColors.success
-                        : AppColors.error,
+                        ? AppColors.sageAdaptive(context)
+                        : AppColors.rooAdaptive(context),
                   ),
                 ),
               ],
@@ -797,16 +821,16 @@ class _MoneyReportsViewState extends State<MoneyReportsView> {
               label: l10n.tr('money_income'),
               valueText: provider.formatAmount(annual.totalIncomeMinor),
               ratio: MoneyAmount.barRatio(annual.totalIncomeMinor, maxCompare),
-              color: MoneyTransactionType.income.color,
+              color: AppColors.sageAdaptive(context),
             ),
             const SizedBox(height: 10),
             _ComparisonBarRow(
               label: l10n.tr('expenses'),
               valueText: provider.formatAmount(annual.totalExpenseMinor),
               ratio: MoneyAmount.barRatio(annual.totalExpenseMinor, maxCompare),
-              color: MoneyTransactionType.expense.color,
+              color: AppColors.rooAdaptive(context),
             ),
-            const Divider(height: 22),
+            Divider(height: 22, thickness: 0.5, color: AppColors.hairline(context)),
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
@@ -826,10 +850,11 @@ class _MoneyReportsViewState extends State<MoneyReportsView> {
                   ),
                   style: TextStyle(
                     fontSize: 15,
-                    fontWeight: FontWeight.w900,
+                    fontWeight: FontWeight.w800,
+                    fontFeatures: const [FontFeature.tabularFigures()],
                     color: annual.netCashFlowMinor >= 0
-                        ? AppColors.success
-                        : AppColors.error,
+                        ? AppColors.sageAdaptive(context)
+                        : AppColors.rooAdaptive(context),
                   ),
                 ),
               ],
@@ -940,15 +965,17 @@ class _ReportScopeToggleBar extends StatelessWidget {
               ChoiceChip(
                 key: const ValueKey('money_report_toggle_monthly'),
                 selected: !isAnnualMode,
-                selectedColor: kTwillAmber,
-                backgroundColor: AppColors.cardSurface(context),
+                selectedColor: AppColors.twillAdaptive(context),
+                backgroundColor: AppColors.recessedSurface(context),
+                side: BorderSide.none,
+                showCheckmark: false,
                 label: Text(
                   l10n.tr('money_report_scope_monthly'),
                   style: TextStyle(
                     fontSize: 12,
                     fontWeight: FontWeight.w700,
                     color: !isAnnualMode
-                        ? Colors.black
+                        ? Colors.white
                         : AppColors.textPrimary(context),
                   ),
                 ),
@@ -957,15 +984,17 @@ class _ReportScopeToggleBar extends StatelessWidget {
               ChoiceChip(
                 key: const ValueKey('money_report_toggle_annual'),
                 selected: isAnnualMode,
-                selectedColor: kTwillAmber,
-                backgroundColor: AppColors.cardSurface(context),
+                selectedColor: AppColors.twillAdaptive(context),
+                backgroundColor: AppColors.recessedSurface(context),
+                side: BorderSide.none,
+                showCheckmark: false,
                 label: Text(
                   l10n.tr('money_report_scope_annual'),
                   style: TextStyle(
                     fontSize: 12,
                     fontWeight: FontWeight.w700,
                     color: isAnnualMode
-                        ? Colors.black
+                        ? Colors.white
                         : AppColors.textPrimary(context),
                   ),
                 ),
@@ -996,14 +1025,19 @@ class _SectionCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: AppColors.cardSurface(context),
-        borderRadius: BorderRadius.circular(18),
-        border: Border.all(color: AppColors.border(context)),
-      ),
-      child: child,
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Padding(
+          padding: const EdgeInsets.symmetric(vertical: 10),
+          child: child,
+        ),
+        Divider(
+          height: 0.5,
+          thickness: 0.5,
+          color: AppColors.hairline(context),
+        ),
+      ],
     );
   }
 }
@@ -1014,14 +1048,14 @@ class _EmptyReportsCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Card(
-      color: AppColors.cardSurface(context),
+    return Container(
+      decoration: sanctuarySurfaceDecoration(context, radius: 20),
       child: Padding(
         padding: const EdgeInsets.all(20),
         child: Text(
           message,
           style: TextStyle(
-            fontSize: 12,
+            fontSize: 12.5,
             color: AppColors.textSecondary(context),
           ),
         ),
@@ -1087,8 +1121,11 @@ class _CategoryPieBreakdownCard extends StatelessWidget {
               ),
             ),
             const SizedBox(height: 14),
-            ...breakdown.map(
-              (row) => InkWell(
+            ...breakdown.asMap().entries.map(
+              (entry) {
+                final row = entry.value;
+                final sliceColor = _earthySliceColor(context, entry.key);
+                return InkWell(
                 key: ValueKey('money_pie_row_${row.category.id}'),
                 borderRadius: BorderRadius.circular(10),
                 onTap: () => onTapCategory(row.category.id),
@@ -1103,7 +1140,7 @@ class _CategoryPieBreakdownCard extends StatelessWidget {
                       Row(
                         children: [
                           Icon(row.category.icon,
-                              size: 15, color: row.category.color),
+                              size: 15, color: sliceColor),
                           const SizedBox(width: 6),
                           Expanded(
                             child: Text(
@@ -1118,6 +1155,7 @@ class _CategoryPieBreakdownCard extends StatelessWidget {
                             style: const TextStyle(
                               fontSize: 12,
                               fontWeight: FontWeight.w700,
+                              fontFeatures: [FontFeature.tabularFigures()],
                             ),
                           ),
                           const SizedBox(width: 4),
@@ -1130,22 +1168,22 @@ class _CategoryPieBreakdownCard extends StatelessWidget {
                       ),
                       const SizedBox(height: 4),
                       ClipRRect(
-                        borderRadius: BorderRadius.circular(4),
+                        borderRadius: BorderRadius.circular(999),
                         child: LinearProgressIndicator(
                           value: MoneyAmount.barRatio(
                             row.spentMinor,
                             totalExpenseMinor,
                           ),
-                          minHeight: 6,
+                          minHeight: 7,
                           backgroundColor: AppColors.trackSurface(context),
-                          valueColor: AlwaysStoppedAnimation<Color>(
-                              row.category.color),
+                          valueColor: AlwaysStoppedAnimation<Color>(sliceColor),
                         ),
                       ),
                     ],
                   ),
                 ),
-              ),
+              );
+              },
             ),
           ],
         ],
@@ -1223,6 +1261,10 @@ class _InteractiveCategoryPieChart extends StatelessWidget {
                 breakdown: breakdown,
                 totalExpenseMinor: totalExpenseMinor,
                 dividerColor: AppColors.cardSurface(context),
+                colors: [
+                  for (var i = 0; i < breakdown.length; i++)
+                    _earthySliceColor(context, i),
+                ],
               ),
             ),
             Padding(
@@ -1263,11 +1305,13 @@ class _CategoryPiePainter extends CustomPainter {
   final List<CategorySpendingBreakdown> breakdown;
   final int totalExpenseMinor;
   final Color dividerColor;
+  final List<Color> colors;
 
   _CategoryPiePainter({
     required this.breakdown,
     required this.totalExpenseMinor,
     required this.dividerColor,
+    required this.colors,
   });
 
   @override
@@ -1284,12 +1328,13 @@ class _CategoryPiePainter extends CustomPainter {
     final gapRadians = breakdown.length > 1 ? 0.025 : 0.0;
     var startAngle = -math.pi / 2;
 
-    for (final row in breakdown) {
+    for (var i = 0; i < breakdown.length; i++) {
+      final row = breakdown[i];
       final rawSweep = (row.spentMinor / totalExpenseMinor) * math.pi * 2;
       final drawSweep = math.max(0.01, rawSweep - gapRadians);
 
       final paint = Paint()
-        ..color = row.category.color
+        ..color = i < colors.length ? colors[i] : row.category.color
         ..style = PaintingStyle.stroke
         ..strokeWidth = ringThickness
         ..strokeCap = StrokeCap.butt;
@@ -1390,13 +1435,13 @@ class _CashFlowHistoryCard extends StatelessWidget {
                         children: [
                           _MiniBar(
                             ratio: incRatio,
-                            color: MoneyTransactionType.income.color,
+                            color: AppColors.sageAdaptive(context),
                             width: barWidth,
                           ),
                           SizedBox(width: barGap),
                           _MiniBar(
                             ratio: expRatio,
-                            color: MoneyTransactionType.expense.color,
+                            color: AppColors.rooAdaptive(context),
                             width: barWidth,
                           ),
                         ],
@@ -1664,14 +1709,20 @@ class _ComparisonBarRow extends StatelessWidget {
                   style: const TextStyle(
                       fontSize: 12, fontWeight: FontWeight.w700)),
             ),
-            Text(valueText,
-                style: TextStyle(
-                    fontSize: 12, fontWeight: FontWeight.w800, color: color)),
+            Text(
+              valueText,
+              style: TextStyle(
+                fontSize: 12,
+                fontWeight: FontWeight.w800,
+                fontFeatures: const [FontFeature.tabularFigures()],
+                color: color,
+              ),
+            ),
           ],
         ),
-        const SizedBox(height: 4),
+        const SizedBox(height: 5),
         ClipRRect(
-          borderRadius: BorderRadius.circular(5),
+          borderRadius: BorderRadius.circular(999),
           child: LinearProgressIndicator(
             value: ratio,
             minHeight: 8,
@@ -1702,7 +1753,7 @@ class _MiniBar extends StatelessWidget {
       height: h,
       decoration: BoxDecoration(
         color: color,
-        borderRadius: BorderRadius.circular(3),
+        borderRadius: BorderRadius.circular(999),
       ),
     );
   }
@@ -1718,10 +1769,7 @@ class _PeriodMonthBar extends StatelessWidget {
         .formatDate(provider.selectedPeriodMonth, 'MMMM yyyy');
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-      decoration: BoxDecoration(
-        color: AppColors.cardSurface(context),
-        borderRadius: BorderRadius.circular(14),
-      ),
+      decoration: sanctuarySurfaceDecoration(context, radius: 14),
       child: Row(
         children: [
           IconButton(
@@ -1758,10 +1806,7 @@ class _PeriodYearBar extends StatelessWidget {
   Widget build(BuildContext context) {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-      decoration: BoxDecoration(
-        color: AppColors.cardSurface(context),
-        borderRadius: BorderRadius.circular(14),
-      ),
+      decoration: sanctuarySurfaceDecoration(context, radius: 14),
       child: Row(
         children: [
           IconButton(
@@ -1774,7 +1819,10 @@ class _PeriodYearBar extends StatelessWidget {
               child: Text(
                 '$year',
                 style: const TextStyle(
-                    fontWeight: FontWeight.w800, fontSize: 14),
+                  fontWeight: FontWeight.w800,
+                  fontSize: 14,
+                  fontFeatures: [FontFeature.tabularFigures()],
+                ),
               ),
             ),
           ),

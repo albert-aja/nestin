@@ -6,6 +6,7 @@ import 'package:provider/provider.dart';
 
 import '../../core/l10n/app_localizations.dart';
 import '../../core/theme/app_colors.dart';
+import '../../data/models/before_you_go.dart';
 import '../../data/models/medication_snooze.dart';
 import '../../data/services/notification_service.dart';
 import '../../data/services/widget_sync_service.dart';
@@ -18,9 +19,7 @@ import '../../providers/medication_provider.dart';
 import '../../providers/reading_provider.dart';
 import '../../providers/seren_relaxation_provider.dart';
 import '../../providers/settings_provider.dart';
-import '../widgets/before_you_go_sheet.dart';
 import '../widgets/fade_through_indexed_stack.dart';
-import '../widgets/location_reminders_sheet.dart';
 import '../widgets/quick_capture_sheet.dart';
 import '../widgets/reading_tracker_sheet.dart';
 import '../widgets/seren/mindful_app_pause_dialog.dart';
@@ -31,6 +30,9 @@ import 'seren/seren_medication_screen.dart';
 import 'seren/seren_sleep_screen.dart';
 import 'alarms/alarms_list_screen.dart';
 import 'automation/automation_hub_screen.dart';
+import 'scout/before_you_go_screen.dart';
+import 'scout/departure_check_in_screen.dart';
+import 'scout/location_reminders_screen.dart';
 import 'discipline/digital_discipline_screen.dart';
 import 'explore/bucket_list_screen.dart';
 import 'home/home_dashboard_screen.dart';
@@ -124,16 +126,25 @@ class _MainNavigationScreenState extends State<MainNavigationScreen>
             );
           } else if (payload == 'location_reminders') {
             _selectDockTab(1);
-            LocationRemindersSheet.show(context);
+            LocationRemindersScreen.push(context);
           } else if (payload == BeforeYouGoProvider.payloadPrefix ||
               payload.startsWith('${BeforeYouGoProvider.payloadPrefix}|')) {
             final parsed = BeforeYouGoProvider.parsePayload(payload);
             _selectDockTab(1);
-            BeforeYouGoSheet.show(
-              context,
-              initialPresetId: parsed?.presetId,
-              initialEventId: parsed?.eventId,
-            );
+            final byg = tryReadProvider<BeforeYouGoProvider>(context);
+            final ev = (parsed != null && parsed.eventId.isNotEmpty)
+                ? byg?.findEventById(parsed.eventId)
+                : null;
+            if (ev != null &&
+                ev.headsUpStyle == DepartureHeadsUpStyle.fullScreenCheckIn) {
+              DepartureCheckInScreen.open(context, event: ev);
+            } else {
+              BeforeYouGoScreen.push(
+                context,
+                initialPresetId: parsed?.presetId,
+                initialEventId: parsed?.eventId,
+              );
+            }
           } else if (payload.startsWith(MedicationSnooze.payloadPrefix)) {
             _selectDockTab(1);
             Navigator.of(context).push(
@@ -178,8 +189,12 @@ class _MainNavigationScreenState extends State<MainNavigationScreen>
             .reloadFromStorage();
       } catch (_) {}
       try {
-        Provider.of<BeforeYouGoProvider>(context, listen: false)
-            .reloadFromStorage();
+        final byg = Provider.of<BeforeYouGoProvider>(context, listen: false);
+        byg.reloadFromStorage().then((_) {
+          if (mounted) {
+            byg.checkForegroundFullScreenDepartures();
+          }
+        });
       } catch (_) {}
       try {
         Provider.of<HydrationProvider>(context, listen: false)
@@ -418,10 +433,10 @@ class _MainNavigationScreenState extends State<MainNavigationScreen>
       );
     } else if (uri.host == 'location_reminders') {
       _selectDockTab(1);
-      LocationRemindersSheet.show(context);
+      LocationRemindersScreen.push(context);
     } else if (uri.host == 'before_you_go') {
       _selectDockTab(1);
-      BeforeYouGoSheet.show(
+      BeforeYouGoScreen.push(
         context,
         initialPresetId: uri.queryParameters['presetId'],
         initialEventId: uri.queryParameters['eventId'],
@@ -594,7 +609,10 @@ class _ThreeSlotBottomDock extends StatelessWidget {
   Widget build(BuildContext context) {
     final l10n = context.l10n;
     final isDark = AppColors.isDark(context);
-    final selectedColor = AppColors.primaryAdaptive(context);
+    final selectedColor = isDark
+        ? AppColors.darkTextPrimary
+        : AppColors.lightTextPrimary;
+    final quickCaptureColor = AppColors.rooAdaptive(context);
     final unselectedColor = AppColors.textSecondary(context);
     final pillRadius = BorderRadius.circular(30);
 
@@ -698,7 +716,7 @@ class _ThreeSlotBottomDock extends StatelessWidget {
                   ),
                 ),
               ),
-              // Center Slot: Raised Nestin Leaf Green (+) Quick Capture Button
+              // Center Slot: Raised Muted Terracotta (+) Quick Capture Button
               Positioned(
                 top: 0,
                 child: Tooltip(
@@ -715,13 +733,13 @@ class _ThreeSlotBottomDock extends StatelessWidget {
                         height: 56,
                         decoration: BoxDecoration(
                           shape: BoxShape.circle,
-                          color: selectedColor,
+                          color: quickCaptureColor,
                           boxShadow: [
                             BoxShadow(
-                              color: Colors.black
-                                  .withValues(alpha: isDark ? 0.32 : 0.14),
-                              blurRadius: 12,
-                              offset: const Offset(0, 4),
+                              color: quickCaptureColor
+                                  .withValues(alpha: isDark ? 0.34 : 0.28),
+                              blurRadius: 14,
+                              offset: const Offset(0, 5),
                             ),
                           ],
                         ),
@@ -794,7 +812,7 @@ class _DockTabItem extends StatelessWidget {
                   decoration: BoxDecoration(
                     shape: BoxShape.circle,
                     color: isSelected
-                        ? selectedColor.withValues(alpha: isDark ? 0.20 : 0.14)
+                        ? selectedColor.withValues(alpha: isDark ? 0.12 : 0.08)
                         : Colors.transparent,
                   ),
                   child: Icon(

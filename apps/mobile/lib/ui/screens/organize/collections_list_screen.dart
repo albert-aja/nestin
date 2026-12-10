@@ -6,10 +6,14 @@ import '../../../core/theme/app_colors.dart';
 import '../../../data/models/collection_item.dart';
 import '../../../providers/collection_provider.dart';
 import '../../widgets/mascot_milestone_stamp_overlay.dart';
+import '../../widgets/sanctuary_primitives.dart';
 import '../explore/bucket_list_screen.dart';
+import '../nest/bird_house_shared.dart';
 
 class CollectionsListScreen extends StatefulWidget {
-  const CollectionsListScreen({super.key});
+  final bool standalone;
+
+  const CollectionsListScreen({super.key, this.standalone = false});
 
   @override
   State<CollectionsListScreen> createState() => _CollectionsListScreenState();
@@ -20,11 +24,12 @@ class _CollectionsListScreenState extends State<CollectionsListScreen> {
 
   void _showAddCollectionDialog(BuildContext context) {
     final l10n = context.l10n;
+    final twillAccent = AppColors.twillAdaptive(context);
     final titleController = TextEditingController();
     final descController = TextEditingController();
     var isReusable = false;
     var selectedIcon = Icons.list_rounded;
-    var selectedColor = 0xFF3A86FF;
+    var selectedColor = 0xFFC48A3A;
     String? selectedTemplateKey;
 
     showModalBottomSheet(
@@ -80,7 +85,19 @@ class _CollectionsListScreenState extends State<CollectionsListScreen> {
                     children: [
                       ChoiceChip(
                         selected: selectedTemplateKey == null,
-                        label: Text(l10n.tr('blank')),
+                        selectedColor: twillAccent,
+                        backgroundColor: AppColors.recessedSurface(ctx),
+                        side: BorderSide.none,
+                        showCheckmark: false,
+                        label: Text(
+                          l10n.tr('blank'),
+                          style: TextStyle(
+                            fontWeight: FontWeight.w600,
+                            color: selectedTemplateKey == null
+                                ? Colors.white
+                                : AppColors.textPrimary(ctx),
+                          ),
+                        ),
                         onSelected: (_) {
                           setSheetState(() => selectedTemplateKey = null);
                         },
@@ -89,12 +106,26 @@ class _CollectionsListScreenState extends State<CollectionsListScreen> {
                         final isSelected = selectedTemplateKey == spec.key;
                         return ChoiceChip(
                           selected: isSelected,
+                          selectedColor: twillAccent,
+                          backgroundColor: AppColors.recessedSurface(ctx),
+                          side: BorderSide.none,
+                          showCheckmark: false,
                           avatar: Icon(
                             spec.icon,
                             size: 15,
-                            color: Color(spec.colorValue),
+                            color: isSelected
+                                ? Colors.white
+                                : twillAccent,
                           ),
-                          label: Text(spec.title),
+                          label: Text(
+                            spec.title,
+                            style: TextStyle(
+                              fontWeight: FontWeight.w600,
+                              color: isSelected
+                                  ? Colors.white
+                                  : AppColors.textPrimary(ctx),
+                            ),
+                          ),
                           onSelected: (_) {
                             setSheetState(() {
                               selectedTemplateKey = spec.key;
@@ -114,7 +145,9 @@ class _CollectionsListScreenState extends State<CollectionsListScreen> {
                   TextField(
                     controller: titleController,
                     autofocus: true,
-                    decoration: InputDecoration(
+                    decoration: sanctuarySoftInputDecoration(
+                      ctx,
+                      focusColor: twillAccent,
                       labelText: l10n.tr('list_title_e_g_bali_weekend'),
                     ),
                   ),
@@ -122,28 +155,44 @@ class _CollectionsListScreenState extends State<CollectionsListScreen> {
                   if (selectedTemplateKey == null) ...[
                     TextField(
                       controller: descController,
-                      decoration: InputDecoration(
+                      decoration: sanctuarySoftInputDecoration(
+                        ctx,
+                        focusColor: twillAccent,
                         labelText: l10n.tr('description_optional'),
                       ),
                     ),
                     const SizedBox(height: 10),
                   ],
-                  SwitchListTile(
-                    contentPadding: EdgeInsets.zero,
-                    value: isReusable,
-                    title: Text(
-                      l10n.tr('reusable_travel_packing_checklist'),
-                      style: const TextStyle(
-                          fontSize: 13, fontWeight: FontWeight.w700),
-                    ),
-                    subtitle: Text(
-                      l10n.tr('shows_1_tap_uncheck_all_reuse'),
-                      style: TextStyle(
-                        fontSize: 11,
-                        color: AppColors.textSecondary(ctx),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              l10n.tr('reusable_travel_packing_checklist'),
+                              style: const TextStyle(
+                                  fontSize: 13, fontWeight: FontWeight.w700),
+                            ),
+                            const SizedBox(height: 2),
+                            Text(
+                              l10n.tr('shows_1_tap_uncheck_all_reuse'),
+                              style: TextStyle(
+                                fontSize: 11,
+                                color: AppColors.textSecondary(ctx),
+                              ),
+                            ),
+                          ],
+                        ),
                       ),
-                    ),
-                    onChanged: (v) => setSheetState(() => isReusable = v),
+                      const SizedBox(width: 8),
+                      sanctuarySwitch(
+                        context: ctx,
+                        activeTrackColor: twillAccent,
+                        value: isReusable,
+                        onChanged: (v) => setSheetState(() => isReusable = v),
+                      ),
+                    ],
                   ),
                   const SizedBox(height: 12),
                   ElevatedButton(
@@ -280,7 +329,9 @@ class _CollectionsListScreenState extends State<CollectionsListScreen> {
               const SizedBox(height: 12),
               TextField(
                 controller: titleCtrl,
-                decoration: InputDecoration(
+                decoration: sanctuarySoftInputDecoration(
+                  ctx,
+                  focusColor: accent,
                   labelText: l10n.tr('trip_list_name'),
                 ),
               ),
@@ -398,19 +449,28 @@ class _CollectionsListScreenState extends State<CollectionsListScreen> {
               TextField(
                 controller: titleCtrl,
                 autofocus: true,
-                decoration: InputDecoration(
+                decoration: sanctuarySoftInputDecoration(
+                  ctx,
+                  focusColor: AppColors.twillAdaptive(ctx),
                   labelText: l10n.tr('new_trip_list_name'),
                 ),
               ),
-              const SizedBox(height: 8),
-              SwitchListTile(
-                contentPadding: EdgeInsets.zero,
-                value: resetChecks,
-                title: Text(
-                  l10n.tr('start_all_items_unchecked'),
-                  style: const TextStyle(fontSize: 13),
-                ),
-                onChanged: (v) => setDialogState(() => resetChecks = v),
+              const SizedBox(height: 10),
+              Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      l10n.tr('start_all_items_unchecked'),
+                      style: const TextStyle(fontSize: 13),
+                    ),
+                  ),
+                  sanctuarySwitch(
+                    context: ctx,
+                    activeTrackColor: AppColors.twillAdaptive(ctx),
+                    value: resetChecks,
+                    onChanged: (v) => setDialogState(() => resetChecks = v),
+                  ),
+                ],
               ),
             ],
           ),
@@ -457,7 +517,9 @@ class _CollectionsListScreenState extends State<CollectionsListScreen> {
         content: TextField(
           controller: textController,
           autofocus: true,
-          decoration: InputDecoration(
+          decoration: sanctuarySoftInputDecoration(
+            ctx,
+            focusColor: AppColors.twillAdaptive(ctx),
             hintText: l10n.tr('item_name'),
           ),
         ),
@@ -502,90 +564,181 @@ class _CollectionsListScreenState extends State<CollectionsListScreen> {
         ? provider.reusableCollections
         : allCollections;
 
-    return Scaffold(
-      body: ListView(
-        padding: const EdgeInsets.fromLTRB(16, 16, 16, 92),
-        children: [
-          _buildPackingTemplatesCard(context, provider),
-          const SizedBox(height: 12),
-          Wrap(
-            spacing: 8,
-            runSpacing: 6,
-            children: [
-              ChoiceChip(
-                selected: !_onlyReusableFilter,
-                label: Text(
-                  l10n.tr('all_lists', {'allCollections_length': allCollections.length}),
-                ),
-                onSelected: (_) => setState(() => _onlyReusableFilter = false),
-              ),
-              ChoiceChip(
-                selected: _onlyReusableFilter,
-                avatar: const Icon(Icons.luggage_rounded, size: 15),
-                label: Text(
-                  l10n.tr('packing_reusable', {'provider_length': provider.reusableCollections.length}),
-                ),
-                onSelected: (_) => setState(() => _onlyReusableFilter = true),
-              ),
-              ActionChip(
-                avatar: const Icon(
-                  Icons.explore_rounded,
-                  size: 15,
-                  color: AppColors.pippin,
-                ),
-                label: Text(
-                  l10n.tr('dream_bucket_list'),
-                ),
-                onPressed: () => Navigator.of(context).push(
-                  MaterialPageRoute(builder: (_) => const BucketListScreen()),
+    final twillAccent = AppColors.twillAdaptive(context);
+    final isDark = AppColors.isDark(context);
+
+    final mainList = ListView(
+      padding: const EdgeInsets.fromLTRB(16, 8, 16, 36),
+      children: [
+        _buildPackingTemplatesCard(context, provider),
+        const SizedBox(height: 12),
+        Wrap(
+          spacing: 8,
+          runSpacing: 6,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          children: [
+            ChoiceChip(
+              selected: !_onlyReusableFilter,
+              selectedColor: twillAccent,
+              side: BorderSide.none,
+              showCheckmark: false,
+              backgroundColor: isDark ? AppColors.darkCard : AppColors.lightCard,
+              label: Text(
+                l10n.tr('all_lists', {'allCollections_length': allCollections.length}),
+                style: TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w600,
+                  color: !_onlyReusableFilter
+                      ? Colors.white
+                      : AppColors.textPrimary(context),
+                  fontFeatures: const [FontFeature.tabularFigures()],
                 ),
               ),
-            ],
+              onSelected: (_) => setState(() => _onlyReusableFilter = false),
+            ),
+            ChoiceChip(
+              selected: _onlyReusableFilter,
+              selectedColor: twillAccent,
+              side: BorderSide.none,
+              showCheckmark: false,
+              backgroundColor: isDark ? AppColors.darkCard : AppColors.lightCard,
+              avatar: Icon(
+                Icons.luggage_rounded,
+                size: 15,
+                color: _onlyReusableFilter ? Colors.white : twillAccent,
+              ),
+              label: Text(
+                l10n.tr('packing_reusable', {'provider_length': provider.reusableCollections.length}),
+                style: TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w600,
+                  color: _onlyReusableFilter
+                      ? Colors.white
+                      : AppColors.textPrimary(context),
+                  fontFeatures: const [FontFeature.tabularFigures()],
+                ),
+              ),
+              onSelected: (_) => setState(() => _onlyReusableFilter = true),
+            ),
+            ActionChip(
+              side: BorderSide.none,
+              backgroundColor: isDark ? AppColors.darkCard : AppColors.lightCard,
+              avatar: Icon(
+                Icons.explore_rounded,
+                size: 15,
+                color: AppColors.sageAdaptive(context),
+              ),
+              label: Text(
+                l10n.tr('dream_bucket_list'),
+                style: TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w600,
+                  color: AppColors.textPrimary(context),
+                ),
+              ),
+              onPressed: () => Navigator.of(context).push(
+                MaterialPageRoute(builder: (_) => const BucketListScreen()),
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 12),
+        if (collections.isEmpty)
+          Container(
+            decoration: sanctuarySurfaceDecoration(context, radius: 20),
+            padding: const EdgeInsets.all(20),
+            child: Column(
+              children: [
+                Icon(
+                  Icons.luggage_rounded,
+                  size: 36,
+                  color: twillAccent,
+                ),
+                const SizedBox(height: 8),
+                Text(
+                  _onlyReusableFilter
+                      ? l10n.tr('no_reusable_packing_checklists_yet_tap')
+                      : l10n.tr('no_lists_yet_create_one_or'),
+                  textAlign: TextAlign.center,
+                  style: TextStyle(
+                    fontSize: 13,
+                    color: AppColors.textSecondary(context),
+                  ),
+                ),
+              ],
+            ),
+          )
+        else
+          ...collections.map(
+            (col) => Padding(
+              padding: const EdgeInsets.only(bottom: 14),
+              child: _buildCollectionCard(context, provider, col),
+            ),
           ),
-          const SizedBox(height: 12),
-          if (collections.isEmpty)
-            Card(
-              child: Padding(
-                padding: const EdgeInsets.all(20),
-                child: Column(
-                  children: [
-                    Icon(
-                      Icons.luggage_rounded,
-                      size: 36,
-                      color: AppColors.textSecondary(context),
-                    ),
-                    const SizedBox(height: 8),
-                    Text(
-                      _onlyReusableFilter
-                          ? l10n.tr('no_reusable_packing_checklists_yet_tap')
-                          : l10n.tr('no_lists_yet_create_one_or'),
-                      textAlign: TextAlign.center,
-                      style: TextStyle(
-                        fontSize: 13,
-                        color: AppColors.textSecondary(context),
-                      ),
+      ],
+    );
+
+    if (!widget.standalone) {
+      return Scaffold(
+        backgroundColor: AppColors.scaffoldBg(context),
+        body: Column(
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 4, 12, 0),
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.end,
+                children: [
+                  sanctuarySculptedAddButton(
+                    context: context,
+                    buttonKey: const Key('collections_header_add_btn'),
+                    accentColor: twillAccent,
+                    tooltip: l10n.tr('new_list'),
+                    onPressed: () => _showAddCollectionDialog(context),
+                  ),
+                ],
+              ),
+            ),
+            Expanded(child: mainList),
+          ],
+        ),
+      );
+    }
+
+    return Scaffold(
+      key: const Key('collections_list_screen'),
+      backgroundColor: AppColors.scaffoldBg(context),
+      body: Stack(
+        children: [
+          Positioned(
+            top: 0,
+            left: 0,
+            right: 0,
+            child: AtmosphericSkyWash.domain(
+              tint: AppColors.twill,
+              darkTint: AppColors.twillLight,
+            ),
+          ),
+          SafeArea(
+            child: Column(
+              children: [
+                SanctuaryInnerHeader(
+                  backButtonKey: const Key('collections_back_btn'),
+                  title: l10n.tr('house_twill_lists_title'),
+                  actions: [
+                    sanctuarySculptedAddButton(
+                      context: context,
+                      buttonKey: const Key('collections_header_add_btn'),
+                      accentColor: twillAccent,
+                      tooltip: l10n.tr('new_list'),
+                      onPressed: () => _showAddCollectionDialog(context),
                     ),
                   ],
                 ),
-              ),
-            )
-          else
-            ...collections.map(
-              (col) => Padding(
-                padding: const EdgeInsets.only(bottom: 14),
-                child: _buildCollectionCard(context, provider, col),
-              ),
+                Expanded(child: mainList),
+              ],
             ),
+          ),
         ],
-      ),
-      floatingActionButton: FloatingActionButton.extended(
-        onPressed: () => _showAddCollectionDialog(context),
-        backgroundColor: AppColors.primary,
-        icon: const Icon(Icons.add_rounded, color: Colors.white),
-        label: Text(
-          l10n.tr('new_list'),
-          style: const TextStyle(fontWeight: FontWeight.w700, color: Colors.white),
-        ),
       ),
     );
   }
@@ -597,7 +750,9 @@ class _CollectionsListScreenState extends State<CollectionsListScreen> {
     final l10n = context.l10n;
     final presets = provider.availablePackingTemplates;
 
-    return Card(
+    final twillAccent = AppColors.twillAdaptive(context);
+    return Container(
+      decoration: sanctuarySurfaceDecoration(context, radius: 20),
       child: Padding(
         padding: const EdgeInsets.all(14),
         child: Column(
@@ -608,13 +763,13 @@ class _CollectionsListScreenState extends State<CollectionsListScreen> {
                 Container(
                   padding: const EdgeInsets.all(7),
                   decoration: BoxDecoration(
-                    color: AppColors.primary.withValues(alpha: 0.14),
+                    color: twillAccent.withValues(alpha: 0.14),
                     borderRadius: BorderRadius.circular(10),
                   ),
-                  child: const Icon(
+                  child: Icon(
                     Icons.luggage_rounded,
                     size: 18,
-                    color: AppColors.primary,
+                    color: twillAccent,
                   ),
                 ),
                 const SizedBox(width: 10),
@@ -626,13 +781,13 @@ class _CollectionsListScreenState extends State<CollectionsListScreen> {
                         l10n.tr('travel_packing_templates'),
                         style: const TextStyle(
                           fontSize: 15,
-                          fontWeight: FontWeight.w800,
+                          fontWeight: FontWeight.w700,
                         ),
                       ),
                       Text(
                         l10n.tr('reusable_presets_tap_to_preview_or'),
                         style: TextStyle(
-                          fontSize: 11,
+                          fontSize: 11.5,
                           color: AppColors.textSecondary(context),
                         ),
                       ),
@@ -649,15 +804,12 @@ class _CollectionsListScreenState extends State<CollectionsListScreen> {
                 final accent = Color(spec.colorValue);
                 return InkWell(
                   onTap: () => _showTemplatePreviewSheet(context, spec),
-                  borderRadius: BorderRadius.circular(12),
+                  borderRadius: BorderRadius.circular(999),
                   child: Container(
                     padding: const EdgeInsets.fromLTRB(10, 7, 6, 7),
                     decoration: BoxDecoration(
-                      color: accent.withValues(alpha: 0.10),
-                      borderRadius: BorderRadius.circular(12),
-                      border: Border.all(
-                        color: accent.withValues(alpha: 0.35),
-                      ),
+                      color: accent.withValues(alpha: 0.11),
+                      borderRadius: BorderRadius.circular(999),
                     ),
                     child: Row(
                       mainAxisSize: MainAxisSize.min,
@@ -730,9 +882,11 @@ class _CollectionsListScreenState extends State<CollectionsListScreen> {
     CollectionItem col,
   ) {
     final l10n = context.l10n;
-    final accent = Color(col.colorValue);
+    final twillAccent = AppColors.twillAdaptive(context);
+    final accent = twillAccent;
 
-    return Card(
+    return Container(
+      decoration: sanctuarySurfaceDecoration(context, radius: 20),
       child: Padding(
         padding: const EdgeInsets.all(16),
         child: Column(

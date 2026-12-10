@@ -1,5 +1,7 @@
 import 'package:uuid/uuid.dart';
 
+import '../../core/l10n/app_localizations.dart';
+
 enum AutomationTriggerType {
   timeSchedule,
   alarmDismissed,
@@ -12,21 +14,22 @@ enum AutomationTriggerType {
 
 extension AutomationTriggerTypeExt on AutomationTriggerType {
   String get label {
+    final l10n = AppLocalizations.current;
     switch (this) {
       case AutomationTriggerType.timeSchedule:
-        return 'Time Schedule';
+        return l10n.tr('scout_auto_trig_time_schedule');
       case AutomationTriggerType.alarmDismissed:
-        return 'After Wake-Up Alarm';
+        return l10n.tr('scout_auto_trig_alarm_dismissed');
       case AutomationTriggerType.geofenceEnter:
-        return 'Arrive at Place';
+        return l10n.tr('scout_auto_trig_geofence_enter');
       case AutomationTriggerType.geofenceExit:
-        return 'Leave Place';
+        return l10n.tr('scout_auto_trig_geofence_exit');
       case AutomationTriggerType.calendarEventUpcoming:
-        return 'Before Calendar Event';
+        return l10n.tr('scout_auto_trig_calendar_upcoming');
       case AutomationTriggerType.appUsageThreshold:
-        return 'App Usage Limit Reached';
+        return l10n.tr('scout_auto_trig_app_usage');
       case AutomationTriggerType.manual:
-        return 'Manual One-Tap';
+        return l10n.tr('scout_auto_trig_manual');
     }
   }
 }
@@ -52,19 +55,26 @@ class AutomationCondition {
   });
 
   String get summary {
+    final l10n = AppLocalizations.current;
     switch (type) {
       case AutomationConditionType.always:
-        return 'Always';
+        return l10n.tr('scout_auto_cond_always');
       case AutomationConditionType.weekdayOnly:
-        return 'Weekdays only (Mon-Fri)';
+        return l10n.tr('scout_auto_cond_weekday');
       case AutomationConditionType.weekendOnly:
-        return 'Weekends only (Sat-Sun)';
+        return l10n.tr('scout_auto_cond_weekend');
       case AutomationConditionType.timeWindow:
-        return 'Between ${paramA ?? '00:00'} and ${paramB ?? '23:59'}';
+        return l10n.tr('scout_auto_cond_time_window', {
+          'start': paramA ?? '00:00',
+          'end': paramB ?? '23:59',
+        });
       case AutomationConditionType.activePhoneModeEquals:
-        return 'Active Mode is ${paramA ?? 'any'}';
+        return l10n.tr(
+          'scout_auto_cond_active_mode',
+          {'mode': paramA ?? 'any'},
+        );
       case AutomationConditionType.permissionGranted:
-        return 'Requires permission ${paramA ?? ''}';
+        return l10n.tr('scout_auto_cond_perm', {'perm': paramA ?? ''});
     }
   }
 
@@ -101,27 +111,28 @@ enum AutomationActionType {
 
 extension AutomationActionTypeExt on AutomationActionType {
   String get label {
+    final l10n = AppLocalizations.current;
     switch (this) {
       case AutomationActionType.activatePhoneMode:
-        return 'Activate Phone Mode';
+        return l10n.tr('scout_auto_act_activate_mode');
       case AutomationActionType.endActivePhoneMode:
-        return 'End Active Phone Mode & Restore';
+        return l10n.tr('scout_auto_act_end_mode');
       case AutomationActionType.sendNotification:
-        return 'Send Local Notification';
+        return l10n.tr('scout_auto_act_send_notif');
       case AutomationActionType.createTask:
-        return 'Create Task';
+        return l10n.tr('scout_auto_act_create_task');
       case AutomationActionType.createReminder:
-        return 'Create Reminder';
+        return l10n.tr('scout_auto_act_create_reminder');
       case AutomationActionType.logHydration:
-        return 'Log Quick Water Intake';
+        return l10n.tr('scout_auto_act_log_hydration');
       case AutomationActionType.setDndEnabled:
-        return 'Toggle Do Not Disturb';
+        return l10n.tr('scout_auto_act_set_dnd');
       case AutomationActionType.setBrightness:
-        return 'Adjust Screen Brightness';
+        return l10n.tr('scout_auto_act_set_brightness');
       case AutomationActionType.delegateToSystemSettings:
-        return 'Open OS Modes / Settings';
+        return l10n.tr('scout_auto_act_delegate_settings');
       case AutomationActionType.applyAppRestriction:
-        return 'Apply Roo App Restriction';
+        return l10n.tr('scout_auto_act_app_restriction');
     }
   }
 

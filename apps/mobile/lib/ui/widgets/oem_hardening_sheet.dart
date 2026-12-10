@@ -1,8 +1,12 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
+
+import '../../core/l10n/app_localizations.dart';
 import '../../core/theme/app_colors.dart';
 import '../../data/models/oem_hardening_data.dart';
 import '../../providers/oem_hardening_provider.dart';
+import '../screens/nest/bird_house_shared.dart';
+import '../screens/scout/scout_sanctuary_shared.dart';
 
 class OemHardeningSheet extends StatelessWidget {
   const OemHardeningSheet({super.key});
@@ -20,9 +24,14 @@ class OemHardeningSheet extends StatelessWidget {
   Widget build(BuildContext context) {
     return Consumer<OemHardeningProvider>(
       builder: (context, provider, _) {
+        final l10n = context.l10n;
         final status = provider.status;
         final config = provider.config;
         final isProtected = provider.isProtected;
+        final scoutAccent = AppColors.scoutAdaptive(context);
+        final sageAccent = AppColors.sageAdaptive(context);
+        final terracottaAccent = AppColors.rooAdaptive(context);
+        final ochreAccent = AppColors.twillAdaptive(context);
 
         return Container(
           decoration: BoxDecoration(
@@ -30,75 +39,59 @@ class OemHardeningSheet extends StatelessWidget {
             borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
           ),
           padding: EdgeInsets.only(
-            top: 16,
+            top: 14,
             left: 20,
             right: 20,
-            bottom: MediaQuery.of(context).viewInsets.bottom + 24,
+            bottom: MediaQuery.viewInsetsOf(context).bottom + 24,
           ),
           child: SingleChildScrollView(
             child: Column(
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                // Top drag handle
                 Center(
                   child: Container(
-                    width: 40,
+                    width: 36,
                     height: 4,
                     decoration: BoxDecoration(
-                      color: AppColors.border(context),
+                      color: AppColors.scrimHandle(context),
                       borderRadius: BorderRadius.circular(2),
                     ),
                   ),
                 ),
                 const SizedBox(height: 16),
 
-                // Sheet Title & Close button
                 Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
+                    Icon(
+                      isProtected
+                          ? Icons.verified_user_outlined
+                          : Icons.shield_outlined,
+                      color: isProtected ? sageAccent : scoutAccent,
+                      size: 24,
+                    ),
+                    const SizedBox(width: 12),
                     Expanded(
-                      child: Row(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Container(
-                            padding: const EdgeInsets.all(8),
-                            decoration: BoxDecoration(
-                              color: isProtected
-                                  ? AppColors.success.withValues(alpha: 0.18)
-                                  : AppColors.roo.withValues(alpha: 0.18),
-                              borderRadius: BorderRadius.circular(10),
-                            ),
-                            child: Icon(
-                              isProtected
-                                  ? Icons.verified_user_rounded
-                                  : Icons.shield_rounded,
-                              color: isProtected
-                                  ? AppColors.success
-                                  : AppColors.roo,
-                              size: 22,
+                          Text(
+                            status.brandDisplayName,
+                            style: TextStyle(
+                              fontSize: 18,
+                              fontWeight: FontWeight.w700,
+                              color: AppColors.textPrimary(context),
                             ),
                           ),
-                          const SizedBox(width: 12),
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(
-                                  status.brandDisplayName,
-                                  style: const TextStyle(
-                                    fontSize: 17,
-                                    fontWeight: FontWeight.w800,
-                                  ),
-                                ),
-                                Text(
-                                  status.model.isNotEmpty
-                                      ? '${status.model} • Android ${status.sdkInt >= 34 ? '14+' : status.sdkInt}'
-                                      : 'Background Killer Hardening',
-                                  style: TextStyle(
-                                    fontSize: 12,
-                                    color: AppColors.textSecondary(context),
-                                  ),
-                                ),
+                          Text(
+                            status.model.isNotEmpty
+                                ? '${status.model} · Android ${status.sdkInt >= 34 ? '14+' : status.sdkInt}'
+                                : l10n.tr('oem_bg_hardening_sub'),
+                            style: TextStyle(
+                              fontSize: 12,
+                              color: AppColors.textSecondary(context),
+                              fontFeatures: const [
+                                FontFeature.tabularFigures(),
                               ],
                             ),
                           ),
@@ -106,67 +99,40 @@ class OemHardeningSheet extends StatelessWidget {
                       ),
                     ),
                     IconButton(
-                      icon: Icon(Icons.close_rounded,
-                          color: AppColors.textSecondary(context)),
+                      icon: Icon(
+                        Icons.close_rounded,
+                        color: AppColors.textSecondary(context),
+                      ),
                       onPressed: () => Navigator.of(context).pop(),
                     ),
                   ],
                 ),
-                const SizedBox(height: 16),
+                const SizedBox(height: 14),
 
-                // Risk & Status Banner
+                // Calm borderless risk & status card (no harsh red/green box border)
                 Container(
                   padding: const EdgeInsets.all(14),
                   decoration: BoxDecoration(
-                    color: isProtected
-                        ? AppColors.success.withValues(alpha: 0.12)
-                        : AppColors.roo.withValues(alpha: 0.12),
-                    borderRadius: BorderRadius.circular(14),
-                    border: Border.all(
-                      color: isProtected
-                          ? AppColors.success.withValues(alpha: 0.3)
-                          : AppColors.roo.withValues(alpha: 0.3),
-                    ),
+                    color: AppColors.recessedSurface(context),
+                    borderRadius: BorderRadius.circular(18),
                   ),
-                  child: Row(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Icon(
-                        isProtected
-                            ? Icons.check_circle_outline_rounded
-                            : Icons.warning_amber_rounded,
-                        color: isProtected
-                            ? AppColors.success
-                            : AppColors.roo,
-                        size: 24,
+                      BirdStatusPill(
+                        label: isProtected
+                            ? l10n.tr('oem_protected_title')
+                            : status.riskLabel,
+                        dotColor: isProtected ? sageAccent : terracottaAccent,
                       ),
-                      const SizedBox(width: 12),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              isProtected
-                                  ? '100% Protected Against Sleep Kill'
-                                  : status.riskLabel,
-                              style: TextStyle(
-                                fontSize: 13,
-                                fontWeight: FontWeight.w700,
-                                color: isProtected
-                                    ? AppColors.success
-                                    : AppColors.roo,
-                              ),
-                            ),
-                            const SizedBox(height: 2),
-                            Text(
-                              isProtected
-                                  ? 'Battery optimizations disabled or keep-alive active. Alarms will fire on time.'
-                                  : 'Aggressive battery management may freeze Nestin when phone sleeps.',
-                              style: TextStyle(
-                                fontSize: 11,
-                                color: AppColors.textSecondary(context),
-                              ),
-                            ),
-                          ],
+                      const SizedBox(height: 8),
+                      Text(
+                        isProtected
+                            ? l10n.tr('oem_protected_sub')
+                            : l10n.tr('oem_unprotected_sub'),
+                        style: TextStyle(
+                          fontSize: 12.5,
+                          color: AppColors.textSecondary(context),
                         ),
                       ),
                     ],
@@ -174,58 +140,55 @@ class OemHardeningSheet extends StatelessWidget {
                 ),
                 const SizedBox(height: 18),
 
-                // Step-by-step guidance
                 Text(
-                  'Recommended Protection Steps',
+                  l10n.tr('oem_recommended_steps'),
                   style: TextStyle(
-                    fontSize: 14,
-                    fontWeight: FontWeight.w700,
+                    fontSize: 14.5,
+                    fontWeight: FontWeight.w600,
                     color: AppColors.textPrimary(context),
                   ),
                 ),
-                const SizedBox(height: 12),
+                const SizedBox(height: 10),
 
-                ...status.guidanceSteps.map((step) {
-                  return _buildStepCard(
+                ...status.guidanceSteps.map(
+                  (step) => _buildStepCard(
                     context: context,
                     provider: provider,
                     step: step,
+                    l10n: l10n,
                     isBatteryIgnored: status.isIgnoringBatteryOptimizations,
                     isKeepAliveEnabled: config.keepAliveEnabledByUser,
-                  );
-                }),
+                    scoutAccent: scoutAccent,
+                    sageAccent: sageAccent,
+                    ochreAccent: ochreAccent,
+                  ),
+                ),
 
-                const SizedBox(height: 10),
+                const SizedBox(height: 4),
 
-                // OEM Specific Checklist
                 Container(
                   padding: const EdgeInsets.all(14),
-                  decoration: BoxDecoration(
-                    color: AppColors.elevatedSurface(context),
-                    borderRadius: BorderRadius.circular(14),
-                  ),
+                  decoration: scoutSurfaceDecoration(context, radius: 18),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Row(
                         children: [
-                          Icon(Icons.tips_and_updates_outlined,
-                              size: 16,
-                              color: AppColors.adaptive(
-                                context,
-                                dark: AppColors.accent,
-                                light: AppColors.twillDeep,
-                              )),
+                          Icon(
+                            Icons.tips_and_updates_outlined,
+                            size: 16,
+                            color: ochreAccent,
+                          ),
                           const SizedBox(width: 8),
-                          Text(
-                            '${status.brandDisplayName} Pro-Tips',
-                            style: TextStyle(
-                              fontSize: 13,
-                              fontWeight: FontWeight.w700,
-                              color: AppColors.adaptive(
-                                context,
-                                dark: AppColors.accent,
-                                light: AppColors.twillDeep,
+                          Expanded(
+                            child: Text(
+                              l10n.tr('oem_pro_tips_title', {
+                                'brand': status.brandDisplayName,
+                              }),
+                              style: TextStyle(
+                                fontSize: 13.5,
+                                fontWeight: FontWeight.w700,
+                                color: AppColors.textPrimary(context),
                               ),
                             ),
                           ),
@@ -233,11 +196,11 @@ class OemHardeningSheet extends StatelessWidget {
                       ),
                       const SizedBox(height: 8),
                       Text(
-                        _getBrandProTips(status.oemBrand),
+                        _getBrandProTips(l10n, status.oemBrand),
                         style: TextStyle(
-                          fontSize: 12,
+                          fontSize: 12.5,
                           color: AppColors.textSecondary(context),
-                          height: 1.4,
+                          height: 1.45,
                         ),
                       ),
                     ],
@@ -245,27 +208,26 @@ class OemHardeningSheet extends StatelessWidget {
                 ),
                 const SizedBox(height: 16),
 
-                // Done / Dismiss Button
                 SizedBox(
                   width: double.infinity,
                   height: 48,
-                  child: ElevatedButton(
+                  child: FilledButton(
                     onPressed: () {
                       provider.refreshStatus();
                       Navigator.of(context).pop();
                     },
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: AppColors.primaryLight,
+                    style: FilledButton.styleFrom(
+                      backgroundColor: scoutAccent,
+                      foregroundColor: Colors.white,
                       shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(12),
+                        borderRadius: BorderRadius.circular(999),
                       ),
                     ),
-                    child: const Text(
-                      'Done & Verify Protection',
-                      style: TextStyle(
+                    child: Text(
+                      l10n.tr('oem_done_verify'),
+                      style: const TextStyle(
                         fontSize: 14,
-                        fontWeight: FontWeight.w700,
-                        color: Colors.white,
+                        fontWeight: FontWeight.w600,
                       ),
                     ),
                   ),
@@ -282,8 +244,12 @@ class OemHardeningSheet extends StatelessWidget {
     required BuildContext context,
     required OemHardeningProvider provider,
     required OemInstructionStep step,
+    required AppLocalizations l10n,
     required bool isBatteryIgnored,
     required bool isKeepAliveEnabled,
+    required Color scoutAccent,
+    required Color sageAccent,
+    required Color ochreAccent,
   }) {
     final isBatteryStep = step.actionType == 'battery_opt';
     final isAutostartStep = step.actionType == 'autostart';
@@ -293,17 +259,9 @@ class OemHardeningSheet extends StatelessWidget {
         (isKeepAliveStep && isKeepAliveEnabled);
 
     return Container(
-      margin: const EdgeInsets.only(bottom: 12),
+      margin: const EdgeInsets.only(bottom: 10),
       padding: const EdgeInsets.all(14),
-      decoration: BoxDecoration(
-        color: AppColors.elevatedSurface(context),
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(
-          color: isStepDone
-              ? AppColors.success.withValues(alpha: 0.35)
-              : AppColors.border(context),
-        ),
-      ),
+      decoration: scoutSurfaceDecoration(context, radius: 18),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -315,23 +273,19 @@ class OemHardeningSheet extends StatelessWidget {
                 alignment: Alignment.center,
                 decoration: BoxDecoration(
                   color: isStepDone
-                      ? AppColors.success.withValues(alpha: 0.2)
-                      : AppColors.accent.withValues(alpha: 0.2),
+                      ? sageAccent.withValues(alpha: 0.16)
+                      : scoutAccent.withValues(alpha: 0.14),
                   shape: BoxShape.circle,
                 ),
                 child: isStepDone
-                    ? const Icon(Icons.check_rounded,
-                        size: 16, color: AppColors.success)
+                    ? Icon(Icons.check_rounded, size: 15, color: sageAccent)
                     : Text(
                         '${step.stepNumber}',
                         style: TextStyle(
                           fontSize: 12,
-                          fontWeight: FontWeight.w800,
-                          color: AppColors.adaptive(
-                            context,
-                            dark: AppColors.accent,
-                            light: AppColors.twillDeep,
-                          ),
+                          fontWeight: FontWeight.w700,
+                          color: scoutAccent,
+                          fontFeatures: const [FontFeature.tabularFigures()],
                         ),
                       ),
               ),
@@ -339,20 +293,17 @@ class OemHardeningSheet extends StatelessWidget {
               Expanded(
                 child: Text(
                   step.title,
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 14,
-                    fontWeight: FontWeight.w700,
+                    fontWeight: FontWeight.w600,
+                    color: AppColors.textPrimary(context),
                   ),
                 ),
               ),
               if (isStepDone)
-                const Text(
-                  'Enabled',
-                  style: TextStyle(
-                    fontSize: 11,
-                    fontWeight: FontWeight.w700,
-                    color: AppColors.success,
-                  ),
+                BirdStatusPill(
+                  label: l10n.tr('oem_enabled_badge'),
+                  dotColor: sageAccent,
                 ),
             ],
           ),
@@ -362,7 +313,7 @@ class OemHardeningSheet extends StatelessWidget {
             child: Text(
               step.description,
               style: TextStyle(
-                fontSize: 12,
+                fontSize: 12.5,
                 color: AppColors.textSecondary(context),
               ),
             ),
@@ -380,13 +331,15 @@ class OemHardeningSheet extends StatelessWidget {
                           Expanded(
                             child: Text(
                               step.actionLabel,
-                              style: const TextStyle(
+                              style: TextStyle(
                                 fontSize: 13,
                                 fontWeight: FontWeight.w600,
+                                color: AppColors.textPrimary(context),
                               ),
                             ),
                           ),
-                          Switch(
+                          scoutSwitch(
+                            context: context,
                             value: isKeepAliveEnabled,
                             onChanged: (val) =>
                                 provider.toggleKeepAliveService(val),
@@ -397,47 +350,51 @@ class OemHardeningSheet extends StatelessWidget {
                         const SizedBox(height: 6),
                         if (provider.quickSettingsTileStatus.canRequestAdd &&
                             !provider.quickSettingsTileStatus.isTileAdded)
-                          OutlinedButton.icon(
+                          TextButton.icon(
                             onPressed: () => provider.pinQuickSettingsTile(),
                             icon: const Icon(
-                              Icons.dashboard_customize_rounded,
+                              Icons.dashboard_customize_outlined,
                               size: 15,
                             ),
-                            label: const Text('Pin Quick Settings Tile'),
-                            style: OutlinedButton.styleFrom(
-                              foregroundColor: AppColors.adaptive(
-                                context,
-                                dark: AppColors.accent,
-                                light: AppColors.twillDeep,
+                            label: Text(
+                              l10n.tr('oem_pin_qs_tile'),
+                              style: const TextStyle(
+                                fontSize: 12,
+                                fontWeight: FontWeight.w600,
                               ),
-                              side: BorderSide(color: AppColors.border(context)),
+                            ),
+                            style: TextButton.styleFrom(
+                              backgroundColor:
+                                  scoutAccent.withValues(alpha: 0.12),
+                              foregroundColor: scoutAccent,
                               padding: const EdgeInsets.symmetric(
                                 horizontal: 12,
                                 vertical: 6,
                               ),
-                              minimumSize: const Size(0, 32),
+                              minimumSize: const Size(0, 34),
                               shape: RoundedRectangleBorder(
-                                borderRadius: BorderRadius.circular(10),
+                                borderRadius: BorderRadius.circular(999),
                               ),
                             ),
                           )
                         else
                           Text(
                             provider.quickSettingsTileStatus.isTileAdded
-                                ? 'Quick Settings tile "Nestin Guard" is active in shade.'
-                                : 'Tip: Add "Nestin Guard" from Android Quick Settings Edit.',
+                                ? l10n.tr('oem_qs_tile_active')
+                                : l10n.tr('oem_qs_tile_tip'),
                             style: TextStyle(
-                              fontSize: 11,
-                              color: provider.quickSettingsTileStatus.isTileAdded
-                                  ? AppColors.success
-                                  : AppColors.textSecondary(context),
+                              fontSize: 11.5,
+                              color:
+                                  provider.quickSettingsTileStatus.isTileAdded
+                                      ? sageAccent
+                                      : AppColors.textSecondary(context),
                               fontWeight: FontWeight.w600,
                             ),
                           ),
                       ],
                     ],
                   )
-                : OutlinedButton.icon(
+                : TextButton.icon(
                     onPressed: () {
                       if (isBatteryStep) {
                         provider.requestDisableBatteryOptimization();
@@ -447,23 +404,27 @@ class OemHardeningSheet extends StatelessWidget {
                     },
                     icon: Icon(
                       isBatteryStep
-                          ? Icons.battery_alert_rounded
+                          ? Icons.battery_saver_outlined
                           : Icons.open_in_new_rounded,
                       size: 15,
                     ),
-                    label: Text(step.actionLabel),
-                    style: OutlinedButton.styleFrom(
-                      foregroundColor: AppColors.adaptive(
-                        context,
-                        dark: AppColors.accent,
-                        light: AppColors.twillDeep,
+                    label: Text(
+                      step.actionLabel,
+                      style: const TextStyle(
+                        fontSize: 12.5,
+                        fontWeight: FontWeight.w600,
                       ),
-                      side: BorderSide(color: AppColors.border(context)),
+                    ),
+                    style: TextButton.styleFrom(
+                      backgroundColor: scoutAccent.withValues(alpha: 0.12),
+                      foregroundColor: scoutAccent,
                       shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(10),
+                        borderRadius: BorderRadius.circular(999),
                       ),
                       padding: const EdgeInsets.symmetric(
-                          horizontal: 14, vertical: 8),
+                        horizontal: 14,
+                        vertical: 8,
+                      ),
                     ),
                   ),
           ),
@@ -472,20 +433,20 @@ class OemHardeningSheet extends StatelessWidget {
     );
   }
 
-  String _getBrandProTips(OemBrand brand) {
+  String _getBrandProTips(AppLocalizations l10n, OemBrand brand) {
     switch (brand) {
       case OemBrand.xiaomi:
-        return '• In Recent Apps switcher, long-press Nestin and tap the Padlock icon to lock it in RAM.\n• Set Battery saver to "No restrictions" (Settings > Apps > Nestin > Battery saver).\n• Enable Autostart in Security app.';
+        return l10n.tr('oem_tips_xiaomi');
       case OemBrand.samsung:
-        return '• In Device Care > Battery > Background usage limits > Never sleeping apps, add Nestin.\n• Set App Info > Battery to "Unrestricted".\n• Turn OFF "Put unused apps to sleep" for Nestin.';
+        return l10n.tr('oem_tips_samsung');
       case OemBrand.huawei:
-        return '• In Battery > App launch, change Nestin from "Manage automatically" to "Manage manually".\n• Turn ON Auto-launch, Secondary launch, and Run in background.\n• Exclude Nestin in Battery optimization.';
+        return l10n.tr('oem_tips_huawei');
       case OemBrand.oppo:
-        return '• In Phone Manager > Startup manager, allow Nestin to run on startup.\n• In Battery > App battery management, set to "Don\'t optimize" and allow high background power.';
+        return l10n.tr('oem_tips_oppo');
       case OemBrand.vivo:
-        return '• In Settings > Battery > High background power consumption, switch Nestin to ON.\n• In iManager > App Manager > Autostart, enable Nestin.';
+        return l10n.tr('oem_tips_vivo');
       default:
-        return '• In Settings > Apps > Nestin > Battery, choose "Unrestricted".\n• Turn on the Nestin Foreground Keep-Alive Guard for guaranteed wake-up reliability.';
+        return l10n.tr('oem_tips_default');
     }
   }
 }

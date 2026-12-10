@@ -20,6 +20,7 @@ import '../../widgets/security_pin_gate_sheet.dart';
 import 'seren_health_screen.dart';
 import '../../widgets/seren/mindful_app_pause_dialog.dart';
 import '../discipline/wellbeing_app_picker_sheet.dart';
+import '../echo/gratitude_jar_screen.dart';
 import '../explore/bucket_list_screen.dart';
 import '../organize/money/money_hub_screen.dart';
 import '../scout/phone_modes_screen.dart';
@@ -476,8 +477,7 @@ class _ComfortAndHabitsScreenState extends State<ComfortAndHabitsScreen> {
               buttonKey: const Key('mw_draw_gratitude_pebble_btn'),
               icon: Icons.auto_awesome_rounded,
               label: l10n.tr('mw_draw_gratitude_pebble_btn'),
-              onTap: () =>
-                  showEchoGratitudePebbleDialog(context, journal: journal),
+              onTap: () => GratitudeJarScreen.push(context, autoShake: true),
             ),
           ],
         ),

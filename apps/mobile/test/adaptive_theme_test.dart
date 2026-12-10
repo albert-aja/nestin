@@ -396,7 +396,7 @@ void main() {
 
       _expectNoHardcodedDarkSurfaces(tester, 'WishlistScreen');
 
-      await tester.tap(find.byType(FloatingActionButton));
+      await tester.tap(find.byKey(const Key('wishlist_header_add_btn')));
       await tester.pumpAndSettle();
       _expectNoHardcodedDarkSurfaces(tester, 'WishlistScreen Add Sheet');
     });

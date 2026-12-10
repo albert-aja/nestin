@@ -30,7 +30,6 @@ import '../../../data/models/location_reminder.dart';
 import '../../../data/models/mascot_companion.dart';
 import '../../widgets/wearable_sync_sheet.dart';
 import '../../widgets/oem_hardening_sheet.dart';
-import '../../widgets/location_reminders_sheet.dart';
 import '../../widgets/money/money_editor_dialogs.dart';
 import '../../widgets/nestin_brand_header.dart';
 import '../../widgets/security_pin_gate_sheet.dart';
@@ -40,6 +39,7 @@ import '../splash/seasonal_loading_theme.dart';
 import '../../widgets/nestin_account_sheet.dart';
 import '../alarms/sound_picker_sheet.dart';
 import '../discipline/digital_discipline_screen.dart';
+import '../scout/location_reminders_screen.dart';
 import '../scout/phone_modes_screen.dart';
 import '../automation/automation_hub_screen.dart';
 import 'permission_center_screen.dart';
@@ -361,7 +361,11 @@ class SettingsScreen extends StatelessWidget {
     final globalProfile = prefs.globalChallengeProfile;
 
     return Scaffold(
+      backgroundColor: AppColors.scaffoldBg(context),
       appBar: AppBar(
+        backgroundColor: AppColors.scaffoldBg(context),
+        surfaceTintColor: Colors.transparent,
+        elevation: 0,
         title: Text(l10n.tr('settings')),
       ),
       body: ListView(
@@ -373,10 +377,11 @@ class SettingsScreen extends StatelessWidget {
           const SizedBox(height: 16),
 
           // Wake-Up Challenge Global Defaults Card
-          Card(
+          _sanctuaryCard(
+            context,
             child: InkWell(
               onTap: () => _showGlobalChallengeEditor(context, provider),
-              borderRadius: BorderRadius.circular(18),
+              borderRadius: BorderRadius.circular(20),
               child: Padding(
                 padding: const EdgeInsets.all(16),
                 child: Column(
@@ -478,7 +483,8 @@ class SettingsScreen extends StatelessWidget {
             style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w700),
           ),
           const SizedBox(height: 10),
-          Card(
+          _sanctuaryCard(
+            context,
             child: Column(
               children: [
                 Padding(
@@ -553,7 +559,7 @@ class SettingsScreen extends StatelessWidget {
                     ],
                   ),
                 ),
-                const Divider(height: 1),
+                Divider(height: 0.5, thickness: 0.5, color: AppColors.hairline(context)),
                 SwitchListTile(
                   secondary: const Icon(Icons.schedule_rounded),
                   title: Text(l10n.tr('time_format_24h')),
@@ -561,7 +567,7 @@ class SettingsScreen extends StatelessWidget {
                   value: prefs.use24Hour,
                   onChanged: (val) => provider.toggle24Hour(val),
                 ),
-                const Divider(height: 1),
+                Divider(height: 0.5, thickness: 0.5, color: AppColors.hairline(context)),
                 ListTile(
                   leading: const Icon(Icons.palette_outlined),
                   title: Text(l10n.tr('theme_mode')),
@@ -588,7 +594,7 @@ class SettingsScreen extends StatelessWidget {
                     },
                   ),
                 ),
-                const Divider(height: 1),
+                Divider(height: 0.5, thickness: 0.5, color: AppColors.hairline(context)),
                 Padding(
                   key: const Key('settings_splash_speed_tile'),
                   padding: const EdgeInsets.fromLTRB(16, 12, 16, 14),
@@ -671,9 +677,9 @@ class SettingsScreen extends StatelessWidget {
                     ],
                   ),
                 ),
-                const Divider(height: 1),
+                Divider(height: 0.5, thickness: 0.5, color: AppColors.hairline(context)),
                 _buildWallpaperStudioEntryTile(context, provider, l10n),
-                const Divider(height: 1),
+                Divider(height: 0.5, thickness: 0.5, color: AppColors.hairline(context)),
                 Padding(
                   key: const Key('settings_treehouse_phase_tile'),
                   padding: const EdgeInsets.fromLTRB(16, 12, 16, 14),
@@ -797,7 +803,7 @@ class SettingsScreen extends StatelessWidget {
                     ],
                   ),
                 ),
-                const Divider(height: 1),
+                Divider(height: 0.5, thickness: 0.5, color: AppColors.hairline(context)),
                 SwitchListTile(
                   key: const Key('settings_treehouse_parallax_switch'),
                   secondary: const Icon(Icons.layers_rounded),
@@ -811,7 +817,7 @@ class SettingsScreen extends StatelessWidget {
                   onChanged: (val) =>
                       provider.setTreehouseParallaxEnabled(val),
                 ),
-                const Divider(height: 1),
+                Divider(height: 0.5, thickness: 0.5, color: AppColors.hairline(context)),
                 ListTile(
                   key: const Key('settings_treehouse_long_press_tile'),
                   leading: const Icon(Icons.touch_app_rounded),
@@ -831,7 +837,7 @@ class SettingsScreen extends StatelessWidget {
                   trailing: const Icon(Icons.chevron_right_rounded),
                   onTap: () => TreehouseLongPressPickerSheet.show(context),
                 ),
-                const Divider(height: 1),
+                Divider(height: 0.5, thickness: 0.5, color: AppColors.hairline(context)),
                 SwitchListTile(
                   secondary: const Icon(Icons.widgets_rounded),
                   title: Text(
@@ -930,7 +936,7 @@ class SettingsScreen extends StatelessWidget {
                       ),
                     ),
                   ),
-                const Divider(height: 1),
+                Divider(height: 0.5, thickness: 0.5, color: AppColors.hairline(context)),
                 ListTile(
                   leading: const Icon(Icons.snooze_rounded),
                   title: Text(l10n.tr('default_snooze')),
@@ -961,7 +967,8 @@ class SettingsScreen extends StatelessWidget {
             style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w700),
           ),
           const SizedBox(height: 10),
-          Card(
+          _sanctuaryCard(
+            context,
             child: Padding(
               padding: const EdgeInsets.all(16),
               child: Column(
@@ -1025,7 +1032,8 @@ class SettingsScreen extends StatelessWidget {
             builder: (context, soundProvider, _) {
               final customSounds = soundProvider.customSounds;
 
-              return Card(
+              return _sanctuaryCard(
+                context,
                 child: Padding(
                   padding: const EdgeInsets.all(16),
                   child: Column(
@@ -1101,7 +1109,8 @@ class SettingsScreen extends StatelessWidget {
             style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w700),
           ),
           const SizedBox(height: 10),
-          Card(
+          _sanctuaryCard(
+            context,
             child: Padding(
               padding: const EdgeInsets.all(16),
               child: Column(
@@ -1143,7 +1152,7 @@ class SettingsScreen extends StatelessWidget {
                       }
                     },
                   ),
-                  const Divider(height: 16),
+                  Divider(height: 16, thickness: 0.5, color: AppColors.hairline(context)),
                   SwitchListTile(
                     contentPadding: EdgeInsets.zero,
                     secondary: Container(
@@ -1175,7 +1184,7 @@ class SettingsScreen extends StatelessWidget {
                     value: provider.isBiometricEnabled,
                     onChanged: (val) => provider.toggleBiometric(val),
                   ),
-                  const Divider(height: 16),
+                  Divider(height: 16, thickness: 0.5, color: AppColors.hairline(context)),
                   ListTile(
                     contentPadding: EdgeInsets.zero,
                     leading: Container(
@@ -1216,7 +1225,7 @@ class SettingsScreen extends StatelessWidget {
                     ),
                     onTap: () => SecurityPinGateSheet.setupGlobalPin(context),
                   ),
-                  const Divider(height: 16),
+                  Divider(height: 16, thickness: 0.5, color: AppColors.hairline(context)),
                   Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
@@ -1295,7 +1304,7 @@ class SettingsScreen extends StatelessWidget {
                       ),
                     ],
                   ),
-                  const Divider(height: 16),
+                  Divider(height: 16, thickness: 0.5, color: AppColors.hairline(context)),
                   SwitchListTile(
                     contentPadding: EdgeInsets.zero,
                     secondary: Container(
@@ -1327,7 +1336,7 @@ class SettingsScreen extends StatelessWidget {
                     value: provider.showThrowbacks,
                     onChanged: (val) => provider.toggleThrowbacks(val),
                   ),
-                  const Divider(height: 16),
+                  Divider(height: 16, thickness: 0.5, color: AppColors.hairline(context)),
                   SwitchListTile(
                     contentPadding: EdgeInsets.zero,
                     secondary: Container(
@@ -1374,7 +1383,8 @@ class SettingsScreen extends StatelessWidget {
           Consumer<WearableProvider>(
             builder: (context, wearable, _) {
               final config = wearable.config;
-              return Card(
+              return _sanctuaryCard(
+                context,
                 child: Padding(
                   padding: const EdgeInsets.all(16),
                   child: Column(
@@ -1421,7 +1431,7 @@ class SettingsScreen extends StatelessWidget {
                         ),
                         onTap: () => WearableSyncSheet.show(context),
                       ),
-                      const Divider(height: 16),
+                      Divider(height: 16, thickness: 0.5, color: AppColors.hairline(context)),
                       SwitchListTile(
                         contentPadding: EdgeInsets.zero,
                         secondary: Container(
@@ -1474,7 +1484,8 @@ class SettingsScreen extends StatelessWidget {
               final status = oem.status;
               final isProt = oem.isProtected;
 
-              return Card(
+              return _sanctuaryCard(
+                context,
                 child: Padding(
                   padding: const EdgeInsets.all(16),
                   child: Column(
@@ -1579,7 +1590,7 @@ class SettingsScreen extends StatelessWidget {
                         onChanged: (val) => oem.toggleKeepAliveService(val),
                       ),
                       if (oem.quickSettingsTileStatus.supported) ...[
-                        const Divider(height: 16),
+                        Divider(height: 16, thickness: 0.5, color: AppColors.hairline(context)),
                         Row(
                           children: [
                             Icon(
@@ -1669,21 +1680,21 @@ class SettingsScreen extends StatelessWidget {
                           ],
                         ),
                       ],
-                      const Divider(height: 20),
+                      Divider(height: 20, thickness: 0.5, color: AppColors.hairline(context)),
                       _statusRow(
                         icon: Icons.notifications_active_outlined,
                         label: l10n.tr('notifications_engine'),
                         value: l10n.tr('active_high_priority'),
                         color: AppColors.success,
                       ),
-                      const Divider(height: 20),
+                      Divider(height: 20, thickness: 0.5, color: AppColors.hairline(context)),
                       _statusRow(
                         icon: Icons.alarm_on_rounded,
                         label: l10n.tr('exact_alarm_scheduling'),
                         value: l10n.tr('enabled_label'),
                         color: AppColors.success,
                       ),
-                      const Divider(height: 20),
+                      Divider(height: 20, thickness: 0.5, color: AppColors.hairline(context)),
                       _statusRow(
                         icon: Icons.battery_charging_full_rounded,
                         label: l10n.tr('background_wakelock'),
@@ -1699,9 +1710,9 @@ class SettingsScreen extends StatelessWidget {
                           if (geo == null) return const SizedBox.shrink();
                           return Column(
                             children: [
-                              const Divider(height: 20),
+                              Divider(height: 20, thickness: 0.5, color: AppColors.hairline(context)),
                               InkWell(
-                                onTap: () => LocationRemindersSheet.show(ctx),
+                                onTap: () => LocationRemindersScreen.push(ctx),
                                 borderRadius: BorderRadius.circular(10),
                                 child: Padding(
                                   padding: const EdgeInsets.symmetric(
@@ -1731,7 +1742,7 @@ class SettingsScreen extends StatelessWidget {
                           if (money == null) return const SizedBox.shrink();
                           return Column(
                             children: [
-                              const Divider(height: 20),
+                              Divider(height: 20, thickness: 0.5, color: AppColors.hairline(context)),
                               InkWell(
                                 onTap: () => showMoneySettingsDialog(ctx),
                                 borderRadius: BorderRadius.circular(10),
@@ -1743,7 +1754,7 @@ class SettingsScreen extends StatelessWidget {
                                     icon: Icons.account_balance_wallet_rounded,
                                     label: l10n.tr('twill_money_preferences'),
                                     value: l10n.tr('accounts', {'money_symbol': money.currency.symbol, 'money_code': money.currency.code, 'money_length': money.activeAccounts.length}),
-                                    color: kTwillAmber,
+                                    color: AppColors.twillAdaptive(context),
                                   ),
                                 ),
                               ),
@@ -1764,7 +1775,7 @@ class SettingsScreen extends StatelessWidget {
                               dc.registry.revokedPermissions.length;
                           return Column(
                             children: [
-                              const Divider(height: 20),
+                              Divider(height: 20, thickness: 0.5, color: AppColors.hairline(context)),
                               InkWell(
                                 onTap: () {
                                   Navigator.of(ctx).push(
@@ -1794,7 +1805,7 @@ class SettingsScreen extends StatelessWidget {
                                   ),
                                 ),
                               ),
-                              const Divider(height: 20),
+                              Divider(height: 20, thickness: 0.5, color: AppColors.hairline(context)),
                               InkWell(
                                 onTap: () {
                                   Navigator.of(ctx).push(
@@ -1817,7 +1828,7 @@ class SettingsScreen extends StatelessWidget {
                                   ),
                                 ),
                               ),
-                              const Divider(height: 20),
+                              Divider(height: 20, thickness: 0.5, color: AppColors.hairline(context)),
                               InkWell(
                                 onTap: () {
                                   Navigator.of(ctx).push(
@@ -1841,7 +1852,7 @@ class SettingsScreen extends StatelessWidget {
                                   ),
                                 ),
                               ),
-                              const Divider(height: 20),
+                              Divider(height: 20, thickness: 0.5, color: AppColors.hairline(context)),
                               InkWell(
                                 onTap: () {
                                   Navigator.of(ctx).push(
@@ -1890,7 +1901,8 @@ class SettingsScreen extends StatelessWidget {
             style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w700),
           ),
           const SizedBox(height: 10),
-          Card(
+          _sanctuaryCard(
+            context,
             child: Padding(
               padding: const EdgeInsets.all(16),
               child: Column(
@@ -2016,7 +2028,8 @@ class SettingsScreen extends StatelessWidget {
           const SizedBox(height: 20),
 
           // About Nestin Card
-          Card(
+          _sanctuaryCard(
+            context,
             child: Padding(
               padding: const EdgeInsets.all(16),
               child: Row(
@@ -2072,6 +2085,21 @@ class SettingsScreen extends StatelessWidget {
           ),
           const SizedBox(height: 30),
         ],
+      ),
+    );
+  }
+
+  Widget _sanctuaryCard(
+    BuildContext context, {
+    required Widget child,
+  }) {
+    return Container(
+      decoration: AppColors.sanctuaryHeroCardDecoration(context, radius: 20),
+      child: Material(
+        type: MaterialType.transparency,
+        borderRadius: BorderRadius.circular(20),
+        clipBehavior: Clip.antiAlias,
+        child: child,
       ),
     );
   }

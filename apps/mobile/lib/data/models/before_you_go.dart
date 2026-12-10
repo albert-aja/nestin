@@ -343,6 +343,24 @@ enum DepartureRecurrenceType {
   }
 }
 
+enum DepartureHeadsUpStyle {
+  banner('scout_heads_up_banner'),
+  fullScreenCheckIn('scout_heads_up_fullscreen');
+
+  final String translationKey;
+
+  String get label => AppLocalizations.current.tr(translationKey);
+
+  const DepartureHeadsUpStyle(this.translationKey);
+
+  static DepartureHeadsUpStyle fromName(String? raw) {
+    return DepartureHeadsUpStyle.values.firstWhere(
+      (v) => v.name == raw,
+      orElse: () => DepartureHeadsUpStyle.banner,
+    );
+  }
+}
+
 class DepartureEvent {
   static const int minLeadMinutes = 0;
   static const int maxLeadMinutes = 180;
@@ -359,6 +377,7 @@ class DepartureEvent {
   final DateTime? oneTimeDate;
   final int leadMinutes;
   final bool isEnabled;
+  final DepartureHeadsUpStyle headsUpStyle;
   final String? linkedCalendarEventId;
   final String? lastCompletedDateKey;
   final DateTime createdAt;
@@ -375,6 +394,7 @@ class DepartureEvent {
     this.oneTimeDate,
     this.leadMinutes = 15,
     this.isEnabled = true,
+    this.headsUpStyle = DepartureHeadsUpStyle.banner,
     this.linkedCalendarEventId,
     this.lastCompletedDateKey,
     required this.createdAt,
@@ -547,6 +567,7 @@ class DepartureEvent {
     bool? clearOneTimeDate,
     int? leadMinutes,
     bool? isEnabled,
+    DepartureHeadsUpStyle? headsUpStyle,
     String? linkedCalendarEventId,
     bool? clearLinkedCalendarEventId,
     String? lastCompletedDateKey,
@@ -565,6 +586,7 @@ class DepartureEvent {
       oneTimeDate: clearOneTimeDate == true ? null : (oneTimeDate ?? this.oneTimeDate),
       leadMinutes: leadMinutes ?? this.leadMinutes,
       isEnabled: isEnabled ?? this.isEnabled,
+      headsUpStyle: headsUpStyle ?? this.headsUpStyle,
       linkedCalendarEventId: clearLinkedCalendarEventId == true
           ? null
           : (linkedCalendarEventId ?? this.linkedCalendarEventId),
@@ -587,6 +609,7 @@ class DepartureEvent {
         'oneTimeDate': oneTimeDate?.toIso8601String(),
         'leadMinutes': leadMinutes,
         'isEnabled': isEnabled,
+        'headsUpStyle': headsUpStyle.name,
         'linkedCalendarEventId': linkedCalendarEventId,
         'lastCompletedDateKey': lastCompletedDateKey,
         'createdAt': createdAt.toIso8601String(),
@@ -611,6 +634,8 @@ class DepartureEvent {
           : null,
       leadMinutes: (json['leadMinutes'] as num?)?.toInt() ?? 15,
       isEnabled: json['isEnabled'] as bool? ?? true,
+      headsUpStyle:
+          DepartureHeadsUpStyle.fromName(json['headsUpStyle'] as String?),
       linkedCalendarEventId: json['linkedCalendarEventId'] as String?,
       lastCompletedDateKey: json['lastCompletedDateKey'] as String?,
       createdAt: created,

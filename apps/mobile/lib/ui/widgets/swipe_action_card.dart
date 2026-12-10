@@ -32,6 +32,7 @@ class SwipeActionCard extends StatefulWidget {
   final SwipeActionStyle swipeLeftStyle;
   final FutureOr<void> Function()? onSwipeRight;
   final FutureOr<void> Function() onSwipeLeft;
+  final Future<bool> Function()? confirmSwipeLeft;
   final double borderRadius;
 
   const SwipeActionCard({
@@ -42,6 +43,7 @@ class SwipeActionCard extends StatefulWidget {
     required this.swipeLeftStyle,
     required FutureOr<void> Function() this.onSwipeRight,
     required this.onSwipeLeft,
+    this.confirmSwipeLeft,
     this.borderRadius = 0,
   });
 
@@ -52,6 +54,7 @@ class SwipeActionCard extends StatefulWidget {
     required this.child,
     required this.swipeLeftStyle,
     required this.onSwipeLeft,
+    this.confirmSwipeLeft,
     this.borderRadius = 0,
   })  : swipeRightStyle = null,
         onSwipeRight = null;
@@ -108,6 +111,10 @@ class _SwipeActionCardState extends State<SwipeActionCard> {
             widget.onSwipeRight != null) {
           await widget.onSwipeRight!();
           return false;
+        }
+        if (direction == DismissDirection.endToStart &&
+            widget.confirmSwipeLeft != null) {
+          return await widget.confirmSwipeLeft!();
         }
         return direction == DismissDirection.endToStart;
       },

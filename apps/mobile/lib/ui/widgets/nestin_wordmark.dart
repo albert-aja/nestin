@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/theme/app_colors.dart';
+import '../../core/theme/app_theme.dart';
 
 /// Custom geometric lowercase `"nestin"` wordmark matching `assets/banner.jpg`:
 /// - **`nest`** in dark charcoal (`#2D3036` Light Mode / crisp off-white `#F3F5F7` Dark Mode)
@@ -40,16 +41,12 @@ class NestinWordmark extends StatelessWidget {
     return Text.rich(
       TextSpan(
         style: TextStyle(
+          fontFamily: AppTheme.primaryFontFamily,
           fontSize: fontSize,
           fontWeight: FontWeight.w700,
-          letterSpacing: 0.4,
+          letterSpacing: -0.2,
           height: 1.0,
-          fontFamilyFallback: const [
-            'Nunito',
-            'Quicksand',
-            'SF Pro Rounded',
-            'Roboto',
-          ],
+          fontFamilyFallback: AppTheme.fontFallbacks,
           shadows: shadows,
         ),
         children: [

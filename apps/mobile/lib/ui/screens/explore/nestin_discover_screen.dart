@@ -23,6 +23,7 @@ import '../../../providers/timer_provider.dart';
 import 'daily_creative_prompt_section.dart';
 import 'interest_explorer_section.dart';
 import 'strengths_lab_section.dart';
+import '../nest/bird_house_shared.dart';
 
 /// Compact summary card for ExploreHubScreen & HobbyPracticeSheet that opens [NestinDiscoverScreen].
 class NestinDiscoverBannerCard extends StatelessWidget {
@@ -2992,6 +2993,9 @@ class KnowledgeArenaFlowSheet extends StatelessWidget {
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
 
+    final echoAccent = AppColors.echoAdaptive(context);
+    final sageAccent = AppColors.sageAdaptive(context);
+
     return Material(
       color: Colors.transparent,
       child: Container(
@@ -3000,7 +3004,7 @@ class KnowledgeArenaFlowSheet extends StatelessWidget {
         ),
         padding: const EdgeInsets.fromLTRB(20, 16, 20, 24),
         decoration: BoxDecoration(
-          color: AppColors.cardSurface(context),
+          color: AppColors.scaffoldBg(context),
           borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
         ),
         child: Consumer<InteractiveExperienceProvider>(
@@ -3039,9 +3043,10 @@ class KnowledgeArenaFlowSheet extends StatelessWidget {
                     Expanded(
                       child: Row(
                         children: [
-                          Text(
-                            card.topic.iconEmoji,
-                            style: const TextStyle(fontSize: 16),
+                          Icon(
+                            Icons.auto_stories_outlined,
+                            size: 16,
+                            color: echoAccent,
                           ),
                           const SizedBox(width: 6),
                           Flexible(
@@ -3054,6 +3059,9 @@ class KnowledgeArenaFlowSheet extends StatelessWidget {
                               style: TextStyle(
                                 fontSize: 12,
                                 fontWeight: FontWeight.w700,
+                                fontFeatures: const [
+                                  FontFeature.tabularFigures(),
+                                ],
                                 color: AppColors.textSecondary(context),
                               ),
                             ),
@@ -3064,8 +3072,15 @@ class KnowledgeArenaFlowSheet extends StatelessWidget {
                     TextButton.icon(
                       key: const ValueKey('btn_ka_save_and_exit'),
                       onPressed: () => Navigator.of(context).pop(),
-                      icon: const Icon(Icons.bookmark_outline_rounded, size: 16),
-                      label: Text(l10n.tr('exp_save_and_exit')),
+                      icon: Icon(
+                        Icons.bookmark_outline_rounded,
+                        size: 16,
+                        color: echoAccent,
+                      ),
+                      label: Text(
+                        l10n.tr('exp_save_and_exit'),
+                        style: TextStyle(color: echoAccent),
+                      ),
                     ),
                   ],
                 ),
@@ -3074,9 +3089,8 @@ class KnowledgeArenaFlowSheet extends StatelessWidget {
                   child: LinearProgressIndicator(
                     value: (currentIndex + 1) / cards.length,
                     minHeight: 6,
-                    valueColor: const AlwaysStoppedAnimation<Color>(
-                      AppColors.indigo,
-                    ),
+                    backgroundColor: echoAccent.withValues(alpha: 0.14),
+                    valueColor: AlwaysStoppedAnimation<Color>(echoAccent),
                   ),
                 ),
                 const SizedBox(height: 16),
@@ -3089,14 +3103,15 @@ class KnowledgeArenaFlowSheet extends StatelessWidget {
                       children: [
                         Text(
                           l10n.tr(card.promptKey),
-                          style: const TextStyle(
+                          style: TextStyle(
                             fontSize: 16,
-                            fontWeight: FontWeight.w800,
+                            fontWeight: FontWeight.w700,
+                            color: AppColors.textPrimary(context),
                           ),
                         ),
                         const SizedBox(height: 14),
 
-                        // Options
+                        // Options (borderless 20dp warm surfaces, Echo & Sage semantic states)
                         for (final option in card.options) ...[
                           Builder(
                             builder: (context) {
@@ -3107,23 +3122,21 @@ class KnowledgeArenaFlowSheet extends StatelessWidget {
                                   isThisSelected &&
                                   !option.isCorrect;
 
-                              Color borderColor = AppColors.border(context);
-                              Color bgColor = AppColors.trackSurface(context);
+                              Color? lightBase;
+                              Color? darkBase;
                               if (showGreen) {
-                                borderColor = AppColors.pippin;
-                                bgColor = AppColors.pippin
-                                    .withValues(alpha: 0.16);
+                                lightBase = const Color(0xFFE9F3EE);
+                                darkBase = const Color(0xFF213029);
                               } else if (showAmber) {
-                                borderColor = AppColors.twill;
-                                bgColor = AppColors.twill
-                                    .withValues(alpha: 0.16);
+                                lightBase = const Color(0xFFFBF1E4);
+                                darkBase = const Color(0xFF2F261D);
                               }
 
                               return Padding(
                                 padding: const EdgeInsets.only(bottom: 8),
                                 child: InkWell(
                                   key: ValueKey('ka_opt_${option.id}'),
-                                  borderRadius: BorderRadius.circular(12),
+                                  borderRadius: BorderRadius.circular(16),
                                   onTap: () =>
                                       expProvider.answerKnowledgeArenaCard(
                                     card: card,
@@ -3132,34 +3145,38 @@ class KnowledgeArenaFlowSheet extends StatelessWidget {
                                   child: Container(
                                     padding: const EdgeInsets.symmetric(
                                       horizontal: 14,
-                                      vertical: 12,
+                                      vertical: 13,
                                     ),
-                                    decoration: BoxDecoration(
-                                      color: bgColor,
-                                      borderRadius: BorderRadius.circular(12),
-                                      border: Border.all(color: borderColor),
+                                    decoration: sanctuarySurfaceDecoration(
+                                      context,
+                                      radius: 16,
+                                      lightBaseColor: lightBase,
+                                      darkBaseColor: darkBase,
                                     ),
                                     child: Row(
                                       children: [
                                         Expanded(
                                           child: Text(
                                             l10n.tr(option.labelKey),
-                                            style: const TextStyle(
+                                            style: TextStyle(
                                               fontSize: 13,
                                               fontWeight: FontWeight.w600,
+                                              color: AppColors.textPrimary(
+                                                context,
+                                              ),
                                             ),
                                           ),
                                         ),
                                         if (showGreen)
-                                          const Icon(
+                                          Icon(
                                             Icons.check_circle_rounded,
-                                            color: AppColors.pippin,
+                                            color: sageAccent,
                                             size: 18,
                                           )
                                         else if (showAmber)
-                                          const Icon(
+                                          Icon(
                                             Icons.lightbulb_outline_rounded,
-                                            color: AppColors.twill,
+                                            color: echoAccent,
                                             size: 18,
                                           ),
                                       ],
@@ -3176,15 +3193,12 @@ class KnowledgeArenaFlowSheet extends StatelessWidget {
                           const SizedBox(height: 12),
                           Container(
                             key: const ValueKey('ka_explanation_card'),
-                            padding: const EdgeInsets.all(14),
-                            decoration: BoxDecoration(
-                              color: AppColors.indigo
-                                  .withValues(alpha: 0.10),
-                              borderRadius: BorderRadius.circular(14),
-                              border: Border.all(
-                                color: AppColors.indigo
-                                    .withValues(alpha: 0.35),
-                              ),
+                            padding: const EdgeInsets.all(16),
+                            decoration: sanctuarySurfaceDecoration(
+                              context,
+                              radius: 20,
+                              lightBaseColor: const Color(0xFFFDF8F0),
+                              darkBaseColor: const Color(0xFF28231E),
                             ),
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
@@ -3196,9 +3210,7 @@ class KnowledgeArenaFlowSheet extends StatelessWidget {
                                           ? Icons.auto_awesome_rounded
                                           : Icons.menu_book_rounded,
                                       size: 18,
-                                      color: isCorrect
-                                          ? AppColors.pippin
-                                          : AppColors.indigo,
+                                      color: isCorrect ? sageAccent : echoAccent,
                                     ),
                                     const SizedBox(width: 8),
                                     Expanded(
@@ -3210,8 +3222,8 @@ class KnowledgeArenaFlowSheet extends StatelessWidget {
                                           fontSize: 12,
                                           fontWeight: FontWeight.w800,
                                           color: isCorrect
-                                              ? AppColors.pippin
-                                              : AppColors.indigo,
+                                              ? sageAccent
+                                              : echoAccent,
                                         ),
                                       ),
                                     ),
@@ -3220,15 +3232,19 @@ class KnowledgeArenaFlowSheet extends StatelessWidget {
                                 const SizedBox(height: 6),
                                 Text(
                                   l10n.tr(card.factTitleKey),
-                                  style: const TextStyle(
+                                  style: TextStyle(
                                     fontSize: 15,
-                                    fontWeight: FontWeight.w800,
+                                    fontWeight: FontWeight.w700,
+                                    color: AppColors.textPrimary(context),
                                   ),
                                 ),
                                 const SizedBox(height: 6),
                                 Text(
                                   l10n.tr(card.explanationKey),
-                                  style: const TextStyle(fontSize: 13),
+                                  style: TextStyle(
+                                    fontSize: 13,
+                                    color: AppColors.textPrimary(context),
+                                  ),
                                 ),
                                 const SizedBox(height: 12),
 
@@ -3359,6 +3375,12 @@ class KnowledgeArenaFlowSheet extends StatelessWidget {
                     if (currentIndex > 0)
                       OutlinedButton(
                         key: const ValueKey('btn_ka_prev_card'),
+                        style: OutlinedButton.styleFrom(
+                          foregroundColor: echoAccent,
+                          side: BorderSide(
+                            color: echoAccent.withValues(alpha: 0.35),
+                          ),
+                        ),
                         onPressed: () => expProvider
                             .goToKnowledgeArenaCardIndex(currentIndex - 1),
                         child: Text(l10n.tr('exp_previous_step')),
@@ -3366,6 +3388,11 @@ class KnowledgeArenaFlowSheet extends StatelessWidget {
                     const Spacer(),
                     ElevatedButton(
                       key: const ValueKey('btn_ka_next_or_finish'),
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: echoAccent,
+                        foregroundColor: Colors.white,
+                        elevation: 0,
+                      ),
                       onPressed: isAnswered
                           ? () async {
                               if (isLastCard) {
@@ -3442,6 +3469,9 @@ class _BrainPlaygroundFlowSheetState extends State<BrainPlaygroundFlowSheet> {
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
 
+    final echoAccent = AppColors.echoAdaptive(context);
+    final sageAccent = AppColors.sageAdaptive(context);
+
     return Material(
       color: Colors.transparent,
       child: Container(
@@ -3450,7 +3480,7 @@ class _BrainPlaygroundFlowSheetState extends State<BrainPlaygroundFlowSheet> {
         ),
         padding: const EdgeInsets.fromLTRB(20, 16, 20, 24),
         decoration: BoxDecoration(
-          color: AppColors.cardSurface(context),
+          color: AppColors.scaffoldBg(context),
           borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
         ),
         child: Consumer<InteractiveExperienceProvider>(
@@ -3488,9 +3518,10 @@ class _BrainPlaygroundFlowSheetState extends State<BrainPlaygroundFlowSheet> {
                     Expanded(
                       child: Row(
                         children: [
-                          Text(
-                            puzzle.category.iconEmoji,
-                            style: const TextStyle(fontSize: 16),
+                          Icon(
+                            Icons.psychology_alt_outlined,
+                            size: 16,
+                            color: echoAccent,
                           ),
                           const SizedBox(width: 6),
                           Flexible(
@@ -3503,6 +3534,9 @@ class _BrainPlaygroundFlowSheetState extends State<BrainPlaygroundFlowSheet> {
                               style: TextStyle(
                                 fontSize: 12,
                                 fontWeight: FontWeight.w700,
+                                fontFeatures: const [
+                                  FontFeature.tabularFigures(),
+                                ],
                                 color: AppColors.textSecondary(context),
                               ),
                             ),
@@ -3513,8 +3547,15 @@ class _BrainPlaygroundFlowSheetState extends State<BrainPlaygroundFlowSheet> {
                     TextButton.icon(
                       key: const ValueKey('btn_bp_save_and_exit'),
                       onPressed: () => Navigator.of(context).pop(),
-                      icon: const Icon(Icons.bookmark_outline_rounded, size: 16),
-                      label: Text(l10n.tr('exp_save_and_exit')),
+                      icon: Icon(
+                        Icons.bookmark_outline_rounded,
+                        size: 16,
+                        color: echoAccent,
+                      ),
+                      label: Text(
+                        l10n.tr('exp_save_and_exit'),
+                        style: TextStyle(color: echoAccent),
+                      ),
                     ),
                   ],
                 ),
@@ -3523,9 +3564,8 @@ class _BrainPlaygroundFlowSheetState extends State<BrainPlaygroundFlowSheet> {
                   child: LinearProgressIndicator(
                     value: (currentIndex + 1) / puzzles.length,
                     minHeight: 6,
-                    valueColor: const AlwaysStoppedAnimation<Color>(
-                      AppColors.seren,
-                    ),
+                    backgroundColor: echoAccent.withValues(alpha: 0.14),
+                    valueColor: AlwaysStoppedAnimation<Color>(echoAccent),
                   ),
                 ),
                 const SizedBox(height: 10),
@@ -3533,17 +3573,16 @@ class _BrainPlaygroundFlowSheetState extends State<BrainPlaygroundFlowSheet> {
                   alignment: Alignment.centerLeft,
                   child: InkWell(
                     key: const ValueKey('btn_bp_toggle_timer'),
-                    borderRadius: BorderRadius.circular(12),
+                    borderRadius: BorderRadius.circular(999),
                     onTap: _toggleTimer,
                     child: Container(
                       padding: const EdgeInsets.symmetric(
-                        horizontal: 10,
+                        horizontal: 11,
                         vertical: 5,
                       ),
                       decoration: BoxDecoration(
-                        color:
-                            AppColors.seren.withValues(alpha: 0.14),
-                        borderRadius: BorderRadius.circular(12),
+                        color: echoAccent.withValues(alpha: 0.13),
+                        borderRadius: BorderRadius.circular(999),
                       ),
                       child: Row(
                         mainAxisSize: MainAxisSize.min,
@@ -3553,7 +3592,7 @@ class _BrainPlaygroundFlowSheetState extends State<BrainPlaygroundFlowSheet> {
                                 ? Icons.timer_outlined
                                 : Icons.spa_outlined,
                             size: 14,
-                            color: AppColors.seren,
+                            color: echoAccent,
                           ),
                           const SizedBox(width: 4),
                           Text(
@@ -3562,10 +3601,13 @@ class _BrainPlaygroundFlowSheetState extends State<BrainPlaygroundFlowSheet> {
                                     'seconds': _elapsedSeconds,
                                   })
                                 : l10n.tr('bp_calm_mode_pill'),
-                            style: const TextStyle(
-                              fontSize: 11,
+                            style: TextStyle(
+                              fontSize: 11.5,
                               fontWeight: FontWeight.w700,
-                              color: AppColors.seren,
+                              fontFeatures: const [
+                                FontFeature.tabularFigures(),
+                              ],
+                              color: echoAccent,
                             ),
                           ),
                         ],
@@ -3583,37 +3625,39 @@ class _BrainPlaygroundFlowSheetState extends State<BrainPlaygroundFlowSheet> {
                       children: [
                         Text(
                           l10n.tr(puzzle.titleKey),
-                          style: const TextStyle(
+                          style: TextStyle(
                             fontSize: 16,
-                            fontWeight: FontWeight.w800,
+                            fontWeight: FontWeight.w700,
+                            color: AppColors.textPrimary(context),
                           ),
                         ),
                         const SizedBox(height: 10),
 
-                        // Visual Pattern Display Banner
+                        // Visual Pattern Display Banner (borderless warm stone surface)
                         Container(
                           width: double.infinity,
                           padding: const EdgeInsets.symmetric(
                             horizontal: 14,
                             vertical: 14,
                           ),
-                          decoration: BoxDecoration(
-                            color: AppColors.seren
-                                .withValues(alpha: 0.10),
-                            borderRadius: BorderRadius.circular(14),
-                            border: Border.all(
-                              color: AppColors.seren
-                                  .withValues(alpha: 0.30),
-                            ),
+                          decoration: sanctuarySurfaceDecoration(
+                            context,
+                            radius: 16,
+                            lightBaseColor: const Color(0xFFFDF8F0),
+                            darkBaseColor: const Color(0xFF28231E),
                           ),
                           child: Center(
                             child: Text(
                               puzzle.visualBanner,
                               textAlign: TextAlign.center,
-                              style: const TextStyle(
+                              style: TextStyle(
                                 fontSize: 18,
                                 fontWeight: FontWeight.w800,
                                 letterSpacing: 1.1,
+                                fontFeatures: const [
+                                  FontFeature.tabularFigures(),
+                                ],
+                                color: AppColors.textPrimary(context),
                               ),
                             ),
                           ),
@@ -3622,9 +3666,10 @@ class _BrainPlaygroundFlowSheetState extends State<BrainPlaygroundFlowSheet> {
 
                         Text(
                           l10n.tr(puzzle.promptKey),
-                          style: const TextStyle(
+                          style: TextStyle(
                             fontSize: 14,
                             fontWeight: FontWeight.w600,
+                            color: AppColors.textPrimary(context),
                           ),
                         ),
                         const SizedBox(height: 14),
@@ -3640,23 +3685,21 @@ class _BrainPlaygroundFlowSheetState extends State<BrainPlaygroundFlowSheet> {
                                   isThisSelected &&
                                   !option.isCorrect;
 
-                              Color borderColor = AppColors.border(context);
-                              Color bgColor = AppColors.trackSurface(context);
+                              Color? lightBase;
+                              Color? darkBase;
                               if (showGreen) {
-                                borderColor = AppColors.pippin;
-                                bgColor = AppColors.pippin
-                                    .withValues(alpha: 0.16);
+                                lightBase = const Color(0xFFE9F3EE);
+                                darkBase = const Color(0xFF213029);
                               } else if (showAmber) {
-                                borderColor = AppColors.twill;
-                                bgColor = AppColors.twill
-                                    .withValues(alpha: 0.16);
+                                lightBase = const Color(0xFFFBF1E4);
+                                darkBase = const Color(0xFF2F261D);
                               }
 
                               return Padding(
                                 padding: const EdgeInsets.only(bottom: 8),
                                 child: InkWell(
                                   key: ValueKey('bp_opt_${option.id}'),
-                                  borderRadius: BorderRadius.circular(12),
+                                  borderRadius: BorderRadius.circular(16),
                                   onTap: () =>
                                       expProvider.answerBrainPlaygroundPuzzle(
                                     puzzle: puzzle,
@@ -3665,34 +3708,38 @@ class _BrainPlaygroundFlowSheetState extends State<BrainPlaygroundFlowSheet> {
                                   child: Container(
                                     padding: const EdgeInsets.symmetric(
                                       horizontal: 14,
-                                      vertical: 12,
+                                      vertical: 13,
                                     ),
-                                    decoration: BoxDecoration(
-                                      color: bgColor,
-                                      borderRadius: BorderRadius.circular(12),
-                                      border: Border.all(color: borderColor),
+                                    decoration: sanctuarySurfaceDecoration(
+                                      context,
+                                      radius: 16,
+                                      lightBaseColor: lightBase,
+                                      darkBaseColor: darkBase,
                                     ),
                                     child: Row(
                                       children: [
                                         Expanded(
                                           child: Text(
                                             l10n.tr(option.labelKey),
-                                            style: const TextStyle(
+                                            style: TextStyle(
                                               fontSize: 13,
                                               fontWeight: FontWeight.w600,
+                                              color: AppColors.textPrimary(
+                                                context,
+                                              ),
                                             ),
                                           ),
                                         ),
                                         if (showGreen)
-                                          const Icon(
+                                          Icon(
                                             Icons.check_circle_rounded,
-                                            color: AppColors.pippin,
+                                            color: sageAccent,
                                             size: 18,
                                           )
                                         else if (showAmber)
-                                          const Icon(
+                                          Icon(
                                             Icons.lightbulb_outline_rounded,
-                                            color: AppColors.twill,
+                                            color: echoAccent,
                                             size: 18,
                                           ),
                                       ],
@@ -3709,15 +3756,12 @@ class _BrainPlaygroundFlowSheetState extends State<BrainPlaygroundFlowSheet> {
                           const SizedBox(height: 12),
                           Container(
                             key: const ValueKey('bp_explanation_card'),
-                            padding: const EdgeInsets.all(14),
-                            decoration: BoxDecoration(
-                              color: AppColors.seren
-                                  .withValues(alpha: 0.10),
-                              borderRadius: BorderRadius.circular(14),
-                              border: Border.all(
-                                color: AppColors.seren
-                                    .withValues(alpha: 0.35),
-                              ),
+                            padding: const EdgeInsets.all(16),
+                            decoration: sanctuarySurfaceDecoration(
+                              context,
+                              radius: 20,
+                              lightBaseColor: const Color(0xFFFDF8F0),
+                              darkBaseColor: const Color(0xFF28231E),
                             ),
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
@@ -3729,9 +3773,7 @@ class _BrainPlaygroundFlowSheetState extends State<BrainPlaygroundFlowSheet> {
                                           ? Icons.psychology_alt_rounded
                                           : Icons.lightbulb_outline_rounded,
                                       size: 18,
-                                      color: isCorrect
-                                          ? AppColors.pippin
-                                          : AppColors.seren,
+                                      color: isCorrect ? sageAccent : echoAccent,
                                     ),
                                     const SizedBox(width: 8),
                                     Expanded(
@@ -3743,8 +3785,8 @@ class _BrainPlaygroundFlowSheetState extends State<BrainPlaygroundFlowSheet> {
                                           fontSize: 12,
                                           fontWeight: FontWeight.w800,
                                           color: isCorrect
-                                              ? AppColors.pippin
-                                              : AppColors.seren,
+                                              ? sageAccent
+                                              : echoAccent,
                                         ),
                                       ),
                                     ),
@@ -3753,7 +3795,10 @@ class _BrainPlaygroundFlowSheetState extends State<BrainPlaygroundFlowSheet> {
                                 const SizedBox(height: 6),
                                 Text(
                                   l10n.tr(puzzle.explanationKey),
-                                  style: const TextStyle(fontSize: 13),
+                                  style: TextStyle(
+                                    fontSize: 13,
+                                    color: AppColors.textPrimary(context),
+                                  ),
                                 ),
                                 const SizedBox(height: 12),
 
@@ -3918,6 +3963,12 @@ class _BrainPlaygroundFlowSheetState extends State<BrainPlaygroundFlowSheet> {
                     if (currentIndex > 0)
                       OutlinedButton(
                         key: const ValueKey('btn_bp_prev_puzzle'),
+                        style: OutlinedButton.styleFrom(
+                          foregroundColor: echoAccent,
+                          side: BorderSide(
+                            color: echoAccent.withValues(alpha: 0.35),
+                          ),
+                        ),
                         onPressed: () => expProvider
                             .goToBrainPlaygroundPuzzleIndex(currentIndex - 1),
                         child: Text(l10n.tr('exp_previous_step')),
@@ -3925,6 +3976,11 @@ class _BrainPlaygroundFlowSheetState extends State<BrainPlaygroundFlowSheet> {
                     const Spacer(),
                     ElevatedButton(
                       key: const ValueKey('btn_bp_next_or_finish'),
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: echoAccent,
+                        foregroundColor: Colors.white,
+                        elevation: 0,
+                      ),
                       onPressed: isAnswered
                           ? () async {
                               if (isLastPuzzle) {

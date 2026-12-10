@@ -1,9 +1,11 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
+import '../../core/l10n/app_localizations.dart';
 import '../../core/theme/app_colors.dart';
 import '../../data/models/journal_prompt.dart';
 import '../../providers/settings_provider.dart';
+import '../screens/nest/bird_house_shared.dart';
 
 class JournalPromptCarousel extends StatefulWidget {
   final ValueChanged<JournalPrompt> onAnswerPrompt;
@@ -52,11 +54,8 @@ class _JournalPromptCarouselState extends State<JournalPromptCarousel> {
       return const SizedBox.shrink();
     }
 
-    final accent = AppColors.adaptive(
-      context,
-      dark: AppColors.accent,
-      light: AppColors.twillDark,
-    );
+    final echoAccent = AppColors.echoAdaptive(context);
+    final l10n = context.l10n;
 
     return Container(
       margin: const EdgeInsets.only(bottom: 16),
@@ -71,22 +70,22 @@ class _JournalPromptCarouselState extends State<JournalPromptCarousel> {
                 Icon(
                   Icons.lightbulb_outline_rounded,
                   size: 16,
-                  color: accent,
+                  color: echoAccent,
                 ),
                 const SizedBox(width: 6),
-                Text(
-                  'Daily Reflection Prompt',
-                  style: TextStyle(
-                    fontSize: 13,
-                    fontWeight: FontWeight.w700,
-                    color: AppColors.adaptive(
-                      context,
-                      dark: AppColors.gray300,
-                      light: AppColors.lightTextPrimary,
+                Expanded(
+                  child: Text(
+                    l10n.tr('w4_prompt_daily_title'),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontSize: 13,
+                      fontWeight: FontWeight.w700,
+                      color: AppColors.textPrimary(context),
                     ),
                   ),
                 ),
-                const Spacer(),
+                const SizedBox(width: 6),
                 InkWell(
                   onTap: _shufflePrompt,
                   borderRadius: BorderRadius.circular(8),
@@ -98,15 +97,15 @@ class _JournalPromptCarouselState extends State<JournalPromptCarousel> {
                         Icon(
                           Icons.casino_outlined,
                           size: 14,
-                          color: accent,
+                          color: echoAccent,
                         ),
                         const SizedBox(width: 4),
                         Text(
-                          'Shuffle',
+                          l10n.tr('w4_prompt_shuffle'),
                           style: TextStyle(
                             fontSize: 11,
                             fontWeight: FontWeight.w700,
-                            color: accent,
+                            color: echoAccent,
                           ),
                         ),
                       ],
@@ -133,59 +132,52 @@ class _JournalPromptCarouselState extends State<JournalPromptCarousel> {
                   light: Color.lerp(item.color, Colors.black, 0.25) ?? item.color,
                 );
                 return Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 4),
+                  padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 4),
                   child: Container(
                     padding: const EdgeInsets.all(14),
-                    decoration: BoxDecoration(
-                      color: AppColors.adaptive(
-                        context,
-                        dark: const Color(0xFF1B1D25),
-                        light: Colors.white,
-                      ),
-                      borderRadius: BorderRadius.circular(16),
-                      border: Border.all(
-                        color: item.color.withValues(alpha: 0.35),
-                        width: 1,
-                      ),
+                    decoration: sanctuarySurfaceDecoration(
+                      context,
+                      radius: 20,
+                      lightBaseColor: const Color(0xFFFDF6EA),
+                      darkBaseColor: const Color(0xFF28221C),
                     ),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        // Category pill + Icon
+                        // Flat category dot + label (no nested box)
                         Row(
                           children: [
                             Container(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 8,
-                                vertical: 3,
-                              ),
+                              width: 6,
+                              height: 6,
                               decoration: BoxDecoration(
-                                color: item.color.withValues(
-                                  alpha: AppColors.isDark(context) ? 0.18 : 0.14,
-                                ),
-                                borderRadius: BorderRadius.circular(8),
-                              ),
-                              child: Row(
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  Icon(item.icon, size: 12, color: itemAccent),
-                                  const SizedBox(width: 4),
-                                  Text(
-                                    item.category,
-                                    style: TextStyle(
-                                      fontSize: 10,
-                                      fontWeight: FontWeight.w800,
-                                      color: itemAccent,
-                                    ),
-                                  ),
-                                ],
+                                color: echoAccent,
+                                shape: BoxShape.circle,
                               ),
                             ),
-                            const Spacer(),
+                            const SizedBox(width: 6),
+                            Icon(item.icon, size: 13, color: itemAccent),
+                            const SizedBox(width: 5),
+                            Expanded(
+                              child: Text(
+                                item.category,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(
+                                  fontSize: 11,
+                                  fontWeight: FontWeight.w700,
+                                  color: itemAccent,
+                                ),
+                              ),
+                            ),
+                            const SizedBox(width: 8),
                             Text(
                               '${index + 1}/${_prompts.length}',
                               style: TextStyle(
-                                fontSize: 10,
+                                fontSize: 10.5,
+                                fontFeatures: const [
+                                  FontFeature.tabularFigures(),
+                                ],
                                 color: AppColors.textSecondary(context),
                               ),
                             ),
@@ -220,16 +212,13 @@ class _JournalPromptCarouselState extends State<JournalPromptCarousel> {
                             child: Container(
                               padding: const EdgeInsets.symmetric(
                                 horizontal: 10,
-                                vertical: 4,
+                                vertical: 5,
                               ),
                               decoration: BoxDecoration(
-                                color: AppColors.accent.withValues(
-                                  alpha: AppColors.isDark(context) ? 0.2 : 0.14,
+                                color: echoAccent.withValues(
+                                  alpha: AppColors.isDark(context) ? 0.18 : 0.12,
                                 ),
-                                borderRadius: BorderRadius.circular(8),
-                                border: Border.all(
-                                  color: AppColors.accent.withValues(alpha: 0.4),
-                                ),
+                                borderRadius: BorderRadius.circular(999),
                               ),
                               child: Row(
                                 mainAxisSize: MainAxisSize.min,
@@ -237,15 +226,15 @@ class _JournalPromptCarouselState extends State<JournalPromptCarousel> {
                                   Icon(
                                     Icons.edit_note_rounded,
                                     size: 14,
-                                    color: accent,
+                                    color: echoAccent,
                                   ),
                                   const SizedBox(width: 4),
                                   Text(
-                                    'Answer Prompt',
+                                    l10n.tr('w4_prompt_answer_cta'),
                                     style: TextStyle(
                                       fontSize: 11,
                                       fontWeight: FontWeight.w700,
-                                      color: accent,
+                                      color: echoAccent,
                                     ),
                                   ),
                                 ],

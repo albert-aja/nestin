@@ -7,7 +7,9 @@ import '../../../../domain/money/money_amount.dart';
 import '../../../../providers/money_provider.dart';
 import '../../../../providers/settings_provider.dart';
 import '../../../widgets/money/money_editor_dialogs.dart';
+import '../../../widgets/sanctuary_primitives.dart';
 import '../../../widgets/security_pin_gate_sheet.dart';
+import '../../nest/bird_house_shared.dart';
 import 'money_budgets_recurring_reports_views.dart';
 import 'money_transactions_accounts_views.dart';
 
@@ -180,7 +182,7 @@ class _MoneyHubScreenState extends State<MoneyHubScreen> {
     } else {
       content = Column(
         children: [
-          _buildHeaderBar(context, provider),
+          if (!widget.standalone) _buildHeaderBar(context, provider),
           _buildSectionSelector(),
           Expanded(
             child: switch (_section) {
@@ -204,52 +206,102 @@ class _MoneyHubScreenState extends State<MoneyHubScreen> {
 
     if (widget.standalone) {
       final l10n = context.l10n;
+      final twillAccent = AppColors.twillAdaptive(context);
       return Scaffold(
-        appBar: AppBar(
-          title: Text(
-            l10n.tr('twill_money_management_2'),
-          ),
-        ),
-        body: content,
-        floatingActionButton: FloatingActionButton(
-          onPressed: () => showMoneyTransactionSheet(context),
-          backgroundColor: kTwillAmber,
-          foregroundColor: Colors.black,
-          tooltip: l10n.tr('add_transaction'),
-          child: const Icon(Icons.add_rounded),
+        backgroundColor: AppColors.scaffoldBg(context),
+        body: Stack(
+          children: [
+            Positioned(
+              top: 0,
+              left: 0,
+              right: 0,
+              child: AtmosphericSkyWash.domain(
+                tint: AppColors.twill,
+                darkTint: AppColors.twillLight,
+              ),
+            ),
+            SafeArea(
+              child: Column(
+                children: [
+                  SanctuaryInnerHeader(
+                    backButtonKey: const Key('money_hub_back_btn'),
+                    title: l10n.tr('twill_money_management_2'),
+                    actions: [
+                      if (provider.isAuthenticated && provider.isPinUnlocked) ...[
+                        Material(
+                          type: MaterialType.transparency,
+                          child: InkWell(
+                            key: const Key('money_header_currency_btn'),
+                            onTap: () => showMoneySettingsDialog(context),
+                            borderRadius: BorderRadius.circular(999),
+                            child: Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 10,
+                                vertical: 6,
+                              ),
+                              decoration: BoxDecoration(
+                                color: twillAccent.withValues(alpha: 0.14),
+                                borderRadius: BorderRadius.circular(999),
+                              ),
+                              child: Text(
+                                provider.currency.symbol,
+                                style: TextStyle(
+                                  fontWeight: FontWeight.w700,
+                                  fontSize: 12,
+                                  color: twillAccent,
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
+                        IconButton(
+                          key: const Key('money_header_categories_btn'),
+                          tooltip: l10n.tr('categories'),
+                          icon: Icon(
+                            Icons.category_outlined,
+                            size: 20,
+                            color: AppColors.textSecondary(context),
+                          ),
+                          onPressed: () => showMoneyCategoriesSheet(context),
+                          visualDensity: VisualDensity.compact,
+                        ),
+                        sanctuarySculptedAddButton(
+                          context: context,
+                          buttonKey: const Key('money_header_add_btn'),
+                          accentColor: twillAccent,
+                          tooltip: l10n.tr('add_transaction'),
+                          onPressed: () => showMoneyTransactionSheet(context),
+                        ),
+                      ],
+                    ],
+                  ),
+                  Expanded(child: content),
+                ],
+              ),
+            ),
+          ],
         ),
       );
     }
 
-    return content;
+    return Material(
+      color: AppColors.scaffoldBg(context),
+      child: content,
+    );
   }
 
   Widget _buildHeaderBar(BuildContext context, MoneyProvider provider) {
     final l10n = context.l10n;
     final dueCount = provider.dueRecurringTemplates().length;
+    final twillAccent = AppColors.twillAdaptive(context);
     return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 10, 16, 6),
+      padding: const EdgeInsets.fromLTRB(16, 4, 12, 6),
       child: Row(
         children: [
-          Container(
-            width: 38,
-            height: 38,
-            decoration: BoxDecoration(
-              color: kTwillAmber.withValues(alpha: 0.16),
-              borderRadius: BorderRadius.circular(12),
-            ),
-            child: ClipRRect(
-              borderRadius: BorderRadius.circular(12),
-              child: Image.asset(
-                'assets/mascots/sprites/twill/budgeted.png',
-                fit: BoxFit.contain,
-                errorBuilder: (_, _, _) => const Icon(
-                  Icons.account_balance_wallet_rounded,
-                  color: kTwillAmber,
-                  size: 20,
-                ),
-              ),
-            ),
+          Icon(
+            Icons.account_balance_wallet_outlined,
+            color: twillAccent,
+            size: 20,
           ),
           const SizedBox(width: 10),
           Expanded(
@@ -259,43 +311,68 @@ class _MoneyHubScreenState extends State<MoneyHubScreen> {
                 Text(
                   l10n.tr('twill_money_organizer'),
                   overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w800),
+                  style: TextStyle(
+                    fontSize: 15,
+                    fontWeight: FontWeight.w700,
+                    color: AppColors.textPrimary(context),
+                  ),
                 ),
                 Text(
                   dueCount > 0
-                      ? l10n.tr('recurring_due_wallets', {'dueCount': dueCount, 'provider_length': provider.activeAccounts.length})
-                      : l10n.tr('active_wallet_s_local_ledger', {'provider_length': provider.activeAccounts.length}),
+                      ? l10n.tr('recurring_due_wallets', {
+                          'dueCount': dueCount,
+                          'provider_length': provider.activeAccounts.length,
+                        })
+                      : l10n.tr('active_wallet_s_local_ledger', {
+                          'provider_length': provider.activeAccounts.length,
+                        }),
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(
-                    fontSize: 11,
+                    fontSize: 11.5,
                     color: AppColors.textSecondary(context),
+                    fontFeatures: const [FontFeature.tabularFigures()],
                   ),
                 ),
               ],
             ),
           ),
-          ActionChip(
-            label: Text(
-              provider.currency.symbol,
-              style: TextStyle(
-                fontWeight: FontWeight.w800,
-                fontSize: 11,
-                color: AppColors.adaptive(
-                  context,
-                  dark: kTwillAmber,
-                  light: AppColors.twillDark,
+          InkWell(
+            onTap: () => showMoneySettingsDialog(context),
+            borderRadius: BorderRadius.circular(999),
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+              decoration: BoxDecoration(
+                color: twillAccent.withValues(alpha: 0.14),
+                borderRadius: BorderRadius.circular(999),
+              ),
+              child: Text(
+                provider.currency.symbol,
+                style: TextStyle(
+                  fontWeight: FontWeight.w700,
+                  fontSize: 12,
+                  color: twillAccent,
                 ),
               ),
             ),
-            onPressed: () => showMoneySettingsDialog(context),
-            visualDensity: VisualDensity.compact,
           ),
           IconButton(
             tooltip: context.l10n.tr('categories'),
-            icon: const Icon(Icons.category_outlined, size: 20),
+            icon: Icon(
+              Icons.category_outlined,
+              size: 20,
+              color: AppColors.textSecondary(context),
+            ),
             onPressed: () => showMoneyCategoriesSheet(context),
             visualDensity: VisualDensity.compact,
           ),
+          if (!widget.standalone)
+            sanctuarySculptedAddButton(
+              context: context,
+              buttonKey: const Key('money_header_add_btn'),
+              accentColor: twillAccent,
+              tooltip: l10n.tr('add_transaction'),
+              onPressed: () => showMoneyTransactionSheet(context),
+            ),
         ],
       ),
     );
@@ -303,34 +380,61 @@ class _MoneyHubScreenState extends State<MoneyHubScreen> {
 
   Widget _buildSectionSelector() {
     final l10n = context.l10n;
+    final twillAccent = AppColors.twillAdaptive(context);
+    final isDark = AppColors.isDark(context);
     return SingleChildScrollView(
+      clipBehavior: Clip.none,
       scrollDirection: Axis.horizontal,
-      padding: const EdgeInsets.fromLTRB(16, 2, 16, 8),
+      padding: const EdgeInsets.fromLTRB(16, 2, 16, 10),
       child: Row(
         children: MoneySection.values.map((s) {
           final selected = _section == s;
           return Padding(
-            padding: const EdgeInsets.only(right: 6),
-            child: ChoiceChip(
-              selected: selected,
-              selectedColor: kTwillAmber,
-              backgroundColor: AppColors.cardSurface(context),
-              avatar: Icon(
-                s.icon,
-                size: 14,
-                color: selected
-                    ? Colors.black
-                    : AppColors.textSecondary(context),
-              ),
-              label: Text(
-                s.localizedLabel(l10n),
-                style: TextStyle(
-                  fontSize: 12,
-                  fontWeight: FontWeight.w700,
-                  color: selected ? Colors.black : AppColors.textPrimary(context),
+            padding: const EdgeInsets.only(right: 8),
+            child: InkWell(
+              onTap: () => setState(() => _section = s),
+              borderRadius: BorderRadius.circular(999),
+              child: Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 13,
+                  vertical: 8,
+                ),
+                decoration: BoxDecoration(
+                  color: selected
+                      ? twillAccent
+                      : (isDark ? AppColors.darkCard : AppColors.lightCard),
+                  borderRadius: BorderRadius.circular(999),
+                  border: !selected && !isDark
+                      ? Border.all(
+                          color: AppColors.lightCardEdgeHairline,
+                          width: 0.5,
+                        )
+                      : null,
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(
+                      s.icon,
+                      size: 14,
+                      color: selected
+                          ? Colors.white
+                          : AppColors.textSecondary(context),
+                    ),
+                    const SizedBox(width: 6),
+                    Text(
+                      s.localizedLabel(l10n),
+                      style: TextStyle(
+                        fontSize: 12.5,
+                        fontWeight: FontWeight.w600,
+                        color: selected
+                            ? Colors.white
+                            : AppColors.textPrimary(context),
+                      ),
+                    ),
+                  ],
                 ),
               ),
-              onSelected: (_) => setState(() => _section = s),
             ),
           );
         }).toList(),
@@ -359,23 +463,19 @@ class _MoneyOverviewView extends StatelessWidget {
     final recentTxs = provider.transactions.take(5).toList();
     final hasAnyAccounts = provider.activeAccounts.isNotEmpty;
 
-    final isDark = AppColors.isDark(context);
-    final amberInk = AppColors.adaptive(
-      context,
-      dark: kTwillAmber,
-      light: AppColors.twillDark,
-    );
+    final twillAccent = AppColors.twillAdaptive(context);
+    final sageAccent = AppColors.sageAdaptive(context);
+    final terracottaAccent = AppColors.rooAdaptive(context);
+    final disableAnimations =
+        MediaQuery.maybeDisableAnimationsOf(context) ?? false;
 
     return ListView(
-      padding: const EdgeInsets.fromLTRB(16, 4, 16, 90),
+      padding: const EdgeInsets.fromLTRB(16, 4, 16, 36),
       children: [
         // Month Switcher
         Container(
           padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-          decoration: BoxDecoration(
-            color: AppColors.cardSurface(context),
-            borderRadius: BorderRadius.circular(14),
-          ),
+          decoration: sanctuarySurfaceDecoration(context, radius: 16),
           child: Row(
             children: [
               IconButton(
@@ -388,7 +488,9 @@ class _MoneyOverviewView extends StatelessWidget {
                   child: Text(
                     context.l10n.formatDate(period, 'MMMM yyyy'),
                     style: const TextStyle(
-                        fontWeight: FontWeight.w800, fontSize: 14),
+                      fontWeight: FontWeight.w700,
+                      fontSize: 14.5,
+                    ),
                   ),
                 ),
               ),
@@ -402,149 +504,203 @@ class _MoneyOverviewView extends StatelessWidget {
         ),
         const SizedBox(height: 12),
 
-        // Balance + Period Summary Hero Card
+        // Dark-Contrast Personal Balance Hero Card (matches TwillHouseScreen)
         Container(
-          padding: const EdgeInsets.all(16),
-          decoration: BoxDecoration(
-            gradient: LinearGradient(
-              colors: isDark
-                  ? const [Color(0xFF231F18), AppColors.darkCard]
-                  : const [AppColors.twillSoft, Color(0xFFFFF7ED)],
-              begin: Alignment.topLeft,
-              end: Alignment.bottomRight,
-            ),
-            borderRadius: BorderRadius.circular(18),
-            border: Border.all(
-              color: kTwillAmber.withValues(alpha: isDark ? 0.38 : 0.45),
-            ),
-          ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                children: [
-                  Expanded(
-                    child: Text(
-                      context.l10n.tr('money_combined_balance'),
-                      style: TextStyle(
-                        fontSize: 12,
-                        color: AppColors.textSecondary(context),
+          key: const Key('money_overview_hero_card'),
+          decoration: AppColors.darkFocalCardDecoration(context, radius: 22),
+          child: ClipRRect(
+            borderRadius: BorderRadius.circular(22),
+            child: CustomPaint(
+              painter: AtmosphericBackdropPainter(
+                style: AtmosphericBackdropStyle.wovenLedger,
+                isDark: true,
+                disableAnimations: disableAnimations,
+              ),
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(18, 18, 18, 16),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        Expanded(
+                          child: Text(
+                            context.l10n.tr('money_combined_balance'),
+                            style: const TextStyle(
+                              fontSize: 12.5,
+                              fontWeight: FontWeight.w500,
+                              color: AppColors.darkTextSecondary,
+                            ),
+                          ),
+                        ),
+                        InkWell(
+                          onTap: () => onJumpSection(MoneySection.accounts),
+                          borderRadius: BorderRadius.circular(999),
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 10,
+                              vertical: 5,
+                            ),
+                            decoration: BoxDecoration(
+                              color: Colors.white.withValues(alpha: 0.12),
+                              borderRadius: BorderRadius.circular(999),
+                            ),
+                            child: Text(
+                              context.l10n.tr('wallets'),
+                              style: const TextStyle(
+                                fontSize: 11.5,
+                                fontWeight: FontWeight.w600,
+                                color: AppColors.darkTextPrimary,
+                              ),
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 6),
+                    Text(
+                      provider.formatAmount(provider.combinedActiveBalanceMinor),
+                      style: const TextStyle(
+                        fontSize: 28,
+                        fontWeight: FontWeight.w700,
+                        letterSpacing: -0.6,
+                        color: AppColors.darkTextPrimary,
+                        fontFeatures: [FontFeature.tabularFigures()],
                       ),
                     ),
-                  ),
-                  TextButton(
-                    onPressed: () => onJumpSection(MoneySection.accounts),
-                    child: Text(
-                        context.l10n.tr('wallets'),
-                        style: TextStyle(fontSize: 11, color: amberInk)),
-                  ),
-                ],
-              ),
-              Text(
-                provider.formatAmount(provider.combinedActiveBalanceMinor),
-                style: TextStyle(
-                  fontSize: 26,
-                  fontWeight: FontWeight.w900,
-                  color: AppColors.textPrimary(context),
+                    const SizedBox(height: 14),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: _SummaryMetricTile(
+                            label: context.l10n.tr('money_income'),
+                            value:
+                                provider.formatAmount(summary.totalIncomeMinor),
+                            color: AppColors.semanticSageLight,
+                            icon: MoneyTransactionType.income.icon,
+                            onDarkHero: true,
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: _SummaryMetricTile(
+                            label: context.l10n.tr('expenses'),
+                            value: provider.formatAmount(
+                              summary.totalExpenseMinor,
+                            ),
+                            color: AppColors.rooLight,
+                            icon: MoneyTransactionType.expense.icon,
+                            onDarkHero: true,
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: _SummaryMetricTile(
+                            label: context.l10n.tr('net_flow'),
+                            value: provider.formatAmount(
+                              summary.netCashFlowMinor,
+                              showPlusSign: true,
+                            ),
+                            color: summary.netCashFlowMinor >= 0
+                                ? AppColors.semanticSageLight
+                                : AppColors.rooLight,
+                            icon: Icons.trending_flat_rounded,
+                            onDarkHero: true,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
                 ),
               ),
-              const SizedBox(height: 12),
-              Row(
-                children: [
-                  Expanded(
-                    child: _SummaryMetricTile(
-                      label: context.l10n.tr('money_income'),
-                      value: provider.formatAmount(summary.totalIncomeMinor),
-                      color: MoneyTransactionType.income.color,
-                      icon: MoneyTransactionType.income.icon,
-                    ),
-                  ),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child: _SummaryMetricTile(
-                      label: context.l10n.tr('expenses'),
-                      value: provider.formatAmount(summary.totalExpenseMinor),
-                      color: MoneyTransactionType.expense.color,
-                      icon: MoneyTransactionType.expense.icon,
-                    ),
-                  ),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child: _SummaryMetricTile(
-                      label: context.l10n.tr('net_flow'),
-                      value: provider.formatAmount(
-                        summary.netCashFlowMinor,
-                        showPlusSign: true,
-                      ),
-                      color: summary.netCashFlowMinor >= 0
-                          ? AppColors.success
-                          : AppColors.error,
-                      icon: Icons.trending_flat_rounded,
-                    ),
-                  ),
-                ],
-              ),
-            ],
+            ),
           ),
         ),
         const SizedBox(height: 12),
 
-        // Quick Action Shortcuts (+ Income, + Expense, Transfer)
+        // Quick Action Shortcuts (+ Expense, + Income, Transfer)
         Row(
           children: [
             Expanded(
-              child: ElevatedButton.icon(
-                onPressed: () => showMoneyTransactionSheet(
-                  context,
-                  initialType: MoneyTransactionType.income,
-                ),
-                icon: const Icon(Icons.south_west_rounded, size: 15),
-                label: Text('+ ${context.l10n.tr('money_income')}',
-                    style: const TextStyle(fontSize: 11)),
-                style: ElevatedButton.styleFrom(
-                  backgroundColor:
-                      MoneyTransactionType.income.color.withValues(alpha: 0.18),
-                  foregroundColor: MoneyTransactionType.income.color,
-                  elevation: 0,
-                  padding: const EdgeInsets.symmetric(vertical: 10),
-                ),
-              ),
-            ),
-            const SizedBox(width: 8),
-            Expanded(
-              child: ElevatedButton.icon(
+              child: TextButton.icon(
                 onPressed: () => showMoneyTransactionSheet(
                   context,
                   initialType: MoneyTransactionType.expense,
                 ),
                 icon: const Icon(Icons.north_east_rounded, size: 15),
-                label: Text('+ ${context.l10n.tr('money_expense')}',
-                    style: const TextStyle(fontSize: 11)),
-                style: ElevatedButton.styleFrom(
-                  backgroundColor:
-                      MoneyTransactionType.expense.color.withValues(alpha: 0.18),
-                  foregroundColor: MoneyTransactionType.expense.color,
-                  elevation: 0,
-                  padding: const EdgeInsets.symmetric(vertical: 10),
+                label: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Text(
+                    '+ ${context.l10n.tr('money_expense')}',
+                    style: const TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ),
+                style: TextButton.styleFrom(
+                  backgroundColor: terracottaAccent.withValues(alpha: 0.14),
+                  foregroundColor: terracottaAccent,
+                  minimumSize: const Size(0, 44),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(999),
+                  ),
                 ),
               ),
             ),
             const SizedBox(width: 8),
             Expanded(
-              child: ElevatedButton.icon(
+              child: TextButton.icon(
+                onPressed: () => showMoneyTransactionSheet(
+                  context,
+                  initialType: MoneyTransactionType.income,
+                ),
+                icon: const Icon(Icons.south_west_rounded, size: 15),
+                label: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Text(
+                    '+ ${context.l10n.tr('money_income')}',
+                    style: const TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ),
+                style: TextButton.styleFrom(
+                  backgroundColor: sageAccent.withValues(alpha: 0.14),
+                  foregroundColor: sageAccent,
+                  minimumSize: const Size(0, 44),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(999),
+                  ),
+                ),
+              ),
+            ),
+            const SizedBox(width: 8),
+            Expanded(
+              child: TextButton.icon(
                 onPressed: () => showMoneyTransactionSheet(
                   context,
                   initialType: MoneyTransactionType.transfer,
                 ),
                 icon: const Icon(Icons.swap_horiz_rounded, size: 15),
-                label: Text(context.l10n.tr('money_transfer'),
-                    style: const TextStyle(fontSize: 11)),
-                style: ElevatedButton.styleFrom(
-                  backgroundColor:
-                      MoneyTransactionType.transfer.color.withValues(alpha: 0.18),
-                  foregroundColor: MoneyTransactionType.transfer.color,
-                  elevation: 0,
-                  padding: const EdgeInsets.symmetric(vertical: 10),
+                label: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Text(
+                    context.l10n.tr('money_transfer'),
+                    style: const TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ),
+                style: TextButton.styleFrom(
+                  backgroundColor: AppColors.subtleFill(context),
+                  foregroundColor: AppColors.textPrimary(context),
+                  minimumSize: const Size(0, 44),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(999),
+                  ),
                 ),
               ),
             ),
@@ -556,11 +712,7 @@ class _MoneyOverviewView extends StatelessWidget {
           // Meaningful Empty State for New Users
           Container(
             padding: const EdgeInsets.all(20),
-            decoration: BoxDecoration(
-              color: AppColors.cardSurface(context),
-              borderRadius: BorderRadius.circular(18),
-              border: Border.all(color: AppColors.border(context)),
-            ),
+            decoration: sanctuarySurfaceDecoration(context, radius: 20),
             child: Column(
               children: [
                 SizedBox(
@@ -570,7 +722,7 @@ class _MoneyOverviewView extends StatelessWidget {
                     fit: BoxFit.contain,
                     errorBuilder: (_, _, _) => Icon(
                       Icons.savings_outlined,
-                      color: amberInk,
+                      color: twillAccent,
                       size: 48,
                     ),
                   ),
@@ -578,27 +730,35 @@ class _MoneyOverviewView extends StatelessWidget {
                 const SizedBox(height: 10),
                 Text(
                   context.l10n.tr('welcome_to_twill_money'),
-                  style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800),
+                  style: const TextStyle(
+                    fontSize: 16,
+                    fontWeight: FontWeight.w700,
+                  ),
                 ),
                 const SizedBox(height: 6),
                 Text(
                   context.l10n.tr('start_by_creating_your_first_wallet'),
                   textAlign: TextAlign.center,
                   style: TextStyle(
-                    fontSize: 12,
+                    fontSize: 12.5,
                     color: AppColors.textSecondary(context),
                   ),
                 ),
                 const SizedBox(height: 14),
-                ElevatedButton.icon(
+                FilledButton.icon(
                   onPressed: () => showMoneyAccountDialog(context),
                   icon: const Icon(Icons.add_rounded, size: 18),
                   label: Text(
                     context.l10n.tr('create_first_account'),
                   ),
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: kTwillAmber,
-                    foregroundColor: Colors.black,
+                  style: FilledButton.styleFrom(
+                    backgroundColor: twillAccent,
+                    foregroundColor: Colors.white,
+                    elevation: 0,
+                    minimumSize: const Size(0, 44),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(999),
+                    ),
                   ),
                 ),
               ],
@@ -607,11 +767,8 @@ class _MoneyOverviewView extends StatelessWidget {
         ] else ...[
           // Monthly Income vs Expense Mini Chart
           Container(
-            padding: const EdgeInsets.all(14),
-            decoration: BoxDecoration(
-              color: AppColors.cardSurface(context),
-              borderRadius: BorderRadius.circular(16),
-            ),
+            padding: const EdgeInsets.all(16),
+            decoration: sanctuarySurfaceDecoration(context, radius: 20),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
@@ -621,18 +778,21 @@ class _MoneyOverviewView extends StatelessWidget {
                       child: Text(
                         context.l10n.tr('monthly_income_vs_expense'),
                         style: const TextStyle(
-                            fontSize: 13, fontWeight: FontWeight.w800),
+                          fontSize: 14,
+                          fontWeight: FontWeight.w700,
+                        ),
                       ),
                     ),
                     TextButton(
                       onPressed: () => onJumpSection(MoneySection.reports),
                       child: Text(
-                          context.l10n.tr('reports'),
-                          style: TextStyle(fontSize: 11, color: amberInk)),
+                        context.l10n.tr('reports'),
+                        style: TextStyle(fontSize: 12, color: twillAccent),
+                      ),
                     ),
                   ],
                 ),
-                const SizedBox(height: 6),
+                const SizedBox(height: 8),
                 _DualBarSummary(
                   incomeMinor: summary.totalIncomeMinor,
                   expenseMinor: summary.totalExpenseMinor,
@@ -646,18 +806,17 @@ class _MoneyOverviewView extends StatelessWidget {
           // Top Category Breakdown
           if (breakdown.isNotEmpty) ...[
             Container(
-              padding: const EdgeInsets.all(14),
-              decoration: BoxDecoration(
-                color: AppColors.cardSurface(context),
-                borderRadius: BorderRadius.circular(16),
-              ),
+              padding: const EdgeInsets.all(16),
+              decoration: sanctuarySurfaceDecoration(context, radius: 20),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
                     context.l10n.tr('spending_breakdown_by_category'),
                     style: const TextStyle(
-                        fontSize: 13, fontWeight: FontWeight.w800),
+                      fontSize: 14,
+                      fontWeight: FontWeight.w700,
+                    ),
                   ),
                   const SizedBox(height: 10),
                   ...breakdown.take(4).map(
@@ -665,21 +824,25 @@ class _MoneyOverviewView extends StatelessWidget {
                           padding: const EdgeInsets.only(bottom: 8),
                           child: Row(
                             children: [
-                              Icon(row.category.icon,
-                                  size: 14, color: row.category.color),
+                              Icon(
+                                row.category.icon,
+                                size: 15,
+                                color: row.category.color,
+                              ),
                               const SizedBox(width: 8),
                               Expanded(
                                 child: Text(
                                   row.category.displayName,
                                   overflow: TextOverflow.ellipsis,
-                                  style: const TextStyle(fontSize: 12),
+                                  style: const TextStyle(fontSize: 12.5),
                                 ),
                               ),
                               Text(
                                 '${provider.formatAmount(row.spentMinor)} (${row.percentOfExpenses}%)',
                                 style: const TextStyle(
                                   fontSize: 12,
-                                  fontWeight: FontWeight.w700,
+                                  fontWeight: FontWeight.w600,
+                                  fontFeatures: [FontFeature.tabularFigures()],
                                 ),
                               ),
                             ],
@@ -694,11 +857,8 @@ class _MoneyOverviewView extends StatelessWidget {
 
           // Budget Utilization Card
           Container(
-            padding: const EdgeInsets.all(14),
-            decoration: BoxDecoration(
-              color: AppColors.cardSurface(context),
-              borderRadius: BorderRadius.circular(16),
-            ),
+            padding: const EdgeInsets.all(16),
+            decoration: sanctuarySurfaceDecoration(context, radius: 20),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
@@ -708,14 +868,17 @@ class _MoneyOverviewView extends StatelessWidget {
                       child: Text(
                         context.l10n.tr('budget_utilization'),
                         style: const TextStyle(
-                            fontSize: 13, fontWeight: FontWeight.w800),
+                          fontSize: 14,
+                          fontWeight: FontWeight.w700,
+                        ),
                       ),
                     ),
                     TextButton(
                       onPressed: () => onJumpSection(MoneySection.budgets),
                       child: Text(
-                          context.l10n.tr('manage_2'),
-                          style: TextStyle(fontSize: 11, color: amberInk)),
+                        context.l10n.tr('manage_2'),
+                        style: TextStyle(fontSize: 12, color: twillAccent),
+                      ),
                     ),
                   ],
                 ),
@@ -757,28 +920,29 @@ class _MoneyOverviewView extends StatelessWidget {
                 child: Text(
                   context.l10n.tr('recent_transactions'),
                   style: const TextStyle(
-                      fontSize: 14, fontWeight: FontWeight.w800),
+                    fontSize: 15,
+                    fontWeight: FontWeight.w700,
+                  ),
                 ),
               ),
               TextButton(
                 onPressed: () => onJumpSection(MoneySection.transactions),
                 child: Text(
-                    context.l10n.tr('see_all'),
-                    style: TextStyle(fontSize: 11, color: amberInk)),
+                  context.l10n.tr('see_all'),
+                  style: TextStyle(fontSize: 12, color: twillAccent),
+                ),
               ),
             ],
           ),
           if (recentTxs.isEmpty)
-            Card(
-              color: AppColors.cardSurface(context),
-              child: Padding(
-                padding: const EdgeInsets.all(14),
-                child: Text(
-                  context.l10n.tr('no_transactions_recorded_yet'),
-                  style: TextStyle(
-                    fontSize: 12,
-                    color: AppColors.textSecondary(context),
-                  ),
+            Container(
+              decoration: sanctuarySurfaceDecoration(context, radius: 18),
+              padding: const EdgeInsets.all(14),
+              child: Text(
+                context.l10n.tr('no_transactions_recorded_yet'),
+                style: TextStyle(
+                  fontSize: 12.5,
+                  color: AppColors.textSecondary(context),
                 ),
               ),
             )
@@ -797,12 +961,14 @@ class _SummaryMetricTile extends StatelessWidget {
   final String value;
   final Color color;
   final IconData icon;
+  final bool onDarkHero;
 
   const _SummaryMetricTile({
     required this.label,
     required this.value,
     required this.color,
     required this.icon,
+    this.onDarkHero = false,
   });
 
   @override
@@ -810,8 +976,10 @@ class _SummaryMetricTile extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.all(10),
       decoration: BoxDecoration(
-        color: AppColors.recessedSurface(context),
-        borderRadius: BorderRadius.circular(12),
+        color: onDarkHero
+            ? Colors.white.withValues(alpha: 0.08)
+            : AppColors.recessedSurface(context),
+        borderRadius: BorderRadius.circular(14),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -825,8 +993,10 @@ class _SummaryMetricTile extends StatelessWidget {
                   label,
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(
-                    fontSize: 10,
-                    color: AppColors.textSecondary(context),
+                    fontSize: 10.5,
+                    color: onDarkHero
+                        ? AppColors.darkTextSecondary
+                        : AppColors.textSecondary(context),
                   ),
                 ),
               ),
@@ -839,8 +1009,9 @@ class _SummaryMetricTile extends StatelessWidget {
             overflow: TextOverflow.ellipsis,
             style: TextStyle(
               fontSize: 12,
-              fontWeight: FontWeight.w800,
+              fontWeight: FontWeight.w700,
               color: color,
+              fontFeatures: const [FontFeature.tabularFigures()],
             ),
           ),
         ],

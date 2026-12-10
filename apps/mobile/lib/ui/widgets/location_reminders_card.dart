@@ -4,7 +4,7 @@ import '../../core/theme/app_colors.dart';
 import '../../core/l10n/app_localizations.dart';
 import '../../data/models/location_reminder.dart';
 import '../../providers/geofence_provider.dart';
-import 'location_reminders_sheet.dart';
+import '../screens/scout/location_reminders_screen.dart';
 
 class LocationRemindersCard extends StatelessWidget {
   const LocationRemindersCard({super.key});
@@ -24,7 +24,7 @@ class LocationRemindersCard extends StatelessWidget {
         final perm = provider.permissionState;
 
         return InkWell(
-          onTap: () => LocationRemindersSheet.show(context),
+          onTap: () => LocationRemindersScreen.push(context),
           borderRadius: BorderRadius.circular(18),
           child: Container(
             padding: const EdgeInsets.all(16),

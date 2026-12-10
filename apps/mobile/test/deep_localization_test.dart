@@ -470,12 +470,12 @@ void main() {
 
         await tester.pumpWidget(env.wrap(const LocationRemindersSheet()));
         await tester.pumpAndSettle();
-        expect(find.text('Pengingat Lokasi Scout'), findsOneWidget);
+        expect(find.text('Pengingat Lokasi'), findsOneWidget);
 
         await tester.pumpWidget(env.wrap(const BeforeYouGoSheet()));
         await tester.pumpAndSettle();
         expect(
-          find.text('Daftar cek khusus & pengingat berangkat cerdas'),
+          find.text('0 / 5 siap'),
           findsOneWidget,
         );
       } finally {

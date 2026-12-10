@@ -14,22 +14,22 @@ class AppColors {
   static const Color primaryDark = Color(0xFF47682C); // Deep Sage Green
 
   // Top Navbar Wordmark Inks (Crisp Neutral)
-  static const Color wordmarkCharcoal = Color(0xFF18181A); // "nest" in Light Mode
-  static const Color wordmarkOffWhite = Color(0xFFF2F2F4); // "nest" in Dark Mode
+  static const Color wordmarkCharcoal = Color(0xFF232220); // "nest" in Light Mode
+  static const Color wordmarkOffWhite = Color(0xFFF2EFEA); // "nest" in Dark Mode
 
   // Global Secondary Ochre Accent
-  static const Color accent = Color(0xFFC99546);
-  static const Color accentLight = Color(0xFFDFB066);
-  static const Color accentGlow = Color(0x28C99546);
+  static const Color accent = Color(0xFFC48A3A);
+  static const Color accentLight = Color(0xFFDEA85B);
+  static const Color accentGlow = Color(0x28C48A3A);
 
   // ---------------------------------------------------------------------------
-  // Mascot Flock Domain Palettes & Semantic Sage
+  // Mascot Flock Domain Palettes & Semantic Sage (Muted & Grown-Up)
   // ---------------------------------------------------------------------------
-  // Roo (Clean Coral — Time, Alarms, Tasks, Habits, Timers & Digital Discipline)
-  static const Color roo = Color(0xFFE25D48);
-  static const Color rooLight = Color(0xFFE8725E);
-  static const Color rooDark = Color(0xFFC44632);
-  static const Color rooWash = Color(0xFFFBECE9);
+  // Roo (Muted Terracotta — Time, Alarms, Tasks, Habits, Timers & Digital Discipline)
+  static const Color roo = Color(0xFFC96A5B);
+  static const Color rooLight = Color(0xFFDA8577);
+  static const Color rooDark = Color(0xFFA85244);
+  static const Color rooWash = Color(0xFFF8ECE8);
   // Legacy Roo aliases preserved for backward compatibility
   static const Color rooCrimson = roo;
   static const Color rooCrimsonLight = rooLight;
@@ -55,7 +55,7 @@ class AppColors {
   // Seren (Muted Periwinkle — Personal Wellness, Sleep, Relaxation & Mental Aid)
   static const Color seren = Color(0xFF7B74A8);
   static const Color serenLight = Color(0xFF9D96C9);
-  static const Color serenWash = Color(0xFFECEAF5);
+  static const Color serenWash = Color(0xFFECEAF6);
   static const Color serenSoft = serenWash;
   static const Color serenDeep = Color(0xFF645D91);
   static const Color serenDark = Color(0xFF56507F);
@@ -79,64 +79,67 @@ class AppColors {
   static const Color serenTerracottaLight = Color(0xFFDA8577);
 
   // Twill (Warm Honey Ochre — Notes, Lists, Wishlist & Personal Money)
-  static const Color twill = Color(0xFFC99546);
-  static const Color twillLight = Color(0xFFDFB066);
-  static const Color twillDeep = Color(0xFFA87830);
-  static const Color twillDark = Color(0xFF966927);
+  static const Color twill = Color(0xFFC48A3A);
+  static const Color twillLight = Color(0xFFDEA85B);
+  static const Color twillDeep = Color(0xFFA3702B);
+  static const Color twillDark = Color(0xFF8F6123);
   static const Color twillWash = Color(0xFFF7EEDF);
   static const Color twillSoft = twillWash;
   static const Color twillBorder = Color(0xFFEBD8B6);
 
-  // Echo (Warm Cinnamon — Journal, Diary, Memories & Reflection)
-  static const Color echo = Color(0xFFB37A4C);
-  static const Color echoLight = Color(0xFFCC966B);
-  static const Color echoDark = Color(0xFF8C5B35);
+  // Echo (Warm Amber-Walnut — Journal, Diary, Memories & Reflection)
+  static const Color echo = Color(0xFFB87B3A);
+  static const Color echoLight = Color(0xFFD49A5A);
+  static const Color echoDark = Color(0xFF915E28);
   static const Color echoWash = Color(0xFFF4EAE1);
 
   // ---------------------------------------------------------------------------
-  // Dark Theme Surfaces (True Neutral Charcoal — zero brown/sepia, zero blue/indigo cast)
+  // Dark Theme Surfaces (Alive Open-Canvas Warm Neutral Charcoal)
   // ---------------------------------------------------------------------------
-  static const Color darkCanvas = Color(0xFF101012); // Open-canvas inner screen background
-  static const Color darkBg = Color(0xFF101012);
-  static const Color darkRecessed = Color(0xFF161619);
-  static const Color darkSheet = Color(0xFF1C1C1F);
-  static const Color darkCard = Color(0xFF1C1C1F); // Elevated sheet / root hub card surface
-  static const Color darkDock = Color(0xFF1C1C1F);
-  static const Color darkPanel = Color(0xFF1C1C1F);
-  static const Color darkCardElevated = Color(0xFF222226);
-  static const Color darkSurfaceSubtle = Color(0xFF1C1C1F);
-  static const Color darkTrack = Color(0xFF26262B);
-  static const Color darkHairline = Color(0xFF232328); // 0.5dp hairline divider
-  static const Color darkBorder = Color(0xFF232328);
-  static const Color darkBorderStrong = Color(0xFF2E2E34);
-  static const Color darkTextPrimary = Color(0xFFF2F2F4);
-  static const Color darkTextSecondary = Color(0xFF9A9AA2);
-  static const Color darkTextMuted = Color(0xFF787880);
-  static const Color darkSwitchThumb = Color(0xFFD4D4DA);
-  static const Color darkSwitchTrack = Color(0xFF2A2A30);
-  static const Color darkSurfaceDeep = Color(0xFF0E0E10);
+  static const Color darkCanvas = Color(0xFF161615); // Open-canvas background
+  static const Color darkBg = Color(0xFF161615);
+  static const Color darkRecessed = Color(0xFF1C1B1A);
+  static const Color darkSheet = Color(0xFF222120);
+  static const Color darkCard = Color(0xFF222120); // Elevated card / sheet surface
+  static const Color darkDock = Color(0xFF222120);
+  static const Color darkPanel = Color(0xFF222120);
+  static const Color darkCardElevated = Color(0xFF2A2927);
+  static const Color darkSurfaceSubtle = Color(0xFF222120);
+  static const Color darkTrack = Color(0xFF2E2D2B);
+  static const Color darkHairline = Color(0x17F2EFEA); // 0.5dp hairline (#F2EFEA @ 9%)
+  static const Color darkBorder = Color(0x17F2EFEA);
+  static const Color darkBorderStrong = Color(0x29F2EFEA);
+  static const Color darkTextPrimary = Color(0xFFF2EFEA);
+  static const Color darkTextSecondary = Color(0xFF9B968F);
+  static const Color darkTextMuted = Color(0xFF7D7872);
+  static const Color darkSwitchThumb = Color(0xFFF2EFEA);
+  static const Color darkSwitchTrack = Color(0xFF32312F);
+  static const Color darkSurfaceDeep = Color(0xFF111110);
+  static const Color darkFocalAudioCard = Color(0xFF1C1B22);
+  static const Color darkFocalAudioBorder = Color(0x1AF2EFEA);
   static const Color bedsideBg = Color(0xFF101012); // Active alarm / timer bedside dark canvas
   static const Color bedsideSheet = Color(0xFF18181B); // Active alarm challenge dark bedside surface
 
   // ---------------------------------------------------------------------------
-  // Light Theme Surfaces (Crisp Neutral Open-Canvas Sanctuary)
+  // Light Theme Surfaces (Alive Open-Canvas Warm Oat Sanctuary)
   // ---------------------------------------------------------------------------
-  static const Color lightCanvas = Color(0xFFFFFFFF); // Open-canvas inner screen background
-  static const Color lightBg = Color(0xFFF7F7F5); // Root hub / sheet subtle-lift background
-  static const Color lightRecessed = Color(0xFFF2F2F5); // Whisper-neutral inactive icon toggle fill
+  static const Color lightCanvas = Color(0xFFF7F5F0); // Warm oat open canvas
+  static const Color lightBg = Color(0xFFF7F5F0);
+  static const Color lightRecessed = Color(0xFFEFEDE7);
   static const Color lightSheet = Color(0xFFFFFFFF);
   static const Color lightCard = Color(0xFFFFFFFF);
   static const Color lightDock = Color(0xFFFFFFFF);
-  static const Color lightPanel = Color(0xFFF4F4F6);
-  static const Color lightCardElevated = Color(0xFFEFEFF2);
-  static const Color lightTrack = Color(0xFFE9E9ED);
-  static const Color lightHairline = Color(0xFFE6E6EA); // 0.5dp hairline divider
-  static const Color lightBorder = Color(0xFFE6E6EA);
-  static const Color lightTextPrimary = Color(0xFF18181A);
-  static const Color lightTextSecondary = Color(0xFF6C6C72);
-  static const Color lightTextMuted = Color(0xFF8E8E93);
+  static const Color lightPanel = Color(0xFFF1EFE9);
+  static const Color lightCardElevated = Color(0xFFECE9E2);
+  static const Color lightTrack = Color(0xFFE7E4DC);
+  static const Color lightHairline = Color(0x17232220); // 0.5dp hairline (#232220 @ 9%)
+  static const Color lightCardEdgeHairline = Color(0x12232220); // 0.5dp card edge (#232220 @ 7%)
+  static const Color lightBorder = Color(0x17232220);
+  static const Color lightTextPrimary = Color(0xFF232220);
+  static const Color lightTextSecondary = Color(0xFF6E6A63);
+  static const Color lightTextMuted = Color(0xFF8C877E);
   static const Color lightSwitchThumb = Color(0xFFFFFFFF);
-  static const Color lightSwitchTrack = Color(0xFFE4E4E8);
+  static const Color lightSwitchTrack = Color(0xFFE2DFD7);
 
   // ---------------------------------------------------------------------------
   // Neutral Slate & Gray Scale
@@ -334,6 +337,210 @@ class AppColors {
 
   static Color cardSurface(BuildContext context) =>
       isDark(context) ? darkCard : lightCard;
+
+  /// Whisper-soft Light Mode elevation shadow (`4%` black, `blurRadius: 12`, `(0, 4)`),
+  /// omitted in Dark Mode where `#222120` over `#161615` provides clean depth.
+  static List<BoxShadow> whisperCardShadow(BuildContext context) =>
+      isDark(context)
+          ? const []
+          : [
+              BoxShadow(
+                color: Colors.black.withValues(alpha: 0.04),
+                blurRadius: 12,
+                offset: const Offset(0, 4),
+              ),
+            ];
+
+  /// Opaque Hero card decoration preventing corners from blending into `#F7F5F0`
+  /// in Light Mode via solid `#FFFFFF` (or soft tint) base, `0.5dp` 6% hairline,
+  /// and crisp `0.055` perimeter shadow; `#222120` borderless in Dark Mode.
+  static BoxDecoration sanctuaryHeroCardDecoration(
+    BuildContext context, {
+    Color? lightBaseColor,
+    double radius = 22,
+  }) {
+    if (isDark(context)) {
+      return BoxDecoration(
+        color: darkCard,
+        borderRadius: BorderRadius.circular(radius),
+      );
+    }
+    return BoxDecoration(
+      color: lightBaseColor ?? lightCard,
+      borderRadius: BorderRadius.circular(radius),
+      border: Border.all(color: lightCardEdgeHairline, width: 0.5),
+      boxShadow: [
+        BoxShadow(
+          color: Colors.black.withValues(alpha: 0.05),
+          blurRadius: 14,
+          offset: const Offset(0, 4),
+        ),
+      ],
+    );
+  }
+
+  /// Full-card non-white diagonal domain-gradient Hero decoration:
+  /// - Light Mode: `Alignment.topLeft -> Alignment.bottomRight`, stops `[0.0, 0.5, 1.0]`
+  ///   with clean saturated-pastel colors richer than `#F7F5F0`, `0.5dp` domain-tinted
+  ///   border (`20%` accent), and `0.06` whisper shadow.
+  /// - Dark Mode: `#222120` enriched with full-card diagonal domain glow
+  ///   (`16% -> 26% -> 34%` dark accent) + `0.5dp` domain border (`24%` accent).
+  static BoxDecoration sanctuaryDirectionalHeroDecoration(
+    BuildContext context, {
+    required Color lightAccentColor,
+    required Color lightStartColor,
+    required Color lightMidColor,
+    required Color lightEndColor,
+    required Color darkAccentColor,
+    double radius = 22,
+  }) {
+    if (isDark(context)) {
+      return BoxDecoration(
+        gradient: LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          stops: const [0.0, 0.5, 1.0],
+          colors: [
+            Color.alphaBlend(
+              darkAccentColor.withValues(alpha: 0.16),
+              darkCard,
+            ),
+            Color.alphaBlend(
+              darkAccentColor.withValues(alpha: 0.26),
+              darkCard,
+            ),
+            Color.alphaBlend(
+              darkAccentColor.withValues(alpha: 0.34),
+              darkCard,
+            ),
+          ],
+        ),
+        borderRadius: BorderRadius.circular(radius),
+        border: Border.all(
+          color: darkAccentColor.withValues(alpha: 0.24),
+          width: 0.5,
+        ),
+      );
+    }
+    return BoxDecoration(
+      gradient: LinearGradient(
+        begin: Alignment.topLeft,
+        end: Alignment.bottomRight,
+        stops: const [0.0, 0.5, 1.0],
+        colors: [lightStartColor, lightMidColor, lightEndColor],
+      ),
+      borderRadius: BorderRadius.circular(radius),
+      border: Border.all(
+        color: lightAccentColor.withValues(alpha: 0.20),
+        width: 0.5,
+      ),
+      boxShadow: [
+        BoxShadow(
+          color: Colors.black.withValues(alpha: 0.06),
+          blurRadius: 14,
+          offset: const Offset(0, 4),
+        ),
+      ],
+    );
+  }
+
+  /// Crisp secondary pill background on tinted Hero cards:
+  /// `Colors.white` at `82%` in Light Mode so pills pop cleanly over pastel cards.
+  static Color tintedHeroSecondaryPillBg(
+    BuildContext context,
+    Color darkAccentTint,
+  ) =>
+      isDark(context)
+          ? darkAccentTint.withValues(alpha: 0.18)
+          : Colors.white.withValues(alpha: 0.82);
+
+  /// Crisp primary ink inside secondary pills on tinted Hero cards (`#232220` Light).
+  static Color tintedHeroSecondaryPillFg(BuildContext context) =>
+      isDark(context) ? darkTextPrimary : lightTextPrimary;
+
+  static BoxDecoration sanctuaryHeroForRoo(BuildContext context, {double radius = 22}) =>
+      sanctuaryDirectionalHeroDecoration(
+        context,
+        lightAccentColor: roo,
+        lightStartColor: const Color(0xFFF6E4DC),
+        lightMidColor: const Color(0xFFEFCFC3),
+        lightEndColor: const Color(0xFFE5B6A6),
+        darkAccentColor: rooLight,
+        radius: radius,
+      );
+
+  static BoxDecoration sanctuaryHeroForScout(BuildContext context, {double radius = 22}) =>
+      sanctuaryDirectionalHeroDecoration(
+        context,
+        lightAccentColor: scout,
+        lightStartColor: const Color(0xFFE2ECF6),
+        lightMidColor: const Color(0xFFCEE0F0),
+        lightEndColor: const Color(0xFFB6D0E8),
+        darkAccentColor: scoutLight,
+        radius: radius,
+      );
+
+  static BoxDecoration sanctuaryHeroForSeren(BuildContext context, {double radius = 22}) =>
+      sanctuaryDirectionalHeroDecoration(
+        context,
+        lightAccentColor: seren,
+        lightStartColor: const Color(0xFFE5E0F4),
+        lightMidColor: const Color(0xFFD5CEEC),
+        lightEndColor: const Color(0xFFC3B9E3),
+        darkAccentColor: serenLight,
+        radius: radius,
+      );
+
+  static BoxDecoration sanctuaryHeroForPippin(BuildContext context, {double radius = 22}) =>
+      sanctuaryDirectionalHeroDecoration(
+        context,
+        lightAccentColor: pippin,
+        lightStartColor: const Color(0xFFE0EFE7),
+        lightMidColor: const Color(0xFFCBE3D6),
+        lightEndColor: const Color(0xFFB3D5C3),
+        darkAccentColor: pippinLight,
+        radius: radius,
+      );
+
+  static BoxDecoration sanctuaryHeroForEcho(BuildContext context, {double radius = 22}) =>
+      sanctuaryDirectionalHeroDecoration(
+        context,
+        lightAccentColor: echo,
+        lightStartColor: const Color(0xFFF5E8D5),
+        lightMidColor: const Color(0xFFECD6B8),
+        lightEndColor: const Color(0xFFE0C196),
+        darkAccentColor: echoLight,
+        radius: radius,
+      );
+
+  /// High-contrast dark focal card (`#1C1B22 -> #262229`) shared by Seren
+  /// Relax & Unwind and Twill Personal Money Snapshot in Light & Dark modes.
+  static BoxDecoration darkFocalCardDecoration(
+    BuildContext context, {
+    double radius = 22,
+  }) {
+    final dark = isDark(context);
+    return BoxDecoration(
+      gradient: const LinearGradient(
+        begin: Alignment.topLeft,
+        end: Alignment.bottomRight,
+        colors: [darkFocalAudioCard, Color(0xFF262229)],
+      ),
+      borderRadius: BorderRadius.circular(radius),
+      border: dark
+          ? Border.all(color: darkFocalAudioBorder, width: 1)
+          : null,
+      boxShadow: dark
+          ? const []
+          : [
+              BoxShadow(
+                color: Colors.black.withValues(alpha: 0.06),
+                blurRadius: 14,
+                offset: const Offset(0, 4),
+              ),
+            ],
+    );
+  }
 
   static Color elevatedSurface(BuildContext context) =>
       isDark(context) ? darkPanel : lightPanel;

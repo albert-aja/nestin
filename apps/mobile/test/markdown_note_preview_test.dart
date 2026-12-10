@@ -170,8 +170,8 @@ void main() => print('Hello Nestin');
 
       await tester.pumpAndSettle();
 
-      // Tap New Note FAB
-      await tester.tap(find.text('New Note'));
+      // Tap header add button
+      await tester.tap(find.byKey(const Key('notes_header_add_btn')));
       await tester.pumpAndSettle();
 
       expect(find.text('Edit Markdown'), findsOneWidget);
@@ -370,10 +370,7 @@ void main() => print('Hello Nestin');
       expect(find.text('1/2'), findsOneWidget);
       expect(find.text('Edit Note'), findsNothing);
 
-      final cardFinder = find.ancestor(
-        of: find.text('Grocery List'),
-        matching: find.byType(Card),
-      );
+      final cardFinder = find.byKey(const ValueKey('note_card_note_card_checklist'));
 
       // Tap the unchecked checkbox (line 0) inside the card
       final uncheckedBox = find.descendant(

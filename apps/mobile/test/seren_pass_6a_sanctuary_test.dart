@@ -320,9 +320,9 @@ void main() {
     });
   });
 
-  group('Pass 6A — SerenHouseScreen & Wind-Down Mini-Player Morph', () {
+  group('Pass 6A — SerenHouseScreen & Dark Relax Player Control', () {
     testWidgets(
-      'Shows 1 Hero Card, 1-Tap 60s Breath, and morphs wind-down strip into live Playing · MM:SS',
+      'Shows perched Seren, starry Mental Support, dark Relax & Unwind card, and toggles mixer playback live',
       (tester) async {
         tester.view.physicalSize = const Size(360, 780);
         tester.view.devicePixelRatio = 1.0;
@@ -336,6 +336,7 @@ void main() {
           );
           await tester.pumpAndSettle();
 
+          expect(find.byKey(const Key('seren_perched_mascot')), findsOneWidget);
           expect(find.byKey(const Key('seren_house_mental_hero')), findsOneWidget);
           expect(
             find.byKey(const Key('seren_hero_quick_breath_btn')),
@@ -345,26 +346,23 @@ void main() {
             find.byKey(const Key('seren_hero_comfort_habits_footer')),
             findsOneWidget,
           );
-          expect(find.byKey(const Key('seren_quick_rain_btn')), findsOneWidget);
+          expect(find.byKey(const Key('seren_relax_audio_card')), findsOneWidget);
+          expect(find.byKey(const Key('seren_relax_play_toggle')), findsOneWidget);
           expect(tester.takeException(), isNull);
         }
 
-        // Start 30m Rain -> bottom strip morphs into live Playing · 30:00 + Stop
-        await tester.tap(find.byKey(const Key('seren_quick_rain_btn')));
+        // Toggle Relax & Unwind playback via warm-ivory circular button
+        expect(env.relax.isMixerPlaying, isFalse);
+        await tester.tap(find.byKey(const Key('seren_relax_play_toggle')));
         await tester.pump();
-        await tester.pump(const Duration(milliseconds: 250));
+        await tester.pump(const Duration(milliseconds: 150));
+        expect(env.relax.isMixerPlaying, isTrue);
 
-        expect(
-          find.byKey(const Key('seren_wind_down_live_strip')),
-          findsOneWidget,
-        );
-        expect(find.text('Playing · 30:00'), findsOneWidget);
-
-        await tester.tap(find.byKey(const Key('seren_quick_stop_audio_btn')));
+        await tester.tap(find.byKey(const Key('seren_relax_play_toggle')));
         await tester.pump();
-        await tester.pump(const Duration(milliseconds: 250));
-        expect(env.sleep.isWindDownAudioPlaying, isFalse);
-        expect(find.byKey(const Key('seren_quick_rain_btn')), findsOneWidget);
+        await tester.pump(const Duration(milliseconds: 150));
+        expect(env.relax.isMixerPlaying, isFalse);
+
         await tester.pumpWidget(const SizedBox.shrink());
         env.dispose();
       },

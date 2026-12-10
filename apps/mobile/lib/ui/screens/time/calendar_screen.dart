@@ -13,11 +13,11 @@ import '../../../domain/nlp/natural_language_date_parser.dart';
 import '../../../providers/before_you_go_provider.dart';
 import '../../../providers/calendar_provider.dart';
 import '../../../providers/cross_module_link_provider.dart';
-import '../../widgets/before_you_go_sheet.dart';
 import '../../widgets/linked_entities_section.dart';
 import '../../widgets/nlp_date_detector_chip.dart';
 import '../../widgets/sanctuary_roo_controls.dart';
 import '../../widgets/swipe_action_card.dart';
+import '../scout/before_you_go_screen.dart';
 
 class CalendarScreen extends StatefulWidget {
   final bool embedded;
@@ -1012,7 +1012,7 @@ class _CalendarScreenState extends State<CalendarScreen> {
                                                   onTap: bygProvider == null
                                                       ? null
                                                       : () =>
-                                                          BeforeYouGoSheet.show(
+                                                          BeforeYouGoScreen.push(
                                                             context,
                                                             initialPresetId: event
                                                                 .beforeYouGoPresetId,

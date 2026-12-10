@@ -96,9 +96,10 @@ class AppLocalizations {
   }
 
   String greetingForHour(int hour) {
-    if (hour < 12) return tr('greeting_morning');
-    if (hour < 17) return tr('greeting_afternoon');
-    return tr('greeting_evening');
+    if (hour >= 5 && hour < 12) return tr('greeting_morning');
+    if (hour >= 12 && hour < 17) return tr('greeting_afternoon');
+    if (hour >= 17 && hour < 21) return tr('greeting_evening');
+    return tr('greeting_night');
   }
 
   String categoryName(AlarmCategoryType type) {

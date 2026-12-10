@@ -21,6 +21,7 @@ import '../../../data/models/money_transaction.dart';
 import '../discipline/digital_discipline_screen.dart';
 import '../explore/bucket_list_screen.dart';
 import '../scout/phone_modes_screen.dart';
+import '../../widgets/sanctuary_primitives.dart';
 
 class UniversalSearchScreen extends StatefulWidget {
   const UniversalSearchScreen({super.key});
@@ -257,12 +258,17 @@ class _UniversalSearchScreenState extends State<UniversalSearchScreen> {
 
     final l10n = context.l10n;
     return Scaffold(
+      backgroundColor: AppColors.scaffoldBg(context),
       appBar: AppBar(
+        backgroundColor: AppColors.scaffoldBg(context),
+        surfaceTintColor: Colors.transparent,
+        elevation: 0,
         title: TextField(
           controller: _searchController,
           autofocus: true,
           decoration: InputDecoration(
             hintText: l10n.tr('search_notes_tasks_events_journal'),
+            filled: false,
             border: InputBorder.none,
             enabledBorder: InputBorder.none,
             focusedBorder: InputBorder.none,
@@ -630,7 +636,12 @@ class _UniversalSearchScreenState extends State<UniversalSearchScreen> {
           const SizedBox(width: 8),
           Text(
             '$title ($count)',
-            style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700, letterSpacing: 0.5),
+            style: const TextStyle(
+              fontSize: 13,
+              fontWeight: FontWeight.w700,
+              letterSpacing: 0.5,
+              fontFeatures: [FontFeature.tabularFigures()],
+            ),
           ),
         ],
       ),
@@ -644,27 +655,14 @@ class _UniversalSearchScreenState extends State<UniversalSearchScreen> {
     required Color color,
     VoidCallback? onTap,
   }) {
-    return Card(
-      margin: const EdgeInsets.only(bottom: 8),
-      child: ListTile(
-        onTap: onTap,
-        leading: Icon(icon, color: color),
-        title: Text(
-          title,
-          style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 14),
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-        ),
-        subtitle: Text(
-          subtitle,
-          style: TextStyle(
-            fontSize: 12,
-            color: AppColors.textSecondary(context),
-          ),
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-        ),
-      ),
+    return SanctuaryHairlineRow(
+      icon: icon,
+      iconColor: color,
+      title: title,
+      subtitle: subtitle,
+      dividerIndent: 34,
+      padding: const EdgeInsets.symmetric(vertical: 12),
+      onTap: onTap,
     );
   }
 }

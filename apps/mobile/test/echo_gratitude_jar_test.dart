@@ -7,6 +7,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:nestin/core/l10n/app_language.dart';
 import 'package:nestin/core/l10n/app_localizations.dart';
+import 'package:nestin/core/theme/app_colors.dart';
 import 'package:nestin/core/theme/app_theme.dart';
 import 'package:nestin/data/models/gratitude_pebble.dart';
 import 'package:nestin/data/models/journal_entry.dart';
@@ -15,6 +16,7 @@ import 'package:nestin/providers/journal_provider.dart';
 import 'package:nestin/providers/settings_provider.dart';
 import 'package:nestin/ui/screens/journal/diary_entries_screen.dart';
 import 'package:nestin/ui/widgets/gratitude_jar_sheet.dart';
+import 'package:nestin/ui/widgets/sanctuary_primitives.dart';
 
 Future<({StorageService storage, SettingsProvider settings, JournalProvider journal})>
     _initEnv({AppLanguage language = AppLanguage.en}) async {
@@ -167,8 +169,20 @@ void main() {
       expect(JournalProvider.isLowOrToughMood(JournalMood.great), isFalse);
     });
 
-    test('deterministicColorIndex maps entry IDs cleanly within palette bounds',
+    test('Sanctuary Stone Palette contains 6 warm desaturated stones and maps IDs',
         () {
+      expect(GratitudePebble.palette.length, 6);
+      expect(
+        GratitudePebble.palette,
+        containsAll([
+          AppColors.echoLight,
+          AppColors.roo,
+          AppColors.semanticSage,
+          AppColors.seren,
+          const Color(0xFFD6C3A5),
+          AppColors.scout,
+        ]),
+      );
       final idx = GratitudePebble.deterministicColorIndex('entry-42');
       expect(idx, inInclusiveRange(0, GratitudePebble.palette.length - 1));
       expect(
@@ -178,9 +192,10 @@ void main() {
     });
   });
 
-  group('Echo Gratitude Jar — Card & Sheet Widgets', () {
+  group('Echo Gratitude Jar — Full-Screen GratitudeJarScreen & Entry Flows',
+      () {
     testWidgets(
-        'GratitudeJarCard opens GratitudeJarSheet; tapping jar pulls pebble & cycles without repeat',
+        'GratitudeJarCard pushes GratitudeJarScreen; tapping jar pulls pebble & cycles without repeat; Saved Pebbles list shows immediately',
         (tester) async {
       final env = await _initEnv();
       await env.journal.addJournalEntry(
@@ -211,36 +226,49 @@ void main() {
       await tester.tap(find.byType(GratitudeJarCard));
       await tester.pumpAndSettle();
 
-      expect(find.text('Echo’s Gratitude Jar'), findsOneWidget);
+      expect(find.byType(GratitudeJarScreen), findsOneWidget);
+      expect(find.text('Gratitude Jar'), findsOneWidget);
       expect(find.text('Shake & Pull a Pebble'), findsOneWidget);
+      expect(
+        find.byKey(const Key('echo_jar_saved_section_header')),
+        findsOneWidget,
+      );
+      expect(find.byType(SanctuaryHairlineRow), findsNWidgets(2));
 
       await tester.tap(find.byKey(const Key('echo_gratitude_jar_tap_target')));
       await tester.pumpAndSettle();
 
-      expect(find.text('Pick Another Pebble'), findsOneWidget);
-      final sheetFinder = find.byType(GratitudeJarSheet);
-      final sheetFreshAirFinder = find.descendant(
-        of: sheetFinder,
+      final drawnCardFinder = find.byKey(const Key('echo_jar_drawn_memory_card'));
+      expect(drawnCardFinder, findsOneWidget);
+      expect(
+        find.byKey(const Key('echo_jar_pick_another_btn')),
+        findsOneWidget,
+      );
+
+      final cardFreshAirFinder = find.descendant(
+        of: drawnCardFinder,
         matching: find.textContaining('Grateful for crisp fresh air'),
       );
-      final sheetSunlightFinder = find.descendant(
-        of: sheetFinder,
+      final cardSunlightFinder = find.descendant(
+        of: drawnCardFinder,
         matching: find.textContaining('Golden sunlight'),
       );
-      final firstVisibleFreshAir = sheetFreshAirFinder.evaluate().isNotEmpty;
-      final firstVisibleSunlight = sheetSunlightFinder.evaluate().isNotEmpty;
+      final firstVisibleFreshAir = cardFreshAirFinder.evaluate().isNotEmpty;
+      final firstVisibleSunlight = cardSunlightFinder.evaluate().isNotEmpty;
       expect(firstVisibleFreshAir ^ firstVisibleSunlight, isTrue);
 
-      await tester.ensureVisible(find.text('Pick Another Pebble'));
-      await tester.tap(find.text('Pick Another Pebble'));
+      await tester.ensureVisible(
+        find.byKey(const Key('echo_jar_pick_another_btn')),
+      );
+      await tester.tap(find.byKey(const Key('echo_jar_pick_another_btn')));
       await tester.pumpAndSettle();
 
       if (firstVisibleFreshAir) {
-        expect(sheetSunlightFinder, findsOneWidget);
-        expect(sheetFreshAirFinder, findsNothing);
+        expect(cardSunlightFinder, findsOneWidget);
+        expect(cardFreshAirFinder, findsNothing);
       } else {
-        expect(sheetFreshAirFinder, findsOneWidget);
-        expect(sheetSunlightFinder, findsNothing);
+        expect(cardFreshAirFinder, findsOneWidget);
+        expect(cardSunlightFinder, findsNothing);
       }
     });
 
@@ -276,13 +304,16 @@ void main() {
       await tester.tap(find.text('Open'));
       await tester.pumpAndSettle();
 
-      expect(find.text('Toples Syukur Echo'), findsOneWidget);
+      expect(find.byType(GratitudeJarScreen), findsOneWidget);
+      expect(find.text('Toples Syukur'), findsOneWidget);
       expect(find.text('Pemilih Kerikil Syukur Echo'), findsOneWidget);
-      expect(find.textContaining('Grateful for crisp fresh air'), findsOneWidget);
+      expect(find.text('1 kerikil'), findsOneWidget);
+      expect(find.textContaining('Grateful for crisp fresh air'), findsWidgets);
       expect(find.text('Ambil Kerikil Lain'), findsOneWidget);
+      expect(find.text('Buka Entri'), findsOneWidget);
     });
 
-    testWidgets('renders cozy empty state when no unlocked pebbles exist',
+    testWidgets('renders calm empty state when no unlocked pebbles exist',
         (tester) async {
       final env = await _initEnv();
       final seedId = env.journal.journalEntries.first.id;
@@ -294,12 +325,10 @@ void main() {
         _wrap(
           settings: env.settings,
           journal: env.journal,
-          child: Scaffold(
-            body: GratitudeJarSheet(
-              triggeredByMood: JournalMood.low,
-              autoShake: true,
-              onCreateReflection: () => createCalled = true,
-            ),
+          child: GratitudeJarScreen(
+            triggeredByMood: JournalMood.low,
+            autoShake: true,
+            onCreateReflection: () => createCalled = true,
           ),
         ),
       );
@@ -313,7 +342,7 @@ void main() {
     });
 
     testWidgets(
-        'DiaryEntriesScreen opens GratitudeJarSheet automatically when saving a Tough mood reflection',
+        'DiaryEntriesScreen pushes GratitudeJarScreen automatically when saving a Tough mood reflection',
         (tester) async {
       final env = await _initEnv();
 
@@ -328,7 +357,7 @@ void main() {
 
       expect(find.byType(GratitudeJarCard), findsOneWidget);
 
-      await tester.tap(find.byType(FloatingActionButton));
+      await tester.tap(find.byKey(const Key('diary_header_add_btn')));
       await tester.pumpAndSettle();
 
       await tester.enterText(
@@ -350,14 +379,76 @@ void main() {
       await tester.tap(saveBtn);
       await tester.pumpAndSettle();
 
+      expect(find.byType(GratitudeJarScreen), findsOneWidget);
       expect(find.text('Echo Tough-Day Pebble Picker'), findsOneWidget);
       expect(
         find.descendant(
-          of: find.byType(GratitudeJarSheet),
+          of: find.byKey(const Key('echo_jar_drawn_memory_card')),
           matching: find.textContaining('Grateful for crisp fresh air'),
         ),
         findsOneWidget,
       );
+    });
+
+    testWidgets(
+        'GratitudeJarScreen renders zero overflows at 360dp Light/Dark + open keyboard, drops pebble & opens source entry',
+        (tester) async {
+      await tester.binding.setSurfaceSize(const Size(360, 740));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+
+      final env = await _initEnv();
+      GratitudePebble? openedPebble;
+
+      for (final mode in [ThemeMode.light, ThemeMode.dark]) {
+        await tester.pumpWidget(
+          _wrap(
+            settings: env.settings,
+            journal: env.journal,
+            themeMode: mode,
+            child: MediaQuery(
+              data: const MediaQueryData(
+                size: Size(360, 740),
+                viewInsets: EdgeInsets.only(bottom: 280),
+              ),
+              child: GratitudeJarScreen(
+                autoShake: true,
+                onOpenEntry: (p) => openedPebble = p,
+              ),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+        expect(tester.takeException(), isNull);
+      }
+
+      // Drop quick gratitude pebble inline
+      final beforeCount = env.journal.getGratitudePebbles().length;
+      await tester.ensureVisible(find.byKey(const Key('echo_jar_drop_input')));
+      await tester.pumpAndSettle();
+      await tester.enterText(
+        find.byKey(const Key('echo_jar_drop_input')),
+        'Warm coffee before sunrise.',
+      );
+      await tester.ensureVisible(find.byKey(const Key('echo_jar_drop_btn')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('echo_jar_drop_btn')));
+      await tester.pumpAndSettle();
+      expect(env.journal.getGratitudePebbles().length, equals(beforeCount + 1));
+      expect(
+        find.descendant(
+          of: find.byKey(const Key('echo_jar_drop_input')),
+          matching: find.text('Warm coffee before sunrise.'),
+        ),
+        findsNothing,
+      );
+      expect(find.text('Warm coffee before sunrise.'), findsOneWidget);
+
+      // Tap Open Entry > on Drawn Memory Card
+      await tester.ensureVisible(find.byKey(const Key('echo_jar_open_entry_btn')));
+      await tester.tap(find.byKey(const Key('echo_jar_open_entry_btn')));
+      await tester.pumpAndSettle();
+      expect(openedPebble, isNotNull);
+      expect(tester.takeException(), isNull);
     });
   });
 }

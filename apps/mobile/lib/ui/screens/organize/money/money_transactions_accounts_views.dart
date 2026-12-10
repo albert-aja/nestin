@@ -6,6 +6,7 @@ import '../../../../data/models/money_account.dart';
 import '../../../../data/models/money_transaction.dart';
 import '../../../../providers/money_provider.dart';
 import '../../../widgets/money/money_editor_dialogs.dart';
+import '../../nest/bird_house_shared.dart';
 
 // ---------------------------------------------------------------------------
 // Transactions View (Search, Filters, Edit, Delete / Archive)
@@ -155,9 +156,13 @@ class _MoneyTransactionsViewState extends State<MoneyTransactionsView> {
               TextField(
                 controller: _searchCtrl,
                 onChanged: (_) => setState(() {}),
-                decoration: InputDecoration(
+                decoration: sanctuarySoftInputDecoration(
+                  context,
+                  focusColor: AppColors.twillAdaptive(context),
                   hintText: l10n.tr('search_descriptions_categories_wallets'),
-                  prefixIcon: const Icon(Icons.search_rounded, size: 18),
+                  prefixIcon: Icons.search_rounded,
+                  isDense: true,
+                ).copyWith(
                   suffixIcon: _searchCtrl.text.isNotEmpty
                       ? IconButton(
                           icon: const Icon(Icons.clear_rounded, size: 18),
@@ -167,7 +172,6 @@ class _MoneyTransactionsViewState extends State<MoneyTransactionsView> {
                           },
                         )
                       : null,
-                  isDense: true,
                 ),
               ),
               const SizedBox(height: 8),
@@ -177,34 +181,77 @@ class _MoneyTransactionsViewState extends State<MoneyTransactionsView> {
                 children: [
                   ChoiceChip(
                     selected: _typeFilter == null,
+                    selectedColor: AppColors.twillAdaptive(context),
+                    backgroundColor: AppColors.recessedSurface(context),
+                    side: BorderSide.none,
+                    showCheckmark: false,
                     label: Text(
                       l10n.tr('all_types'),
-                      style: const TextStyle(fontSize: 11),
+                      style: TextStyle(
+                        fontSize: 11.5,
+                        fontWeight: FontWeight.w600,
+                        color: _typeFilter == null
+                            ? Colors.white
+                            : AppColors.textPrimary(context),
+                      ),
                     ),
                     onSelected: (_) => setState(() => _typeFilter = null),
                   ),
-                  ...MoneyTransactionType.values.map(
-                    (t) => ChoiceChip(
-                      selected: _typeFilter == t,
-                      selectedColor: t.color.withValues(alpha: 0.25),
+                  ...MoneyTransactionType.values.map((t) {
+                    final chipColor = switch (t) {
+                      MoneyTransactionType.income =>
+                        AppColors.sageAdaptive(context),
+                      MoneyTransactionType.expense =>
+                        AppColors.rooAdaptive(context),
+                      MoneyTransactionType.transfer =>
+                        AppColors.scoutAdaptive(context),
+                    };
+                    final selected = _typeFilter == t;
+                    return ChoiceChip(
+                      selected: selected,
+                      selectedColor: chipColor,
+                      backgroundColor: AppColors.recessedSurface(context),
+                      side: BorderSide.none,
+                      showCheckmark: false,
                       label: Text(
                         t.label,
                         style: TextStyle(
-                          fontSize: 11,
-                          color: _typeFilter == t ? t.color : null,
+                          fontSize: 11.5,
+                          fontWeight: FontWeight.w600,
+                          color: selected
+                              ? Colors.white
+                              : AppColors.textPrimary(context),
                         ),
                       ),
                       onSelected: (_) => setState(
-                          () => _typeFilter = _typeFilter == t ? null : t),
-                    ),
-                  ),
+                        () => _typeFilter = _typeFilter == t ? null : t,
+                      ),
+                    );
+                  }),
                   ActionChip(
-                    avatar: const Icon(Icons.date_range_rounded, size: 14),
+                    backgroundColor: _dateRange != null
+                        ? AppColors.twillAdaptive(context).withValues(alpha: 0.16)
+                        : AppColors.recessedSurface(context),
+                    side: BorderSide.none,
+                    avatar: Icon(
+                      Icons.date_range_rounded,
+                      size: 14,
+                      color: _dateRange != null
+                          ? AppColors.twillAdaptive(context)
+                          : AppColors.textSecondary(context),
+                    ),
                     label: Text(
                       _dateRange == null
                           ? l10n.tr('date_range')
                           : '${l10n.formatDate(_dateRange!.start, 'MMM d')} - ${l10n.formatDate(_dateRange!.end, 'MMM d')}',
-                      style: const TextStyle(fontSize: 11),
+                      style: TextStyle(
+                        fontSize: 11.5,
+                        fontWeight: FontWeight.w600,
+                        fontFeatures: const [FontFeature.tabularFigures()],
+                        color: _dateRange != null
+                            ? AppColors.twillAdaptive(context)
+                            : AppColors.textPrimary(context),
+                      ),
                     ),
                     onPressed: _dateRange != null
                         ? () => setState(() => _dateRange = null)
@@ -222,10 +269,11 @@ class _MoneyTransactionsViewState extends State<MoneyTransactionsView> {
                       initialValue: effectiveAccountId,
                       dropdownColor: AppColors.cardSurface(context),
                       isDense: true,
-                      decoration: InputDecoration(
+                      decoration: sanctuarySoftInputDecoration(
+                        context,
+                        focusColor: AppColors.twillAdaptive(context),
                         labelText: l10n.tr('account'),
-                        contentPadding: const EdgeInsets.symmetric(
-                            horizontal: 10, vertical: 8),
+                        isDense: true,
                       ),
                       items: [
                         DropdownMenuItem<String?>(
@@ -256,10 +304,11 @@ class _MoneyTransactionsViewState extends State<MoneyTransactionsView> {
                       initialValue: effectiveCategoryId,
                       dropdownColor: AppColors.cardSurface(context),
                       isDense: true,
-                      decoration: InputDecoration(
+                      decoration: sanctuarySoftInputDecoration(
+                        context,
+                        focusColor: AppColors.twillAdaptive(context),
                         labelText: l10n.tr('category'),
-                        contentPadding: const EdgeInsets.symmetric(
-                            horizontal: 10, vertical: 8),
+                        isDense: true,
                       ),
                       items: [
                         DropdownMenuItem<String?>(
@@ -419,41 +468,81 @@ class MoneyTransactionTile extends StatelessWidget {
             ? '+${provider.formatAmount(tx.amountMinor)}'
             : '-${provider.formatAmount(tx.amountMinor)}');
 
-    final leadingColor = category?.color ?? tx.type.color;
+    final amountColor = tx.type == MoneyTransactionType.income
+        ? AppColors.sageAdaptive(context)
+        : (tx.type == MoneyTransactionType.expense
+            ? AppColors.rooAdaptive(context)
+            : AppColors.scoutAdaptive(context));
+    final leadingColor = category?.color ?? amountColor;
     final leadingIcon = category?.icon ?? tx.type.icon;
 
-    return Card(
-      color: AppColors.cardSurface(context),
-      margin: const EdgeInsets.only(bottom: 8),
-      child: ListTile(
-        onTap: () => showMoneyTransactionDetailDialog(context, provider, tx),
-        leading: CircleAvatar(
-          backgroundColor: leadingColor.withValues(alpha: 0.16),
-          child: Icon(leadingIcon, color: leadingColor, size: 18),
-        ),
-        title: Text(
-          title,
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-          style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700),
-        ),
-        subtitle: Text(
-          subtitleParts.join(' • '),
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-          style: TextStyle(
-            fontSize: 11,
-            color: AppColors.textSecondary(context),
+    return InkWell(
+      onTap: () => showMoneyTransactionDetailDialog(context, provider, tx),
+      borderRadius: BorderRadius.circular(14),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 11),
+            child: Row(
+              children: [
+                Container(
+                  width: 36,
+                  height: 36,
+                  decoration: BoxDecoration(
+                    color: leadingColor.withValues(alpha: 0.14),
+                    shape: BoxShape.circle,
+                  ),
+                  child: Icon(leadingIcon, color: leadingColor, size: 18),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        title,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontSize: 14.5,
+                          fontWeight: FontWeight.w600,
+                          color: AppColors.textPrimary(context),
+                        ),
+                      ),
+                      const SizedBox(height: 2),
+                      Text(
+                        subtitleParts.join(' · '),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontSize: 12,
+                          color: AppColors.textSecondary(context),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Text(
+                  signedText,
+                  style: TextStyle(
+                    fontSize: 13.5,
+                    fontWeight: FontWeight.w700,
+                    color: amountColor,
+                    fontFeatures: const [FontFeature.tabularFigures()],
+                  ),
+                ),
+              ],
+            ),
           ),
-        ),
-        trailing: Text(
-          signedText,
-          style: TextStyle(
-            fontSize: 13,
-            fontWeight: FontWeight.w800,
-            color: tx.type.color,
+          Divider(
+            height: 0.5,
+            thickness: 0.5,
+            indent: 52,
+            color: AppColors.hairline(context),
           ),
-        ),
+        ],
       ),
     );
   }
@@ -603,11 +692,7 @@ class _MoneyAccountsViewState extends State<MoneyAccountsView> {
       children: [
         Container(
           padding: const EdgeInsets.all(16),
-          decoration: BoxDecoration(
-            color: AppColors.cardSurface(context),
-            borderRadius: BorderRadius.circular(18),
-            border: Border.all(color: kTwillAmber.withValues(alpha: 0.35)),
-          ),
+          decoration: sanctuarySurfaceDecoration(context, radius: 20),
           child: Row(
             children: [
               Expanded(
@@ -626,20 +711,25 @@ class _MoneyAccountsViewState extends State<MoneyAccountsView> {
                       provider.formatAmount(provider.combinedActiveBalanceMinor),
                       style: TextStyle(
                         fontSize: 22,
-                        fontWeight: FontWeight.w900,
+                        fontWeight: FontWeight.w700,
                         color: AppColors.textPrimary(context),
+                        fontFeatures: const [FontFeature.tabularFigures()],
                       ),
                     ),
                   ],
                 ),
               ),
-              ElevatedButton.icon(
+              FilledButton.icon(
                 onPressed: () => showMoneyAccountDialog(context),
                 icon: const Icon(Icons.add_rounded, size: 18),
                 label: Text(l10n.tr('new_account')),
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: kTwillAmber,
-                  foregroundColor: Colors.black,
+                style: FilledButton.styleFrom(
+                  backgroundColor: AppColors.twillAdaptive(context),
+                  foregroundColor: Colors.white,
+                  elevation: 0,
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(999),
+                  ),
                 ),
               ),
             ],
@@ -652,9 +742,20 @@ class _MoneyAccountsViewState extends State<MoneyAccountsView> {
             children: [
               FilterChip(
                 selected: _showArchived,
+                selectedColor:
+                    AppColors.twillAdaptive(context).withValues(alpha: 0.16),
+                backgroundColor: AppColors.recessedSurface(context),
+                checkmarkColor: AppColors.twillAdaptive(context),
+                side: BorderSide.none,
                 label: Text(
                   l10n.tr('show_archived', {'provider_length': provider.archivedAccounts.length}),
-                  style: const TextStyle(fontSize: 11),
+                  style: TextStyle(
+                    fontSize: 11.5,
+                    fontWeight: FontWeight.w600,
+                    color: _showArchived
+                        ? AppColors.twillAdaptive(context)
+                        : AppColors.textPrimary(context),
+                  ),
                 ),
                 onSelected: (v) => setState(() => _showArchived = v),
               ),
@@ -663,8 +764,8 @@ class _MoneyAccountsViewState extends State<MoneyAccountsView> {
         ],
         const SizedBox(height: 10),
         if (list.isEmpty)
-          Card(
-            color: AppColors.cardSurface(context),
+          Container(
+            decoration: sanctuarySurfaceDecoration(context, radius: 20),
             child: Padding(
               padding: const EdgeInsets.all(20),
               child: Column(
@@ -699,9 +800,9 @@ class _MoneyAccountsViewState extends State<MoneyAccountsView> {
           )
         else
           ...list.map(
-            (acct) => Card(
-              color: AppColors.cardSurface(context),
+            (acct) => Container(
               margin: const EdgeInsets.only(bottom: 10),
+              decoration: sanctuarySurfaceDecoration(context, radius: 20),
               child: ListTile(
                 onTap: () => _openAccountDetails(acct),
                 leading: CircleAvatar(
@@ -755,10 +856,11 @@ class _MoneyAccountsViewState extends State<MoneyAccountsView> {
                       provider.formatAmount(acct.currentBalanceMinor),
                       style: TextStyle(
                         fontSize: 14,
-                        fontWeight: FontWeight.w900,
+                        fontWeight: FontWeight.w700,
                         color: acct.currentBalanceMinor < 0
-                            ? AppColors.error
+                            ? AppColors.rooAdaptive(context)
                             : AppColors.textPrimary(context),
+                        fontFeatures: const [FontFeature.tabularFigures()],
                       ),
                     ),
                     Text(

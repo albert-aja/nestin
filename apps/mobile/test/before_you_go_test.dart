@@ -636,6 +636,8 @@ void main() {
       );
       await tester.tap(find.text('One-time'));
       await tester.pumpAndSettle();
+      await tester.ensureVisible(find.text('30m before'));
+      await tester.pumpAndSettle();
       await tester.tap(find.text('30m before'));
       await tester.pumpAndSettle();
 
@@ -682,12 +684,21 @@ void main() {
         'Flight to Bali',
       );
 
-      final toggle = find.text('Scout BeforeYouGo Heads-Up');
+      final toggleRow = find.ancestor(
+        of: find.text('Scout BeforeYouGo Heads-Up'),
+        matching: find.byType(Row),
+      );
+      final toggle = find.descendant(
+        of: toggleRow,
+        matching: find.byWidgetPredicate(
+          (w) => w.runtimeType.toString() == 'OpenCanvasRooSwitch',
+        ),
+      );
       await tester.ensureVisible(toggle);
       await tester.tap(toggle);
       await tester.pumpAndSettle();
 
-      final saveBtn = find.text('Save Event');
+      final saveBtn = find.byKey(const Key('calendar_event_save_btn'));
       await tester.ensureVisible(saveBtn);
       await tester.tap(saveBtn);
       await tester.pumpAndSettle();
@@ -1061,7 +1072,7 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.text('Checklists (5/5)'), findsOneWidget);
-      expect(find.text('Everyday • 5/5 packed'), findsOneWidget);
+      expect(find.text('5 / 5 packed'), findsOneWidget);
     });
   });
 }

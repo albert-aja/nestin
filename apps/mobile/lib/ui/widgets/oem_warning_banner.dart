@@ -1,7 +1,10 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
+
+import '../../core/l10n/app_localizations.dart';
 import '../../core/theme/app_colors.dart';
 import '../../providers/oem_hardening_provider.dart';
+import '../screens/scout/scout_sanctuary_shared.dart';
 import 'oem_hardening_sheet.dart';
 
 class OemWarningBanner extends StatelessWidget {
@@ -15,44 +18,34 @@ class OemWarningBanner extends StatelessWidget {
           return const SizedBox.shrink();
         }
 
+        final l10n = context.l10n;
         final status = provider.status;
+        final terracotta = AppColors.rooAdaptive(context);
+        final scoutAccent = AppColors.scoutAdaptive(context);
 
         return Container(
           margin: const EdgeInsets.only(bottom: 16),
-          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-          decoration: BoxDecoration(
-            gradient: LinearGradient(
-              colors: [
-                AppColors.roo.withValues(alpha: 0.18),
-                AppColors.twill.withValues(alpha: 0.12),
-              ],
-            ),
-            borderRadius: BorderRadius.circular(14),
-            border: Border.all(
-              color: AppColors.roo.withValues(alpha: 0.35),
-            ),
-          ),
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+          decoration: scoutSurfaceDecoration(context, radius: 18),
           child: Row(
             children: [
               Container(
-                padding: const EdgeInsets.all(7),
+                width: 8,
+                height: 8,
                 decoration: BoxDecoration(
-                  color: AppColors.roo.withValues(alpha: 0.2),
-                  borderRadius: BorderRadius.circular(8),
-                ),
-                child: const Icon(
-                  Icons.shield_outlined,
-                  color: AppColors.roo,
-                  size: 20,
+                  shape: BoxShape.circle,
+                  color: terracotta,
                 ),
               ),
-              const SizedBox(width: 12),
+              const SizedBox(width: 10),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      '${status.brandDisplayName} Battery Alert',
+                      l10n.tr('oem_battery_alert_title', {
+                        'brand': status.brandDisplayName,
+                      }),
                       style: TextStyle(
                         fontSize: 13,
                         fontWeight: FontWeight.w700,
@@ -61,14 +54,10 @@ class OemWarningBanner extends StatelessWidget {
                     ),
                     const SizedBox(height: 1),
                     Text(
-                      'Aggressive battery killer may silence alarms when phone sleeps.',
+                      l10n.tr('oem_battery_alert_sub'),
                       style: TextStyle(
-                        fontSize: 11,
-                        color: AppColors.adaptive(
-                          context,
-                          dark: const Color(0xFFB0B4C3),
-                          light: AppColors.slate600,
-                        ),
+                        fontSize: 11.5,
+                        color: AppColors.textSecondary(context),
                       ),
                     ),
                   ],
@@ -78,32 +67,35 @@ class OemWarningBanner extends StatelessWidget {
               TextButton(
                 onPressed: () => OemHardeningSheet.show(context),
                 style: TextButton.styleFrom(
-                  backgroundColor: AppColors.roo
-                      .withValues(alpha: AppColors.isDark(context) ? 0.22 : 0.16),
-                  foregroundColor: AppColors.adaptive(
-                    context,
-                    dark: Colors.white,
-                    light: AppColors.errorDeep,
+                  backgroundColor: scoutAccent.withValues(alpha: 0.14),
+                  foregroundColor: scoutAccent,
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 12,
+                    vertical: 7,
                   ),
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
                   minimumSize: Size.zero,
                   tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                   shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(8),
+                    borderRadius: BorderRadius.circular(999),
                   ),
                 ),
-                child: const Text(
-                  'Protect',
-                  style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700),
+                child: Text(
+                  l10n.tr('oem_protect_btn'),
+                  style: const TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w600,
+                  ),
                 ),
               ),
               const SizedBox(width: 4),
               IconButton(
-                icon: Icon(Icons.close_rounded,
-                    size: 16, color: AppColors.textSecondary(context)),
+                icon: Icon(
+                  Icons.close_rounded,
+                  size: 16,
+                  color: AppColors.textSecondary(context),
+                ),
                 padding: EdgeInsets.zero,
-                constraints: const BoxConstraints(),
+                constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
                 onPressed: () => provider.dismissWarningBanner(),
               ),
             ],
@@ -113,4 +105,3 @@ class OemWarningBanner extends StatelessWidget {
     );
   }
 }
-

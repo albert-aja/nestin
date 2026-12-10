@@ -11,9 +11,9 @@ import '../../../data/models/reminder.dart';
 import '../../../providers/geofence_provider.dart';
 import '../../../providers/reminder_provider.dart';
 import '../../../providers/settings_provider.dart';
-import '../../widgets/location_reminders_sheet.dart';
 import '../../widgets/sanctuary_roo_controls.dart';
 import '../../widgets/swipe_action_card.dart';
+import '../scout/location_reminders_screen.dart';
 
 class RemindersListScreen extends StatefulWidget {
   const RemindersListScreen({super.key});
@@ -82,7 +82,7 @@ class _RemindersListScreenState extends State<RemindersListScreen> {
                       color: scoutAccent,
                     ),
                     tooltip: l10n.tr('roo_p5_location_triggers_tooltip'),
-                    onPressed: () => LocationRemindersSheet.show(context),
+                    onPressed: () => LocationRemindersScreen.push(context),
                   ),
                 OpenCanvasTopAddButton(
                   buttonKey: const Key('reminders_top_add_btn'),
@@ -99,7 +99,7 @@ class _RemindersListScreenState extends State<RemindersListScreen> {
           if (geofenceProvider != null) ...[
             InkWell(
               key: const Key('reminders_location_triggers_row'),
-              onTap: () => LocationRemindersSheet.show(context),
+              onTap: () => LocationRemindersScreen.push(context),
               child: Padding(
                 padding: const EdgeInsets.fromLTRB(20, 10, 16, 10),
                 child: Row(

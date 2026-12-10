@@ -26,13 +26,12 @@ class GratitudePebble {
   });
 
   static const List<Color> palette = [
-    AppColors.twill, // Warm Amber
-    AppColors.pippin, // Sea-Glass Emerald
-    AppColors.sky, // Sky Pebble
-    AppColors.roseLight, // Dawn Rose
-    AppColors.serenLight, // Lavender Quartz
-    AppColors.tealLight, // Coastal Jade
-    AppColors.orange, // Terracotta Glow
+    AppColors.echoLight, // Muted Amber
+    AppColors.roo, // Muted Terracotta
+    AppColors.semanticSage, // Dusty Sage
+    AppColors.seren, // Soft Periwinkle
+    Color(0xFFD6C3A5), // Warm Quartz
+    AppColors.scout, // Muted Sky-Denim
   ];
 
   Color get color => palette[colorIndex % palette.length];

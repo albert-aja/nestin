@@ -448,7 +448,7 @@ void main() {
     });
 
     testWidgets(
-        'LocationRemindersSheet switches tabs, creates place & reminder, and simulates boundary',
+        'LocationRemindersSheet promotes to open-canvas screen, filters, creates place & reminder, and simulates boundary',
         (tester) async {
       await tester.binding.setSurfaceSize(const Size(430, 900));
       addTearDown(() => tester.binding.setSurfaceSize(null));
@@ -466,40 +466,46 @@ void main() {
       await tester.tap(find.text('Open'));
       await tester.pumpAndSettle();
 
-      expect(find.text('Scout Location Reminders'), findsOneWidget);
-      expect(find.textContaining('Triggers (2)'), findsOneWidget);
+      expect(find.text('Location Reminders'), findsOneWidget);
+      expect(find.text('All (2)'), findsOneWidget);
+      expect(find.text('Armed (2)'), findsOneWidget);
+      expect(find.text('Triggered (0)'), findsOneWidget);
 
-      // Filter by Leave -> shows only Take gym bag
-      await tester.tap(find.textContaining('📤 Leave'));
+      // Filter by Armed & Triggered
+      await tester.tap(find.byKey(const Key('loc_filter_triggered')));
+      await tester.pumpAndSettle();
+      expect(find.text('Take gym bag'), findsNothing);
+
+      await tester.tap(find.byKey(const Key('loc_filter_all')));
       await tester.pumpAndSettle();
       expect(find.text('Take gym bag'), findsOneWidget);
-      expect(find.text('Buy milk & fresh fruit'), findsNothing);
+      expect(find.text('Buy milk & fresh fruit'), findsOneWidget);
 
-      // Switch to Places tab and add Office
-      await tester.tap(find.textContaining('Places (3)'));
-      await tester.pumpAndSettle();
+      // Saved Places strip & add Office
       expect(find.text('Home'), findsOneWidget);
       expect(find.text('Grocery Store'), findsOneWidget);
 
-      await tester.tap(find.text('Add Saved Place'));
+      await tester.ensureVisible(find.byKey(const Key('loc_add_place_pill')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('loc_add_place_pill')));
       await tester.pumpAndSettle();
 
       await tester.enterText(find.byType(TextField).first, 'Downtown Office');
+      await tester.ensureVisible(find.text('Save Place'));
       await tester.tap(find.text('Save Place'));
       await tester.pumpAndSettle();
 
       expect(provider.places.any((p) => p.name == 'Downtown Office'), isTrue);
 
-      // Switch back to Triggers tab and add a new location reminder
-      await tester.tap(find.textContaining('Triggers'));
-      await tester.pumpAndSettle();
-      await tester.tap(find.text('New Location Reminder'));
+      // Add a new location reminder via sculpted top-right + button
+      await tester.tap(find.byKey(const Key('loc_rem_header_add_btn')));
       await tester.pumpAndSettle();
 
       await tester.enterText(
         find.byType(TextField).first,
         'Pick up visitor pass',
       );
+      await tester.ensureVisible(find.text('Save Trigger'));
       await tester.tap(find.text('Save Trigger'));
       await tester.pumpAndSettle();
 
@@ -508,8 +514,10 @@ void main() {
         isTrue,
       );
 
-      // Switch to Activity tab & simulate boundary departure
-      await tester.tap(find.textContaining('Activity'));
+      // Open Test & Log sheet & simulate boundary departure
+      await tester.tap(find.byKey(const Key('loc_rem_test_log_btn')));
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(find.text('Simulate Leave'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('Simulate Leave'));
       await tester.pumpAndSettle();

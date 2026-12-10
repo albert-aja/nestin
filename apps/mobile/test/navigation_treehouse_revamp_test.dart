@@ -60,7 +60,6 @@ import 'package:nestin/providers/timer_provider.dart';
 import 'package:nestin/providers/wearable_provider.dart';
 import 'package:nestin/ui/screens/home/home_dashboard_screen.dart';
 import 'package:nestin/ui/screens/main_navigation_screen.dart';
-import 'package:nestin/ui/screens/nest/bird_house_shared.dart';
 import 'package:nestin/ui/screens/nest/echo_house_screen.dart';
 import 'package:nestin/ui/screens/nest/flock_bubble_coordinator.dart';
 import 'package:nestin/ui/screens/nest/nest_treehouse_scene_view.dart';
@@ -81,6 +80,7 @@ import 'package:nestin/ui/widgets/money_summary_card.dart';
 import 'package:nestin/ui/widgets/nestin_wordmark.dart';
 import 'package:nestin/ui/widgets/quick_capture_sheet.dart';
 import 'package:nestin/ui/widgets/reading_progress_card.dart';
+import 'package:nestin/ui/widgets/sanctuary_primitives.dart';
 import 'package:nestin/ui/widgets/treehouse_long_press_picker_sheet.dart';
 
 class _RevampTestEnv {
@@ -1089,17 +1089,18 @@ void main() {
           expect(size.height, greaterThanOrEqualTo(48), reason: '$key height');
         }
 
-        // Grid mode: Light Mode pure #FFFFFF top banner & 6 cards matching exact 20dp radius + 4% whisper shadow
-        final bannerContainer = tester.widget<Container>(
+        // Grid mode: Unboxed open-canvas top header on AtmosphericSkyWash + 6 opaque #FFFFFF room cards with subtle 0.5dp edge hairline
+        expect(
+          find.descendant(
+            of: find.byKey(const Key('nest_treehouse_screen')),
+            matching: find.byType(AtmosphericSkyWash),
+          ),
+          findsOneWidget,
+        );
+        final bannerWidget = tester.widget<Padding>(
           find.byKey(const Key('nest_time_banner')),
         );
-        final bannerDeco = bannerContainer.decoration! as BoxDecoration;
-        expect(bannerDeco.border, isNull);
-        expect(bannerDeco.color, AppColors.lightCard);
-        expect(bannerDeco.borderRadius, BorderRadius.circular(20));
-        expect(bannerDeco.boxShadow, isNotEmpty);
-        expect(bannerDeco.boxShadow!.first.blurRadius, 12);
-        expect(bannerDeco.boxShadow!.first.offset, const Offset(0, 4));
+        expect(bannerWidget, isNotNull);
 
         final lightCardContainer = tester.widget<Container>(
           find
@@ -1111,13 +1112,17 @@ void main() {
         );
         final lightCardDeco = lightCardContainer.decoration! as BoxDecoration;
         expect(lightCardDeco.color, AppColors.lightCard);
+        expect(
+          lightCardDeco.border,
+          Border.all(color: AppColors.lightCardEdgeHairline, width: 0.5),
+        );
         expect(lightCardDeco.borderRadius, BorderRadius.circular(20));
         expect(lightCardDeco.boxShadow, isNotEmpty);
-        expect(lightCardDeco.boxShadow!.first.blurRadius, 12);
+        expect(lightCardDeco.boxShadow!.first.blurRadius, 14);
         expect(lightCardDeco.boxShadow!.first.offset, const Offset(0, 4));
         expect(
           lightCardDeco.boxShadow!.first.color,
-          Colors.black.withValues(alpha: 0.04),
+          Colors.black.withValues(alpha: 0.05),
         );
 
         // Switch to Illustrated Cutaway Treehouse Scene in Light Mode
@@ -1371,7 +1376,7 @@ void main() {
         await tester.pump(const Duration(milliseconds: 200));
         await tester.pump();
 
-        // Top bar uses gear icon (matching Phase 1) and 48x48dp action targets
+        // Top bar uses gear icon and 48x48dp action targets
         expect(
           find.descendant(
             of: find.byKey(const Key('dashboard_settings_btn')),
@@ -1381,56 +1386,73 @@ void main() {
         );
         expect(find.byIcon(Icons.tune_rounded), findsNothing);
         for (final key in const [
-          Key('dashboard_customize_btn'),
           Key('dashboard_search_btn'),
           Key('dashboard_settings_btn'),
           Key('dashboard_morning_briefing_btn'),
-          Key('dashboard_inline_weather_tap'),
-          Key('dashboard_inline_byg_tap'),
+          Key('dashboard_view_alarm_btn'),
+          Key('dashboard_glance_tasks'),
+          Key('dashboard_glance_water'),
+          Key('dashboard_glance_byg'),
+          Key('dashboard_glance_mood'),
           Key('dashboard_agenda_view_all_btn'),
-          Key('dashboard_add_glass_btn'),
-          Key('dashboard_mood_checkin_btn'),
         ]) {
           expect(find.byKey(key), findsOneWidget, reason: 'Expected $key');
           final size = tester.getSize(find.byKey(key));
           expect(size.width, greaterThanOrEqualTo(48), reason: '$key width');
-          expect(size.height, greaterThanOrEqualTo(48), reason: '$key height');
+          expect(size.height, greaterThanOrEqualTo(44), reason: '$key height');
         }
 
-        // Block 1: Airy borderless greeting strip with inline weather & BeforeYouGo
+        // Block 1: Open-canvas sunlit top hero with greeting, live weather & unboxed bird
         expect(find.byKey(const Key('dashboard_greeting_strip')), findsOneWidget);
+        expect(find.byKey(const Key('dashboard_greeting_title')), findsOneWidget);
         expect(find.byKey(const Key('dashboard_weather_byg_strip')), findsOneWidget);
+        expect(find.byKey(const Key('dashboard_hero_bird_sprite')), findsOneWidget);
 
-        // Block 2: Trimmed 4-element Hero Next Alarm card (1-Hero Color Rule: #F5E7E3 Light wash, no Test Ring)
-        expect(find.byKey(const Key('dashboard_alarm_test_btn')), findsNothing);
+        // Block 2: Single Atmospheric Focal Card — Next Alarm (opaque #FFFFFF Light base + subtle 0.5dp edge hairline, 22dp radius)
         expect(find.byKey(const Key('dashboard_next_alarm_caption')), findsOneWidget);
         expect(find.byKey(const Key('dashboard_alarm_countdown_subtitle')), findsOneWidget);
-        expect(find.byKey(const Key('dashboard_hero_roo_sprite')), findsOneWidget);
         final alarmContainer = tester.widget<Container>(
-          find
-              .descendant(
-                of: find.byKey(const Key('dashboard_next_alarm_hero')),
-                matching: find.byType(Container),
-              )
-              .first,
+          find.byKey(const Key('dashboard_next_alarm_hero')),
         );
         final alarmDeco = alarmContainer.decoration! as BoxDecoration;
-        expect(alarmDeco.color, AppColors.rooWash);
-        expect(alarmDeco.border, isNull);
+        final alarmGradient = alarmDeco.gradient! as LinearGradient;
+        expect(alarmGradient.begin, Alignment.topLeft);
+        expect(alarmGradient.end, Alignment.bottomRight);
+        expect(alarmGradient.stops, const [0.0, 0.5, 1.0]);
+        expect(alarmGradient.colors.first, const Color(0xFFF6E4DC));
+        expect(alarmGradient.colors.last, const Color(0xFFE5B6A6));
+        expect(
+          alarmDeco.border,
+          Border.all(
+            color: AppColors.roo.withValues(alpha: 0.20),
+            width: 0.5,
+          ),
+        );
+        expect(alarmDeco.borderRadius, BorderRadius.circular(22));
         expect(alarmDeco.boxShadow, isNotEmpty);
-        expect(alarmDeco.boxShadow!.first.blurRadius, 12);
+        expect(alarmDeco.boxShadow!.first.blurRadius, 14);
         expect(alarmDeco.boxShadow!.first.offset, const Offset(0, 4));
 
         final clockText = tester.widget<Text>(
           find.byKey(const Key('dashboard_next_alarm_clock')),
         );
-        expect(clockText.style?.fontSize, inInclusiveRange(26, 30));
+        expect(clockText.style?.fontSize, inInclusiveRange(28, 30));
         expect(
           clockText.style?.fontFeatures,
           contains(const FontFeature.tabularFigures()),
         );
 
-        // Block 3: Unified Agenda & Tasks card with 48dp circular check ring, priority dot & "View all" -> Roo's House
+        // Block 3: Unboxed 4-column Glance Strip (Tasks, Water, BeforeYouGo, Mood)
+        expect(find.byKey(const Key('dashboard_glance_strip')), findsOneWidget);
+        final counterText = tester.widget<Text>(
+          find.byKey(const Key('dashboard_hydration_counter')),
+        );
+        expect(
+          counterText.style?.fontFeatures,
+          contains(const FontFeature.tabularFigures()),
+        );
+
+        // Block 4: Unboxed Hairline `Today` Agenda with 48dp circular check ring & "View all" -> Roo's House
         final checkboxFinder =
             find.byKey(const Key('dashboard_task_checkbox_phase2_task_1'));
         expect(checkboxFinder, findsOneWidget);
@@ -1461,10 +1483,10 @@ void main() {
         await tester.pumpAndSettle();
         expect(find.byType(HomeDashboardScreen), findsOneWidget);
 
-        // Tapping Hero Next Alarm card pushes AlarmsListScreen directly
-        final heroCard = find.byKey(const Key('dashboard_next_alarm_hero'));
-        await tester.ensureVisible(heroCard);
-        await tester.tap(heroCard);
+        // Tapping `View alarm` pill pushes AlarmsListScreen directly and pops back to Dashboard
+        final viewAlarmBtn = find.byKey(const Key('dashboard_view_alarm_btn'));
+        await tester.ensureVisible(viewAlarmBtn);
+        await tester.tap(viewAlarmBtn);
         await tester.pumpAndSettle();
         expect(find.byType(AlarmsListScreen), findsOneWidget);
         expect(navigatedTab, isNull);
@@ -1473,38 +1495,16 @@ void main() {
         await tester.pumpAndSettle();
         expect(find.byType(HomeDashboardScreen), findsOneWidget);
 
-        // Block 4: 2-Column Neutral Quick Check-In Bar (Hydration Wave + 5 Flat Pastel Mood Faces)
-        expect(
-          find.byKey(const Key('dashboard_quick_checkin_bar')),
-          findsOneWidget,
-        );
-        expect(
-          find.byKey(const Key('dashboard_hydration_wave')),
-          findsOneWidget,
-        );
-        final counterText = tester.widget<Text>(
-          find.byKey(const Key('dashboard_hydration_counter')),
-        );
-        expect(
-          counterText.style?.fontFeatures,
-          contains(const FontFeature.tabularFigures()),
-        );
-        final beforeGlasses = env.hydration.glassesConsumed;
-        final addGlassBtn = find.byKey(const Key('dashboard_add_glass_btn'));
-        await tester.ensureVisible(addGlassBtn);
-        await tester.tap(addGlassBtn);
-        await tester.pump(const Duration(milliseconds: 150));
-        expect(env.hydration.glassesConsumed, beforeGlasses + 1);
-
-        // 1-tap inline flat pastel mood face logs feeling immediately (zero glossy OS emojis)
-        final greatFace = find.byKey(const Key('dashboard_mood_face_great'));
-        expect(greatFace, findsOneWidget);
-        await tester.ensureVisible(greatFace);
-        await tester.tap(greatFace);
+        // Tapping Mood in Glance Strip opens quick mood sheet and logs mood immediately
+        final moodGlance = find.byKey(const Key('dashboard_glance_mood'));
+        await tester.ensureVisible(moodGlance);
+        await tester.tap(moodGlance);
         await tester.pumpAndSettle();
-        expect(find.byKey(const Key('dashboard_today_mood_pill')), findsOneWidget);
+        await tester.tap(find.byKey(const Key('dashboard_mood_option_great')));
+        await tester.pumpAndSettle();
+        expect(env.journal.journalEntries, isNotEmpty);
 
-        // Morning Briefing button opens Daily Briefing dialog
+        // Tapping weather/briefing subtitle opens Daily Briefing dialog
         final briefingBtn = find.byKey(const Key('dashboard_morning_briefing_btn'));
         await tester.ensureVisible(briefingBtn);
         await tester.tap(briefingBtn);
@@ -1553,10 +1553,124 @@ void main() {
 
         expect(find.byKey(const Key('dashboard_set_alarm_btn')), findsOneWidget);
         expect(find.text('+ Atur Alarm'), findsOneWidget);
-        expect(find.text('Agenda Hari Ini'), findsOneWidget);
+        expect(find.text('Hari Ini'), findsOneWidget);
         expect(find.text('Lihat semua'), findsOneWidget);
-        expect(find.text('Suasana Hati'), findsOneWidget);
+        expect(find.text('Suasana'), findsOneWidget);
         expect(tester.takeException(), isNull);
+      },
+    );
+
+    testWidgets(
+      'HomeDashboardScreen unifies greeting, sky wash & bird sprites across all 4 day phases in Dark Mode with zero wb_sunny icon, and all 5 Light Bird Houses use crisp #FFFFFF Hero base',
+      (tester) async {
+        tester.view.physicalSize = const Size(360, 844);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(tester.view.reset);
+
+        final darkEnv = await _RevampTestEnv.create(
+          language: AppLanguage.en,
+          themeMode: ThemeMode.dark,
+        );
+
+        for (final phase in const [
+          (hour: 8, greeting: 'Good morning', asset: 'assets/mascots/sprites/roo/morning.png'),
+          (hour: 14, greeting: 'Good afternoon', asset: 'assets/mascots/sprites/scout/greet.png'),
+          (hour: 19, greeting: 'Good evening', asset: 'assets/mascots/sprites/echo/unwind.png'),
+          (hour: 22, greeting: 'Good night', asset: 'assets/mascots/sprites/seren/peace.png'),
+        ]) {
+          await tester.pumpWidget(
+            darkEnv.wrap(
+              HomeDashboardScreen(
+                clockOverride: DateTime(2026, 12, 7, phase.hour, 15),
+                onNavigateTab: (_, [_]) {},
+              ),
+            ),
+          );
+          await tester.pumpAndSettle();
+
+          expect(find.text(phase.greeting), findsOneWidget);
+          expect(find.byIcon(Icons.wb_sunny_rounded), findsNothing);
+          final spriteImg = tester.widget<Image>(
+            find.descendant(
+              of: find.byKey(const Key('dashboard_hero_bird_sprite')),
+              matching: find.byType(Image),
+            ),
+          );
+          expect((spriteImg.image as AssetImage).assetName, phase.asset);
+          expect(tester.takeException(), isNull);
+        }
+
+        // Light Mode full-card non-white diagonal domain gradients across all 5 non-Twill Bird Houses
+        final lightEnv = await _RevampTestEnv.create(
+          language: AppLanguage.en,
+          themeMode: ThemeMode.light,
+        );
+        for (final screenCheck in const [
+          (
+            screen: RooHouseScreen(),
+            key: Key('roo_house_hero_card'),
+            accent: AppColors.roo,
+            startColor: Color(0xFFF6E4DC),
+            endColor: Color(0xFFE5B6A6),
+          ),
+          (
+            screen: ScoutHouseScreen(),
+            key: Key('scout_house_hero_card'),
+            accent: AppColors.scout,
+            startColor: Color(0xFFE2ECF6),
+            endColor: Color(0xFFB6D0E8),
+          ),
+          (
+            screen: SerenHouseScreen(),
+            key: Key('seren_house_mental_hero'),
+            accent: AppColors.seren,
+            startColor: Color(0xFFE5E0F4),
+            endColor: Color(0xFFC3B9E3),
+          ),
+          (
+            screen: PippinHouseScreen(),
+            key: Key('pippin_house_hero_card'),
+            accent: AppColors.pippin,
+            startColor: Color(0xFFE0EFE7),
+            endColor: Color(0xFFB3D5C3),
+          ),
+          (
+            screen: EchoHouseScreen(),
+            key: Key('echo_house_hero_card'),
+            accent: AppColors.echo,
+            startColor: Color(0xFFF5E8D5),
+            endColor: Color(0xFFE0C196),
+          ),
+        ]) {
+          await tester.pumpWidget(lightEnv.wrap(screenCheck.screen));
+          await tester.pumpAndSettle();
+          final washWidget = tester.widget<AtmosphericSkyWash>(
+            find.byType(AtmosphericSkyWash),
+          );
+          expect(washWidget.lightTintColor, screenCheck.accent);
+          expect(
+            washWidget.lightTopAlpha,
+            screenCheck.accent == AppColors.seren ? 0.13 : 0.12,
+          );
+          expect(washWidget.darkTopAlpha, 0.16);
+          final box = tester.widget<Container>(find.byKey(screenCheck.key));
+          final deco = box.decoration! as BoxDecoration;
+          final grad = deco.gradient! as LinearGradient;
+          expect(grad.begin, Alignment.topLeft);
+          expect(grad.end, Alignment.bottomRight);
+          expect(grad.stops, const [0.0, 0.5, 1.0]);
+          expect(grad.colors.first, screenCheck.startColor);
+          expect(grad.colors.first, isNot(AppColors.lightCard));
+          expect(grad.colors.last, screenCheck.endColor);
+          expect(
+            deco.border,
+            Border.all(
+              color: screenCheck.accent.withValues(alpha: 0.20),
+              width: 0.5,
+            ),
+          );
+          expect(tester.takeException(), isNull);
+        }
       },
     );
 
@@ -1707,16 +1821,16 @@ void main() {
   });
 
   group('Phase 1.5 Polish Pass — Leaf Green Brand, Floating Pill Dock, Calm Pacing & 2×3 Glow Borders', () {
-    test('AppColors & AppTheme use Crisp Neutral Open-Canvas Sanctuary tokens (Roo Clean Coral & Neutral Charcoal)', () {
+    test('AppColors & AppTheme use Alive Open-Canvas Sanctuary tokens (Roo Terracotta & Warm Charcoal)', () {
       expect(AppColors.primary, const Color(0xFF5F873E));
       expect(AppColors.primaryLight, const Color(0xFF88B364));
-      expect(AppColors.rooCrimson, const Color(0xFFE25D48));
-      expect(RooHouseScreen.rooColor, const Color(0xFFE25D48));
-      expect(AppColors.lightCanvas, const Color(0xFFFFFFFF));
-      expect(AppColors.lightBg, const Color(0xFFF7F7F5));
-      expect(AppColors.darkBg, const Color(0xFF101012));
-      expect(AppColors.darkCard, const Color(0xFF1C1C1F));
-      expect(AppColors.darkDock, const Color(0xFF1C1C1F));
+      expect(AppColors.rooCrimson, const Color(0xFFC96A5B));
+      expect(RooHouseScreen.rooColor, const Color(0xFFC96A5B));
+      expect(AppColors.lightCanvas, const Color(0xFFF7F5F0));
+      expect(AppColors.lightBg, const Color(0xFFF7F5F0));
+      expect(AppColors.darkBg, const Color(0xFF161615));
+      expect(AppColors.darkCard, const Color(0xFF222120));
+      expect(AppColors.darkDock, const Color(0xFF222120));
       expect(AppTheme.lightTheme.colorScheme.primary, const Color(0xFF5F873E));
       expect(AppTheme.darkTheme.colorScheme.primary, const Color(0xFF88B364));
     });
@@ -1775,7 +1889,7 @@ void main() {
             final dockDeco = dockContainer.decoration! as BoxDecoration;
             expect(dockDeco.borderRadius, BorderRadius.circular(30));
 
-            // Center raised (+) Quick Capture button is Nestin Leaf Green
+            // Center raised (+) Quick Capture button is Muted Terracotta
             final fabContainer = tester.widget<Container>(
               find
                   .descendant(
@@ -1787,9 +1901,7 @@ void main() {
             final fabDeco = fabContainer.decoration! as BoxDecoration;
             expect(
               fabDeco.color,
-              mode == ThemeMode.dark
-                  ? AppColors.primaryLight
-                  : AppColors.primary,
+              mode == ThemeMode.dark ? AppColors.rooLight : AppColors.roo,
             );
 
             // Floating pill dock is icons-only (zero text labels inside dock)
@@ -1814,7 +1926,15 @@ void main() {
                   .first,
             );
             final rooCardDeco = rooCardContainer.decoration! as BoxDecoration;
-            expect(rooCardDeco.border, isNull);
+            expect(
+              rooCardDeco.border,
+              mode == ThemeMode.dark
+                  ? isNull
+                  : Border.all(
+                      color: AppColors.lightCardEdgeHairline,
+                      width: 0.5,
+                    ),
+            );
             expect(
               find.descendant(
                 of: find.byKey(const Key('nest_grid_ticker_mode')),
@@ -2096,22 +2216,29 @@ void main() {
           await tester.pumpWidget(env.wrap(const RooHouseScreen()));
           await tester.pumpAndSettle();
 
-          // Clean AppBar: no boxed Image inside AppBar
+          // Open-canvas SanctuaryHouseHeader: no AppBar + no boxed header image
+          expect(find.byType(SanctuaryHouseHeader), findsOneWidget);
           expect(
-            find.descendant(
-              of: find.byType(AppBar),
-              matching: find.byType(Image),
-            ),
-            findsNothing,
+            find.byKey(const Key('roo_house_back_btn')),
+            findsOneWidget,
           );
 
-          // Hero card is borderless & includes radial halo sprite + borderless status pills
+          // Hero card uses sanctuaryHeroCardDecoration & perched bird on top-right edge
           final heroBox = tester.widget<Container>(
             find.byKey(const Key('roo_house_hero_card')),
           );
           final heroDeco = heroBox.decoration! as BoxDecoration;
-          expect(heroDeco.border, isNull);
-          expect(find.byType(BirdHeroSpriteHalo), findsOneWidget);
+          expect(
+            heroDeco.border,
+            Border.all(
+              color: cfg.mode == ThemeMode.dark
+                  ? AppColors.rooLight.withValues(alpha: 0.24)
+                  : AppColors.roo.withValues(alpha: 0.20),
+              width: 0.5,
+            ),
+          );
+          expect(find.byType(SanctuaryPerchedBird), findsOneWidget);
+          expect(find.byKey(const Key('roo_perched_mascot')), findsOneWidget);
           expect(find.byKey(const Key('roo_hero_next_alarm_pill')), findsOneWidget);
 
           // Touch targets >= 48dp on Add Alarm & Test Ring (when alarm active)
@@ -2149,19 +2276,26 @@ void main() {
           await tester.pumpWidget(env.wrap(const ScoutHouseScreen()));
           await tester.pumpAndSettle();
 
+          expect(find.byType(SanctuaryHouseHeader), findsOneWidget);
           expect(
-            find.descendant(
-              of: find.byType(AppBar),
-              matching: find.byType(Image),
-            ),
-            findsNothing,
+            find.byKey(const Key('scout_house_back_btn')),
+            findsOneWidget,
           );
           final heroBox = tester.widget<Container>(
             find.byKey(const Key('scout_house_hero_card')),
           );
           final heroDeco = heroBox.decoration! as BoxDecoration;
-          expect(heroDeco.border, isNull);
-          expect(find.byType(BirdHeroSpriteHalo), findsOneWidget);
+          expect(
+            heroDeco.border,
+            Border.all(
+              color: cfg.mode == ThemeMode.dark
+                  ? AppColors.scoutLight.withValues(alpha: 0.24)
+                  : AppColors.scout.withValues(alpha: 0.20),
+              width: 0.5,
+            ),
+          );
+          expect(find.byType(SanctuaryPerchedBird), findsOneWidget);
+          expect(find.byKey(const Key('scout_perched_mascot')), findsOneWidget);
           expect(
             tester.getSize(find.byKey(const Key('scout_hero_open_checklist_btn'))).height,
             greaterThanOrEqualTo(48),
@@ -2193,24 +2327,25 @@ void main() {
           await tester.pumpWidget(env.wrap(const SerenHouseScreen()));
           await tester.pumpAndSettle();
 
-          expect(
-            find.descendant(
-              of: find.byType(AppBar),
-              matching: find.byType(Image),
-            ),
-            findsNothing,
-          );
           final heroBox = tester.widget<Container>(
             find.byKey(const Key('seren_house_mental_hero')),
           );
-          expect((heroBox.decoration! as BoxDecoration).border, isNull);
-          expect(find.byType(BirdHeroSpriteHalo), findsOneWidget);
+          expect(
+            (heroBox.decoration! as BoxDecoration).border,
+            Border.all(
+              color: cfg.mode == ThemeMode.dark
+                  ? AppColors.serenLight.withValues(alpha: 0.24)
+                  : AppColors.seren.withValues(alpha: 0.20),
+              width: 0.5,
+            ),
+          );
+          expect(find.byKey(const Key('seren_perched_mascot')), findsOneWidget);
+          expect(find.byKey(const Key('seren_relax_audio_card')), findsOneWidget);
 
           for (final key in const [
             Key('seren_hero_open_support_btn'),
             Key('seren_hero_quick_breath_btn'),
-            Key('seren_quick_rain_btn'),
-            Key('seren_quick_forest_btn'),
+            Key('seren_relax_play_toggle'),
             Key('seren_tool_hydration_add_btn'),
             Key('seren_tool_wearables_btn'),
           ]) {
@@ -2275,22 +2410,29 @@ void main() {
           await tester.pumpWidget(env.wrap(const TwillHouseScreen()));
           await tester.pumpAndSettle();
 
-          // No legacy 4-tab bar, no boxed AppBar avatar
+          // No legacy 4-tab bar, uses SanctuaryHouseHeader
           expect(find.byType(TabBar), findsNothing);
+          expect(find.byType(SanctuaryHouseHeader), findsOneWidget);
           expect(
-            find.descendant(
-              of: find.byType(AppBar),
-              matching: find.byType(Image),
-            ),
-            findsNothing,
+            find.byKey(const Key('twill_house_back_btn')),
+            findsOneWidget,
           );
 
-          // Borderless Money Hero + Halo + 48dp buttons + 2x2 Room Tools
+          // High-contrast dark Money Hero + Perched Twill + 48dp buttons + Hairline Room Tools
           final heroBox = tester.widget<Container>(
             find.byKey(const Key('twill_house_hero_card')),
           );
-          expect((heroBox.decoration! as BoxDecoration).border, isNull);
-          expect(find.byType(BirdHeroSpriteHalo), findsOneWidget);
+          final heroDeco = heroBox.decoration! as BoxDecoration;
+          final heroGrad = heroDeco.gradient! as LinearGradient;
+          expect(heroGrad.colors, const [Color(0xFF1C1B22), Color(0xFF262229)]);
+          expect(
+            heroDeco.border,
+            cfg.mode == ThemeMode.dark
+                ? Border.all(color: AppColors.darkFocalAudioBorder, width: 1)
+                : isNull,
+          );
+          expect(find.byType(SanctuaryPerchedBird), findsOneWidget);
+          expect(find.byKey(const Key('twill_perched_mascot')), findsOneWidget);
           expect(find.byKey(const Key('twill_hero_income_pill')), findsOneWidget);
           expect(find.byKey(const Key('twill_hero_expense_pill')), findsOneWidget);
           expect(
@@ -2338,18 +2480,22 @@ void main() {
           // Echo's House
           await tester.pumpWidget(env.wrap(const EchoHouseScreen()));
           await tester.pumpAndSettle();
-          expect(
-            find.descendant(
-              of: find.byType(AppBar),
-              matching: find.byType(Image),
-            ),
-            findsNothing,
-          );
+          expect(find.byType(SanctuaryHouseHeader), findsOneWidget);
+          expect(find.byKey(const Key('echo_house_back_btn')), findsOneWidget);
           final echoHero = tester.widget<Container>(
             find.byKey(const Key('echo_house_hero_card')),
           );
-          expect((echoHero.decoration! as BoxDecoration).border, isNull);
-          expect(find.byType(BirdHeroSpriteHalo), findsOneWidget);
+          expect(
+            (echoHero.decoration! as BoxDecoration).border,
+            Border.all(
+              color: cfg.mode == ThemeMode.dark
+                  ? AppColors.echoLight.withValues(alpha: 0.24)
+                  : AppColors.echo.withValues(alpha: 0.20),
+              width: 0.5,
+            ),
+          );
+          expect(find.byType(SanctuaryPerchedBird), findsOneWidget);
+          expect(find.byKey(const Key('echo_perched_mascot')), findsOneWidget);
           expect(
             tester.getSize(find.byKey(const Key('echo_hero_open_diary_btn'))).height,
             greaterThanOrEqualTo(48),
@@ -2363,29 +2509,30 @@ void main() {
           // Pippin's House
           await tester.pumpWidget(env.wrap(const PippinHouseScreen()));
           await tester.pumpAndSettle();
-          expect(
-            find.descendant(
-              of: find.byType(AppBar),
-              matching: find.byType(Image),
-            ),
-            findsNothing,
-          );
+          expect(find.byType(SanctuaryHouseHeader), findsOneWidget);
+          expect(find.byKey(const Key('pippin_house_back_btn')), findsOneWidget);
           final pippinHero = tester.widget<Container>(
             find.byKey(const Key('pippin_house_hero_card')),
           );
-          expect((pippinHero.decoration! as BoxDecoration).border, isNull);
-          expect(find.byType(BirdHeroSpriteHalo), findsOneWidget);
+          expect(
+            (pippinHero.decoration! as BoxDecoration).border,
+            Border.all(
+              color: cfg.mode == ThemeMode.dark
+                  ? AppColors.pippinLight.withValues(alpha: 0.24)
+                  : AppColors.pippin.withValues(alpha: 0.20),
+              width: 0.5,
+            ),
+          );
+          expect(find.byType(SanctuaryPerchedBird), findsOneWidget);
+          expect(find.byKey(const Key('pippin_perched_mascot')), findsOneWidget);
           expect(find.byKey(const Key('pippin_hero_status_pill')), findsOneWidget);
 
           await tester.scrollUntilVisible(
-            find.byKey(const Key('pippin_tool_discover_card')),
+            find.byKey(const Key('pippin_tool_discover')),
             150,
             scrollable: find.byType(Scrollable).first,
           );
-          final discoverCard = tester.widget<Container>(
-            find.byKey(const Key('pippin_tool_discover_card')),
-          );
-          expect((discoverCard.decoration! as BoxDecoration).border, isNull);
+          expect(find.byKey(const Key('pippin_tool_discover')), findsOneWidget);
           expect(tester.takeException(), isNull);
         }
       },

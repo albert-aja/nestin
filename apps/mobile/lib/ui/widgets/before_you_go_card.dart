@@ -3,8 +3,11 @@ import 'package:provider/provider.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/l10n/app_localizations.dart';
 import '../../providers/before_you_go_provider.dart';
-import 'before_you_go_sheet.dart';
+import '../screens/scout/before_you_go_screen.dart';
 import 'before_you_go_weather_banner.dart';
+
+const Color kScoutBlue = AppColors.scout;
+const Color kScoutAmber = AppColors.twill;
 
 class BeforeYouGoCard extends StatelessWidget {
   const BeforeYouGoCard({super.key});
@@ -19,7 +22,7 @@ class BeforeYouGoCard extends StatelessWidget {
         final activeSnooze = provider.activeSnoozeForNext();
 
         return InkWell(
-          onTap: () => BeforeYouGoSheet.show(context),
+          onTap: () => BeforeYouGoScreen.push(context),
           borderRadius: BorderRadius.circular(18),
           child: Container(
             padding: const EdgeInsets.all(16),
@@ -307,7 +310,7 @@ class BeforeYouGoCard extends StatelessWidget {
                       else
                         const SizedBox.shrink(),
                       TextButton.icon(
-                        onPressed: () => BeforeYouGoSheet.show(
+                        onPressed: () => BeforeYouGoScreen.push(
                           context,
                           initialTab: 1,
                         ),

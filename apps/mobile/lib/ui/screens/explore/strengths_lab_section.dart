@@ -7,6 +7,7 @@ import '../../../data/models/interactive_experience_models.dart';
 import '../../../providers/interactive_experience_provider.dart';
 import '../../../providers/journal_provider.dart';
 import '../inspiration/quote_card_studio_screen.dart';
+import '../nest/bird_house_shared.dart';
 
 /// Hero card for Echo's Strengths & Quiet Life Skills Lab (`strengths_life_skills_v1`)
 /// inside [NestinDiscoverScreen].
@@ -29,7 +30,7 @@ class StrengthsLabHeroCard extends StatelessWidget {
         draft != null && draft!.selectedOptionIdsByQuestion.isNotEmpty;
     final hasResult = latestResult != null && latestResult!.topMatches.isNotEmpty;
 
-    const accent = AppColors.seren;
+    final accent = AppColors.echoAdaptive(context);
     final buttonLabel = hasDraft
         ? l10n.tr('exp_continue_draft')
         : (hasResult
@@ -39,17 +40,11 @@ class StrengthsLabHeroCard extends StatelessWidget {
     return Container(
       key: const Key('exp_strengths_lab_hero_card'),
       padding: const EdgeInsets.all(18),
-      decoration: BoxDecoration(
-        gradient: LinearGradient(
-          colors: [
-            accent.withValues(alpha: 0.14),
-            AppColors.skyMid.withValues(alpha: 0.10),
-          ],
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-        ),
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: accent.withValues(alpha: 0.35)),
+      decoration: sanctuarySurfaceDecoration(
+        context,
+        radius: 20,
+        lightBaseColor: const Color(0xFFFDF8F0),
+        darkBaseColor: const Color(0xFF28231E),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -57,48 +52,28 @@ class StrengthsLabHeroCard extends StatelessWidget {
           Row(
             children: [
               Container(
-                padding: const EdgeInsets.all(10),
+                width: 44,
+                height: 44,
                 decoration: BoxDecoration(
-                  color: accent.withValues(alpha: 0.18),
+                  color: accent.withValues(alpha: 0.14),
                   borderRadius: BorderRadius.circular(12),
                 ),
-                child: const Text('🦉', style: TextStyle(fontSize: 22)),
+                child: Icon(
+                  Icons.psychology_alt_outlined,
+                  size: 22,
+                  color: accent,
+                ),
               ),
               const SizedBox(width: 12),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Wrap(
-                      spacing: 6,
-                      runSpacing: 4,
-                      crossAxisAlignment: WrapCrossAlignment.center,
-                      children: [
-                        Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 8,
-                            vertical: 2,
-                          ),
-                          decoration: BoxDecoration(
-                            color: accent.withValues(alpha: 0.18),
-                            borderRadius: BorderRadius.circular(8),
-                          ),
-                          child: Text(
-                            l10n.tr('exp_sl_echo_badge'),
-                            style: TextStyle(
-                              fontSize: 10.5,
-                              fontWeight: FontWeight.w700,
-                              color: AppColors.adaptive(
-                                context,
-                                dark: AppColors.serenSoft,
-                                light: AppColors.violetDeep,
-                              ),
-                            ),
-                          ),
-                        ),
-                      ],
+                    BirdStatusPill(
+                      label: l10n.tr('exp_sl_echo_badge'),
+                      dotColor: accent,
                     ),
-                    const SizedBox(height: 4),
+                    const SizedBox(height: 6),
                     Text(
                       l10n.tr('exp_strengths_lab_title'),
                       style: TextStyle(
@@ -169,20 +144,30 @@ class StrengthsLabResultCard extends StatelessWidget {
     final top = result.topMatches.first;
     final profile = ExperienceCatalog.findStrengthProfileById(top.profileId);
 
+    final echoAccent = AppColors.echoAdaptive(context);
+
     return Container(
       key: const Key('exp_strengths_lab_result_card'),
       padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: AppColors.cardSurface(context),
-        borderRadius: BorderRadius.circular(18),
-        border: Border.all(color: AppColors.border(context)),
-      ),
+      decoration: sanctuarySurfaceDecoration(context, radius: 20),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
             children: [
-              Text(profile.iconEmoji, style: const TextStyle(fontSize: 28)),
+              Container(
+                width: 42,
+                height: 42,
+                decoration: BoxDecoration(
+                  color: echoAccent.withValues(alpha: 0.14),
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: Icon(
+                  Icons.auto_awesome_outlined,
+                  size: 20,
+                  color: echoAccent,
+                ),
+              ),
               const SizedBox(width: 12),
               Expanded(
                 child: Column(
@@ -192,7 +177,7 @@ class StrengthsLabResultCard extends StatelessWidget {
                       l10n.tr(profile.titleKey),
                       style: TextStyle(
                         fontSize: 16,
-                        fontWeight: FontWeight.w800,
+                        fontWeight: FontWeight.w700,
                         color: AppColors.textPrimary(context),
                       ),
                     ),
@@ -212,19 +197,16 @@ class StrengthsLabResultCard extends StatelessWidget {
                   vertical: 4,
                 ),
                 decoration: BoxDecoration(
-                  color: AppColors.seren.withValues(alpha: 0.16),
-                  borderRadius: BorderRadius.circular(12),
+                  color: echoAccent.withValues(alpha: 0.14),
+                  borderRadius: BorderRadius.circular(999),
                 ),
                 child: Text(
                   '${top.matchPercentage}%',
                   style: TextStyle(
                     fontSize: 12.5,
                     fontWeight: FontWeight.w800,
-                    color: AppColors.adaptive(
-                      context,
-                      dark: AppColors.serenSoft,
-                      light: AppColors.violetDeep,
-                    ),
+                    fontFeatures: const [FontFeature.tabularFigures()],
+                    color: echoAccent,
                   ),
                 ),
               ),
@@ -425,9 +407,11 @@ class _StrengthsLabWizardSheetState extends State<StrengthsLabWizardSheet> {
     final selectedOptionId = _answers[question.id] as String?;
     final isLast = _step == questions.length - 1;
 
+    final echoAccent = AppColors.echoAdaptive(context);
+
     return Container(
       decoration: BoxDecoration(
-        color: AppColors.sheetSurface(context),
+        color: AppColors.scaffoldBg(context),
         borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
       ),
       padding: EdgeInsets.only(
@@ -447,7 +431,7 @@ class _StrengthsLabWizardSheetState extends State<StrengthsLabWizardSheet> {
                 width: 40,
                 height: 4,
                 decoration: BoxDecoration(
-                  color: AppColors.border(context),
+                  color: AppColors.scrimHandle(context),
                   borderRadius: BorderRadius.circular(2),
                 ),
               ),
@@ -455,14 +439,27 @@ class _StrengthsLabWizardSheetState extends State<StrengthsLabWizardSheet> {
             const SizedBox(height: 14),
             Row(
               children: [
-                const Text('🦉', style: TextStyle(fontSize: 22)),
-                const SizedBox(width: 8),
+                Container(
+                  width: 34,
+                  height: 34,
+                  decoration: BoxDecoration(
+                    color: echoAccent.withValues(alpha: 0.14),
+                    borderRadius: BorderRadius.circular(10),
+                  ),
+                  child: Icon(
+                    Icons.psychology_alt_outlined,
+                    size: 18,
+                    color: echoAccent,
+                  ),
+                ),
+                const SizedBox(width: 10),
                 Expanded(
                   child: Text(
                     l10n.tr('exp_strengths_lab_title'),
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontSize: 16,
-                      fontWeight: FontWeight.w800,
+                      fontWeight: FontWeight.w700,
+                      color: AppColors.textPrimary(context),
                     ),
                   ),
                 ),
@@ -471,6 +468,7 @@ class _StrengthsLabWizardSheetState extends State<StrengthsLabWizardSheet> {
                   style: TextStyle(
                     fontSize: 12.5,
                     fontWeight: FontWeight.w700,
+                    fontFeatures: const [FontFeature.tabularFigures()],
                     color: AppColors.textSecondary(context),
                   ),
                 ),
@@ -481,6 +479,8 @@ class _StrengthsLabWizardSheetState extends State<StrengthsLabWizardSheet> {
               value: (_step + 1) / questions.length,
               minHeight: 5,
               borderRadius: BorderRadius.circular(4),
+              backgroundColor: echoAccent.withValues(alpha: 0.14),
+              valueColor: AlwaysStoppedAnimation<Color>(echoAccent),
             ),
             const SizedBox(height: 16),
             Text(
@@ -498,26 +498,18 @@ class _StrengthsLabWizardSheetState extends State<StrengthsLabWizardSheet> {
                 padding: const EdgeInsets.only(bottom: 8),
                 child: InkWell(
                   key: Key('exp_sl_opt_${question.id}_${opt.id}'),
-                  borderRadius: BorderRadius.circular(14),
+                  borderRadius: BorderRadius.circular(16),
                   onTap: () => _selectOption(question, opt.id),
                   child: Container(
-                    padding: const EdgeInsets.all(13),
-                    decoration: BoxDecoration(
-                      color: selected
-                          ? AppColors.seren.withValues(alpha: 0.14)
-                          : AppColors.cardSurface(context),
-                      borderRadius: BorderRadius.circular(14),
-                      border: Border.all(
-                        color: selected
-                            ? AppColors.seren
-                            : AppColors.border(context),
-                        width: selected ? 1.6 : 1,
-                      ),
+                    padding: const EdgeInsets.all(14),
+                    decoration: sanctuarySurfaceDecoration(
+                      context,
+                      radius: 16,
+                      lightBaseColor: selected ? const Color(0xFFFDF6EA) : null,
+                      darkBaseColor: selected ? const Color(0xFF2D2721) : null,
                     ),
                     child: Row(
                       children: [
-                        Text(opt.emoji, style: const TextStyle(fontSize: 20)),
-                        const SizedBox(width: 12),
                         Expanded(
                           child: Text(
                             l10n.tr(opt.labelKey),
@@ -529,12 +521,14 @@ class _StrengthsLabWizardSheetState extends State<StrengthsLabWizardSheet> {
                             ),
                           ),
                         ),
-                        if (selected)
-                          const Icon(
+                        if (selected) ...[
+                          const SizedBox(width: 8),
+                          Icon(
                             Icons.check_circle_rounded,
-                            color: AppColors.seren,
+                            color: echoAccent,
                             size: 20,
                           ),
+                        ],
                       ],
                     ),
                   ),
@@ -552,6 +546,10 @@ class _StrengthsLabWizardSheetState extends State<StrengthsLabWizardSheet> {
                 const Spacer(),
                 FilledButton(
                   key: const Key('exp_sl_next_or_finish_btn'),
+                  style: FilledButton.styleFrom(
+                    backgroundColor: echoAccent,
+                    foregroundColor: Colors.white,
+                  ),
                   onPressed: selectedOptionId == null
                       ? null
                       : (isLast

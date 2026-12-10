@@ -320,7 +320,7 @@ void main() {
 
       await tester.pumpWidget(env.wrap(HomeDashboardScreen(onNavigateTab: (_, [_]) {})));
       await tester.pump(const Duration(milliseconds: 100));
-      expect(find.text('Agenda Hari Ini'), findsAtLeastNWidgets(1));
+      expect(find.text('Hari Ini'), findsAtLeastNWidgets(1));
 
       await tester.pumpWidget(env.wrap(const TimeHubScreen()));
       await tester.pumpAndSettle();

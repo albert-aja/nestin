@@ -11,6 +11,9 @@ import '../../../domain/money/money_amount.dart';
 import '../../../domain/money/money_reports.dart';
 import '../../../providers/money_provider.dart';
 import '../../../providers/settings_provider.dart';
+import '../../screens/nest/bird_house_shared.dart';
+import '../sanctuary_primitives.dart';
+import '../swipe_action_card.dart';
 
 const Color kTwillAmber = AppColors.twill;
 
@@ -325,13 +328,23 @@ class _MoneyTransactionEditorSheetState
             Row(
               children: MoneyTransactionType.values.map((t) {
                 final selected = _type == t;
+                final chipColor = switch (t) {
+                  MoneyTransactionType.income =>
+                    AppColors.sageAdaptive(context),
+                  MoneyTransactionType.expense =>
+                    AppColors.rooAdaptive(context),
+                  MoneyTransactionType.transfer =>
+                    AppColors.scoutAdaptive(context),
+                };
                 return Expanded(
                   child: Padding(
                     padding: const EdgeInsets.symmetric(horizontal: 3),
                     child: ChoiceChip(
                       selected: selected,
-                      selectedColor: t.color,
-                      backgroundColor: AppColors.elevatedSurface(context),
+                      selectedColor: chipColor,
+                      backgroundColor: AppColors.recessedSurface(context),
+                      side: BorderSide.none,
+                      showCheckmark: false,
                       label: Center(
                         child: Text(
                           t.label,
@@ -340,7 +353,7 @@ class _MoneyTransactionEditorSheetState
                             fontWeight: FontWeight.w700,
                             color: selected
                                 ? Colors.white
-                                : AppColors.textSecondary(context),
+                                : AppColors.textPrimary(context),
                           ),
                         ),
                       ),
@@ -414,12 +427,25 @@ class _MoneyTransactionEditorSheetState
                 style: TextStyle(
                   fontSize: 22,
                   fontWeight: FontWeight.w800,
+                  fontFeatures: const [FontFeature.tabularFigures()],
                   color: AppColors.textPrimary(context),
                 ),
-                decoration: InputDecoration(
+                decoration: sanctuarySoftInputDecoration(
+                  context,
+                  focusColor: AppColors.twillAdaptive(context),
                   labelText: l10n.tr('amount', {'provider_code': provider.currency.code}),
                   prefixText: '${provider.currency.symbol} ',
-                  prefixIcon: Icon(_type.icon, color: _type.color),
+                  prefixIconWidget: Icon(
+                    _type.icon,
+                    color: switch (_type) {
+                      MoneyTransactionType.income =>
+                        AppColors.sageAdaptive(context),
+                      MoneyTransactionType.expense =>
+                        AppColors.rooAdaptive(context),
+                      MoneyTransactionType.transfer =>
+                        AppColors.scoutAdaptive(context),
+                    },
+                  ),
                 ),
               ),
               const SizedBox(height: 12),
@@ -429,11 +455,13 @@ class _MoneyTransactionEditorSheetState
                     ? _accountId
                     : null,
                 dropdownColor: AppColors.elevatedSurface(context),
-                decoration: InputDecoration(
+                decoration: sanctuarySoftInputDecoration(
+                  context,
+                  focusColor: AppColors.twillAdaptive(context),
                   labelText: _type == MoneyTransactionType.transfer
                       ? l10n.tr('from_account_source')
                       : l10n.tr('account_4'),
-                  prefixIcon: const Icon(Icons.account_balance_wallet_rounded),
+                  prefixIcon: Icons.account_balance_wallet_outlined,
                 ),
                 items: selectableAccounts
                     .map(
@@ -457,9 +485,11 @@ class _MoneyTransactionEditorSheetState
                           ? _toAccountId
                           : null,
                   dropdownColor: AppColors.elevatedSurface(context),
-                  decoration: InputDecoration(
+                  decoration: sanctuarySoftInputDecoration(
+                    context,
+                    focusColor: AppColors.twillAdaptive(context),
                     labelText: l10n.tr('to_account_destination'),
-                    prefixIcon: const Icon(Icons.swap_horiz_rounded),
+                    prefixIcon: Icons.swap_horiz_rounded,
                   ),
                   items: activeAccts
                       .map(
@@ -486,9 +516,11 @@ class _MoneyTransactionEditorSheetState
                                 ? _categoryId
                                 : null,
                         dropdownColor: AppColors.elevatedSurface(context),
-                        decoration: InputDecoration(
+                        decoration: sanctuarySoftInputDecoration(
+                          context,
+                          focusColor: AppColors.twillAdaptive(context),
                           labelText: l10n.tr('category'),
-                          prefixIcon: const Icon(Icons.category_rounded),
+                          prefixIcon: Icons.category_outlined,
                         ),
                         items: categories
                             .map(
@@ -517,7 +549,10 @@ class _MoneyTransactionEditorSheetState
                     IconButton(
                       tooltip: l10n.tr('manage_categories'),
                       onPressed: () => showMoneyCategoriesSheet(context),
-                      icon: const Icon(Icons.tune_rounded, color: kTwillAmber),
+                      icon: Icon(
+                        Icons.tune_rounded,
+                        color: AppColors.twillAdaptive(context),
+                      ),
                     ),
                   ],
                 ),
@@ -525,28 +560,29 @@ class _MoneyTransactionEditorSheetState
               ],
               InkWell(
                 onTap: _pickDate,
-                borderRadius: BorderRadius.circular(12),
+                borderRadius: BorderRadius.circular(14),
                 child: InputDecorator(
-                  decoration: InputDecoration(
+                  decoration: sanctuarySoftInputDecoration(
+                    context,
+                    focusColor: AppColors.twillAdaptive(context),
                     labelText: l10n.tr('date_2'),
-                    prefixIcon: const Icon(Icons.calendar_today_rounded),
+                    prefixIcon: Icons.calendar_today_outlined,
                   ),
                   child: Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
                       Text(
                         l10n.formatDate(_selectedDate, 'EEE, MMM d, yyyy'),
-                        style: TextStyle(color: AppColors.textPrimary(context)),
+                        style: TextStyle(
+                          fontFeatures: const [FontFeature.tabularFigures()],
+                          color: AppColors.textPrimary(context),
+                        ),
                       ),
                       Text(
                         l10n.tr('change'),
                         style: TextStyle(
                           fontSize: 12,
-                          color: AppColors.adaptive(
-                            context,
-                            dark: kTwillAmber,
-                            light: AppColors.twillDark,
-                          ),
+                          color: AppColors.twillAdaptive(context),
                           fontWeight: FontWeight.w700,
                         ),
                       ),
@@ -557,21 +593,23 @@ class _MoneyTransactionEditorSheetState
               const SizedBox(height: 12),
               TextField(
                 controller: _noteCtrl,
-                decoration: InputDecoration(
+                decoration: sanctuarySoftInputDecoration(
+                  context,
+                  focusColor: AppColors.twillAdaptive(context),
                   labelText: l10n.tr('description_note'),
                   hintText: _type == MoneyTransactionType.transfer
                       ? l10n.tr('e_g_move_cash_to_e')
                       : l10n.tr('e_g_lunch_monthly_salary_groceries'),
-                  prefixIcon: const Icon(Icons.notes_rounded),
+                  prefixIcon: Icons.notes_rounded,
                 ),
               ),
               if (_errorText != null) ...[
                 const SizedBox(height: 10),
                 Text(
                   _errorText!,
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 12,
-                    color: AppColors.error,
+                    color: AppColors.rooAdaptive(context),
                     fontWeight: FontWeight.w600,
                   ),
                 ),
@@ -580,8 +618,16 @@ class _MoneyTransactionEditorSheetState
               ElevatedButton(
                 onPressed: _saving ? null : _submit,
                 style: ElevatedButton.styleFrom(
-                  backgroundColor: _type.color,
+                  backgroundColor: switch (_type) {
+                    MoneyTransactionType.income =>
+                      AppColors.sageAdaptive(context),
+                    MoneyTransactionType.expense =>
+                      AppColors.twillAdaptive(context),
+                    MoneyTransactionType.transfer =>
+                      AppColors.scoutAdaptive(context),
+                  },
                   foregroundColor: Colors.white,
+                  elevation: 0,
                   padding: const EdgeInsets.symmetric(vertical: 14),
                   shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(14)),
@@ -625,13 +671,14 @@ class _MoneyAccountEditorSheetState extends State<_MoneyAccountEditorSheet> {
   late int _colorValue;
   String? _errorText;
 
+  // 6 desaturated earthy sanctuary swatches
   static const List<int> _palette = [
-    0xFF10B981,
-    0xFF3B82F6,
-    0xFFF59E0B,
-    0xFF8B5CF6,
-    0xFFEC4899,
-    0xFF06B6D4,
+    0xFFC48A3A, // Muted Ochre
+    0xFFC96A5B, // Terracotta
+    0xFF558E72, // Muted Sage
+    0xFF5B82A8, // Muted Denim
+    0xFF7B74A8, // Soft Periwinkle
+    0xFF6E6A63, // Warm Slate
   ];
 
   @override
@@ -646,8 +693,7 @@ class _MoneyAccountEditorSheetState extends State<_MoneyAccountEditorSheet> {
     _descCtrl =
         TextEditingController(text: widget.existing?.description ?? '');
     _type = widget.existing?.type ?? MoneyAccountType.cash;
-    _colorValue =
-        widget.existing?.colorValue ?? _type.defaultColor.toARGB32();
+    _colorValue = widget.existing?.colorValue ?? _palette.first;
   }
 
   @override
@@ -746,10 +792,12 @@ class _MoneyAccountEditorSheetState extends State<_MoneyAccountEditorSheet> {
             TextField(
               controller: _nameCtrl,
               autofocus: widget.existing == null,
-              decoration: InputDecoration(
+              decoration: sanctuarySoftInputDecoration(
+                context,
+                focusColor: AppColors.twillAdaptive(context),
                 labelText: l10n.tr('account_name'),
                 hintText: l10n.tr('e_g_daily_cash_main_bank'),
-                prefixIcon: const Icon(Icons.account_balance_wallet_rounded),
+                prefixIcon: Icons.account_balance_wallet_outlined,
               ),
             ),
             const SizedBox(height: 12),
@@ -758,30 +806,30 @@ class _MoneyAccountEditorSheetState extends State<_MoneyAccountEditorSheet> {
               runSpacing: 6,
               children: MoneyAccountType.values.map((t) {
                 final selected = _type == t;
-                final selColor = Color(_colorValue);
-                final selFg =
-                    ThemeData.estimateBrightnessForColor(selColor) ==
-                            Brightness.light
-                        ? Colors.black
-                        : Colors.white;
+                final twillAccent = AppColors.twillAdaptive(context);
                 return ChoiceChip(
                   selected: selected,
-                  selectedColor: selColor,
-                  backgroundColor: AppColors.elevatedSurface(context),
-                  avatar: Icon(t.defaultIcon,
-                      size: 16, color: selected ? selFg : t.defaultColor),
+                  selectedColor: twillAccent,
+                  backgroundColor: AppColors.recessedSurface(context),
+                  side: BorderSide.none,
+                  showCheckmark: false,
+                  avatar: Icon(
+                    t.defaultIcon,
+                    size: 16,
+                    color: selected ? Colors.white : twillAccent,
+                  ),
                   label: Text(
                     t.label,
                     style: TextStyle(
-                      color: selected ? selFg : AppColors.textPrimary(context),
+                      fontWeight: FontWeight.w600,
+                      color: selected
+                          ? Colors.white
+                          : AppColors.textPrimary(context),
                     ),
                   ),
                   onSelected: (_) {
                     setState(() {
                       _type = t;
-                      if (widget.existing == null) {
-                        _colorValue = t.defaultColor.toARGB32();
-                      }
                     });
                   },
                 );
@@ -792,7 +840,12 @@ class _MoneyAccountEditorSheetState extends State<_MoneyAccountEditorSheet> {
               controller: _balanceCtrl,
               keyboardType:
                   const TextInputType.numberWithOptions(decimal: true),
-              decoration: InputDecoration(
+              style: const TextStyle(
+                fontFeatures: [FontFeature.tabularFigures()],
+              ),
+              decoration: sanctuarySoftInputDecoration(
+                context,
+                focusColor: AppColors.twillAdaptive(context),
                 labelText: l10n.tr('opening_initial_balance_2', {'currency_code': currency.code}),
                 helperText: l10n.tr('tracked_separately_from_monthly_income_transactions'),
                 prefixText: '${currency.symbol} ',
@@ -801,7 +854,9 @@ class _MoneyAccountEditorSheetState extends State<_MoneyAccountEditorSheet> {
             const SizedBox(height: 12),
             TextField(
               controller: _descCtrl,
-              decoration: InputDecoration(
+              decoration: sanctuarySoftInputDecoration(
+                context,
+                focusColor: AppColors.twillAdaptive(context),
                 labelText: l10n.tr('description_optional_2'),
               ),
             ),
@@ -810,19 +865,29 @@ class _MoneyAccountEditorSheetState extends State<_MoneyAccountEditorSheet> {
               children: _palette.map((c) {
                 final selected = _colorValue == c;
                 final bg = Color(c);
-                final checkFg =
-                    ThemeData.estimateBrightnessForColor(bg) == Brightness.light
-                        ? Colors.black
-                        : Colors.white;
                 return Padding(
                   padding: const EdgeInsets.only(right: 10),
                   child: GestureDetector(
                     onTap: () => setState(() => _colorValue = c),
-                    child: CircleAvatar(
-                      radius: 14,
-                      backgroundColor: bg,
+                    child: Container(
+                      width: 28,
+                      height: 28,
+                      decoration: BoxDecoration(
+                        color: bg,
+                        shape: BoxShape.circle,
+                        border: selected
+                            ? Border.all(
+                                color: AppColors.textPrimary(context),
+                                width: 2,
+                              )
+                            : null,
+                      ),
                       child: selected
-                          ? Icon(Icons.check_rounded, size: 16, color: checkFg)
+                          ? const Icon(
+                              Icons.check_rounded,
+                              size: 16,
+                              color: Colors.white,
+                            )
                           : null,
                     ),
                   ),
@@ -833,15 +898,19 @@ class _MoneyAccountEditorSheetState extends State<_MoneyAccountEditorSheet> {
               const SizedBox(height: 10),
               Text(
                 _errorText!,
-                style: const TextStyle(color: AppColors.error, fontSize: 12),
+                style: TextStyle(
+                  color: AppColors.rooAdaptive(context),
+                  fontSize: 12,
+                ),
               ),
             ],
             const SizedBox(height: 18),
             ElevatedButton(
               onPressed: _submit,
               style: ElevatedButton.styleFrom(
-                backgroundColor: kTwillAmber,
-                foregroundColor: Colors.black,
+                backgroundColor: AppColors.twillAdaptive(context),
+                foregroundColor: Colors.white,
+                elevation: 0,
                 padding: const EdgeInsets.symmetric(vertical: 14),
                 shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(14)),
@@ -992,9 +1061,11 @@ class _MoneyBudgetEditorSheetState extends State<_MoneyBudgetEditorSheet> {
                   ? _categoryId
                   : null,
               dropdownColor: AppColors.elevatedSurface(context),
-              decoration: InputDecoration(
+              decoration: sanctuarySoftInputDecoration(
+                context,
+                focusColor: AppColors.twillAdaptive(context),
                 labelText: l10n.tr('budget_scope'),
-                prefixIcon: const Icon(Icons.pie_chart_outline_rounded),
+                prefixIcon: Icons.pie_chart_outline_rounded,
               ),
               items: [
                 DropdownMenuItem<String?>(
@@ -1020,7 +1091,12 @@ class _MoneyBudgetEditorSheetState extends State<_MoneyBudgetEditorSheet> {
               autofocus: true,
               keyboardType:
                   const TextInputType.numberWithOptions(decimal: true),
-              decoration: InputDecoration(
+              style: const TextStyle(
+                fontFeatures: [FontFeature.tabularFigures()],
+              ),
+              decoration: sanctuarySoftInputDecoration(
+                context,
+                focusColor: AppColors.twillAdaptive(context),
                 labelText: l10n.tr('monthly_limit', {'provider_code': provider.currency.code}),
                 prefixText: '${provider.currency.symbol} ',
               ),
@@ -1039,11 +1115,8 @@ class _MoneyBudgetEditorSheetState extends State<_MoneyBudgetEditorSheet> {
                   '$_warningPercent%',
                   style: TextStyle(
                     fontWeight: FontWeight.w700,
-                    color: AppColors.adaptive(
-                      context,
-                      dark: kTwillAmber,
-                      light: AppColors.twillDark,
-                    ),
+                    fontFeatures: const [FontFeature.tabularFigures()],
+                    color: AppColors.twillAdaptive(context),
                   ),
                 ),
               ],
@@ -1053,26 +1126,32 @@ class _MoneyBudgetEditorSheetState extends State<_MoneyBudgetEditorSheet> {
               min: 50,
               max: 95,
               divisions: 9,
-              activeColor: kTwillAmber,
+              activeColor: AppColors.twillAdaptive(context),
               onChanged: (v) => setState(() => _warningPercent = v.round()),
             ),
             TextField(
               controller: _noteCtrl,
-              decoration: InputDecoration(
+              decoration: sanctuarySoftInputDecoration(
+                context,
+                focusColor: AppColors.twillAdaptive(context),
                 labelText: l10n.tr('note_optional'),
               ),
             ),
             if (_errorText != null) ...[
               const SizedBox(height: 8),
               Text(_errorText!,
-                  style: const TextStyle(color: AppColors.error, fontSize: 12)),
+                  style: TextStyle(
+                    color: AppColors.rooAdaptive(context),
+                    fontSize: 12,
+                  )),
             ],
             const SizedBox(height: 16),
             ElevatedButton(
               onPressed: _submit,
               style: ElevatedButton.styleFrom(
-                backgroundColor: kTwillAmber,
-                foregroundColor: Colors.black,
+                backgroundColor: AppColors.twillAdaptive(context),
+                foregroundColor: Colors.white,
+                elevation: 0,
                 padding: const EdgeInsets.symmetric(vertical: 14),
                 shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(14)),
@@ -1241,8 +1320,10 @@ class _MoneyRecurringEditorSheetState
                 Expanded(
                   child: ChoiceChip(
                     selected: _type == MoneyTransactionType.expense,
-                    selectedColor: MoneyTransactionType.expense.color,
-                    backgroundColor: AppColors.elevatedSurface(context),
+                    selectedColor: AppColors.rooAdaptive(context),
+                    backgroundColor: AppColors.recessedSurface(context),
+                    side: BorderSide.none,
+                    showCheckmark: false,
                     label: Center(
                       child: Text(
                         MoneyTransactionType.expense.label,
@@ -1264,8 +1345,10 @@ class _MoneyRecurringEditorSheetState
                 Expanded(
                   child: ChoiceChip(
                     selected: _type == MoneyTransactionType.income,
-                    selectedColor: MoneyTransactionType.income.color,
-                    backgroundColor: AppColors.elevatedSurface(context),
+                    selectedColor: AppColors.sageAdaptive(context),
+                    backgroundColor: AppColors.recessedSurface(context),
+                    side: BorderSide.none,
+                    showCheckmark: false,
                     label: Center(
                       child: Text(
                         MoneyTransactionType.income.label,
@@ -1289,7 +1372,9 @@ class _MoneyRecurringEditorSheetState
             TextField(
               controller: _titleCtrl,
               autofocus: true,
-              decoration: InputDecoration(
+              decoration: sanctuarySoftInputDecoration(
+                context,
+                focusColor: AppColors.twillAdaptive(context),
                 labelText: l10n.tr('title_e_g_monthly_salary_internet'),
               ),
             ),
@@ -1298,7 +1383,12 @@ class _MoneyRecurringEditorSheetState
               controller: _amountCtrl,
               keyboardType:
                   const TextInputType.numberWithOptions(decimal: true),
-              decoration: InputDecoration(
+              style: const TextStyle(
+                fontFeatures: [FontFeature.tabularFigures()],
+              ),
+              decoration: sanctuarySoftInputDecoration(
+                context,
+                focusColor: AppColors.twillAdaptive(context),
                 labelText: l10n.tr('amount', {'provider_code': provider.currency.code}),
                 prefixText: '${provider.currency.symbol} ',
               ),
@@ -1310,7 +1400,9 @@ class _MoneyRecurringEditorSheetState
                   ? _accountId
                   : null,
               dropdownColor: AppColors.elevatedSurface(context),
-              decoration: InputDecoration(
+              decoration: sanctuarySoftInputDecoration(
+                context,
+                focusColor: AppColors.twillAdaptive(context),
                 labelText: l10n.tr('account_4'),
               ),
               items: activeAccts
@@ -1324,7 +1416,9 @@ class _MoneyRecurringEditorSheetState
               initialValue:
                   cats.any((c) => c.id == _categoryId) ? _categoryId : null,
               dropdownColor: AppColors.elevatedSurface(context),
-              decoration: InputDecoration(
+              decoration: sanctuarySoftInputDecoration(
+                context,
+                focusColor: AppColors.twillAdaptive(context),
                 labelText: l10n.tr('category'),
               ),
               items: cats
@@ -1337,7 +1431,9 @@ class _MoneyRecurringEditorSheetState
               isExpanded: true,
               initialValue: _frequency,
               dropdownColor: AppColors.elevatedSurface(context),
-              decoration: InputDecoration(
+              decoration: sanctuarySoftInputDecoration(
+                context,
+                focusColor: AppColors.twillAdaptive(context),
                 labelText: l10n.tr('frequency'),
               ),
               items: RecurrenceFrequency.values
@@ -1415,8 +1511,9 @@ class _MoneyRecurringEditorSheetState
             ElevatedButton(
               onPressed: activeAccts.isEmpty ? null : _submit,
               style: ElevatedButton.styleFrom(
-                backgroundColor: kTwillAmber,
-                foregroundColor: Colors.black,
+                backgroundColor: AppColors.twillAdaptive(context),
+                foregroundColor: Colors.white,
+                elevation: 0,
                 padding: const EdgeInsets.symmetric(vertical: 14),
                 shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(14)),
@@ -1506,13 +1603,18 @@ class _MoneyCategoriesSheetState extends State<_MoneyCategoriesSheet> {
           Row(
             children: MoneyCategoryType.values.map((t) {
               final selected = _type == t;
+              final chipColor = t == MoneyCategoryType.income
+                  ? AppColors.sageAdaptive(context)
+                  : AppColors.rooAdaptive(context);
               return Expanded(
                 child: Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 4),
                   child: ChoiceChip(
                     selected: selected,
-                    selectedColor: t.semanticColor,
-                    backgroundColor: AppColors.elevatedSurface(context),
+                    selectedColor: chipColor,
+                    backgroundColor: AppColors.recessedSurface(context),
+                    side: BorderSide.none,
+                    showCheckmark: false,
                     label: Center(
                       child: Text(
                         t.label,
@@ -1532,69 +1634,59 @@ class _MoneyCategoriesSheetState extends State<_MoneyCategoriesSheet> {
           ),
           const SizedBox(height: 12),
           Expanded(
-            child: ListView.builder(
+            child: ListView.separated(
               itemCount: items.length,
+              separatorBuilder: (_, _) => Divider(
+                height: 0.5,
+                thickness: 0.5,
+                color: AppColors.hairline(context),
+              ),
               itemBuilder: (context, index) {
                 final cat = items[index];
                 final inUse = provider.isCategoryInUse(cat.id);
-                return Card(
-                  color: AppColors.elevatedSurface(context),
-                  margin: const EdgeInsets.only(bottom: 8),
-                  child: ListTile(
-                    leading: CircleAvatar(
-                      backgroundColor: cat.color.withValues(alpha: 0.18),
-                      child: Icon(cat.icon, color: cat.color, size: 18),
-                    ),
-                    title: Text(
-                      cat.displayName,
-                      style: const TextStyle(
-                          fontWeight: FontWeight.w700, fontSize: 14),
-                    ),
-                    subtitle: Text(
-                      inUse
-                          ? l10n.tr('in_use_protected_from_deletion')
-                          : (cat.isDefault
-                              ? l10n.tr('default_category')
-                              : l10n.tr('custom')),
-                      style: TextStyle(
-                          fontSize: 11,
-                          color: AppColors.textSecondary(context)),
-                    ),
-                    trailing: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        IconButton(
-                          icon: const Icon(Icons.edit_outlined, size: 18),
-                          onPressed: () => _openCategoryEditor(existing: cat),
-                        ),
-                        IconButton(
-                          icon: Icon(
-                            Icons.delete_outline_rounded,
-                            size: 18,
-                            color: inUse
-                                ? AppColors.textMuted(context)
-                                    .withValues(alpha: 0.45)
-                                : AppColors.error,
+                return SwipeActionCard.deleteOnly(
+                  key: ValueKey('money_cat_swipe_${cat.id}'),
+                  dismissKey: ValueKey('money_cat_${cat.id}'),
+                  borderRadius: 12,
+                  confirmSwipeLeft: () async {
+                    try {
+                      await provider.deleteCategory(cat.id);
+                      return true;
+                    } catch (e) {
+                      if (context.mounted) {
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          SnackBar(
+                            content: Text(
+                              e.toString().replaceFirst(
+                                  'MoneyValidationException: ', ''),
+                            ),
                           ),
-                          onPressed: () async {
-                            try {
-                              await provider.deleteCategory(cat.id);
-                            } catch (e) {
-                              if (context.mounted) {
-                                ScaffoldMessenger.of(context).showSnackBar(
-                                  SnackBar(
-                                    content: Text(
-                                      e.toString().replaceFirst(
-                                          'MoneyValidationException: ', ''),
-                                    ),
-                                  ),
-                                );
-                              }
-                            }
-                          },
-                        ),
-                      ],
+                        );
+                      }
+                      return false;
+                    }
+                  },
+                  swipeLeftStyle: SwipeActionStyle(
+                    label: l10n.tr('delete'),
+                    icon: Icons.delete_outline_rounded,
+                    color: AppColors.rooAdaptive(context),
+                  ),
+                  onSwipeLeft: () {},
+                  child: SanctuaryHairlineRow(
+                    icon: cat.icon,
+                    iconColor: cat.color,
+                    title: cat.displayName,
+                    trailingValue: inUse
+                        ? l10n.tr('in_use_protected_from_deletion')
+                        : (cat.isDefault
+                            ? l10n.tr('default_category')
+                            : l10n.tr('custom')),
+                    showDivider: false,
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 4,
+                      vertical: 10,
                     ),
+                    onTap: () => _openCategoryEditor(existing: cat),
                   ),
                 );
               },
@@ -1640,13 +1732,12 @@ class _MoneyCategoryEditorDialogState
   ];
 
   static const List<int> _colors = [
-    0xFFF59E0B,
-    0xFF10B981,
-    0xFF3B82F6,
-    0xFFEF4444,
-    0xFF8B5CF6,
-    0xFFEC4899,
-    0xFF06B6D4,
+    0xFFC48A3A, // Muted Ochre
+    0xFFC96A5B, // Terracotta
+    0xFF558E72, // Muted Sage
+    0xFF5B82A8, // Muted Denim
+    0xFF7B74A8, // Soft Periwinkle
+    0xFF6E6A63, // Warm Slate
   ];
 
   @override
@@ -1683,7 +1774,9 @@ class _MoneyCategoryEditorDialogState
             TextField(
               controller: _nameCtrl,
               autofocus: true,
-              decoration: InputDecoration(
+              decoration: sanctuarySoftInputDecoration(
+                context,
+                focusColor: AppColors.twillAdaptive(context),
                 labelText: l10n.tr('category_name'),
               ),
             ),
@@ -1824,7 +1917,9 @@ class _MoneySettingsDialog extends StatelessWidget {
             isExpanded: true,
             initialValue: money.currency,
             dropdownColor: AppColors.elevatedSurface(context),
-            decoration: InputDecoration(
+            decoration: sanctuarySoftInputDecoration(
+              context,
+              focusColor: AppColors.twillAdaptive(context),
               labelText: l10n.tr('display_currency'),
             ),
             items: MoneyCurrency.values
@@ -1840,20 +1935,39 @@ class _MoneySettingsDialog extends StatelessWidget {
             },
           ),
           if (settings != null && settings.hasPin) ...[
-            const SizedBox(height: 12),
-            SwitchListTile(
-              contentPadding: EdgeInsets.zero,
-              title: Text(
-                l10n.tr('require_pin_for_money_hub'),
-                style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700),
-              ),
-              subtitle: Text(
-                l10n.tr('uses_your_nestin_security_pin_before'),
-                style: TextStyle(
-                    fontSize: 11, color: AppColors.textSecondary(context)),
-              ),
-              value: money.settings.requirePinForMoney,
-              onChanged: (val) => money.setRequirePinForMoney(val),
+            const SizedBox(height: 14),
+            Row(
+              children: [
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        l10n.tr('require_pin_for_money_hub'),
+                        style: const TextStyle(
+                          fontSize: 13,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                      const SizedBox(height: 2),
+                      Text(
+                        l10n.tr('uses_your_nestin_security_pin_before'),
+                        style: TextStyle(
+                          fontSize: 11,
+                          color: AppColors.textSecondary(context),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(width: 8),
+                sanctuarySwitch(
+                  context: context,
+                  activeTrackColor: AppColors.twillAdaptive(context),
+                  value: money.settings.requirePinForMoney,
+                  onChanged: (val) => money.setRequirePinForMoney(val),
+                ),
+              ],
             ),
           ],
         ],

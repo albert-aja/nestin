@@ -26,13 +26,18 @@ class BeforeYouGoProvider extends ChangeNotifier {
   bool _isLoadingWeather = false;
   bool _disposed = false;
   bool _suppressWeatherListener = false;
+  final bool enableForegroundWatcher;
   final Map<String, Set<String>> _dismissedWeatherKeysByPreset = {};
+  final Set<String> _foregroundTriggeredSlots = {};
   StreamSubscription<NotificationResponse>? _notifActionSub;
+  Timer? _foregroundWatcherTimer;
+  DepartureEvent? _activeCheckInEvent;
 
   BeforeYouGoProvider(
     this._storageService,
     this._notificationService, {
     WeatherProviderInterface? weatherService,
+    this.enableForegroundWatcher = true,
   }) : _weatherService = weatherService ?? LocalWeatherService() {
     _syncPersistedWeatherScenarioIfAuto();
     final service = _weatherService;
@@ -47,12 +52,90 @@ class BeforeYouGoProvider extends ChangeNotifier {
   @override
   void dispose() {
     _disposed = true;
+    _foregroundWatcherTimer?.cancel();
     final service = _weatherService;
     if (service is LocalWeatherService) {
       service.removeWeatherListener(_onLocalWeatherChanged);
     }
     _notifActionSub?.cancel();
     super.dispose();
+  }
+
+  DepartureEvent? get activeCheckInEvent => _activeCheckInEvent;
+
+  void presentDepartureCheckIn(String eventId) {
+    final ev = findEventById(eventId);
+    if (ev == null) return;
+    _activeCheckInEvent = ev;
+    if (_presets.any((p) => p.id == ev.presetId)) {
+      _activePresetId = ev.presetId;
+      unawaited(_storageService.saveActiveDeparturePresetId(_activePresetId));
+    }
+    if (!_disposed) notifyListeners();
+  }
+
+  void dismissDepartureCheckIn() {
+    if (_activeCheckInEvent == null) return;
+    _activeCheckInEvent = null;
+    if (!_disposed) notifyListeners();
+  }
+
+  Future<DepartureMarkAllReadyResult?> completeActiveCheckInReady() async {
+    final ev = _activeCheckInEvent;
+    if (ev == null) return null;
+    _activeCheckInEvent = null;
+    return markPresetAllReady(ev.presetId, eventId: ev.id);
+  }
+
+  Future<DepartureSnooze?> snoozeActiveCheckIn() async {
+    final ev = _activeCheckInEvent;
+    if (ev == null) return null;
+    _activeCheckInEvent = null;
+    return snoozeDeparture(eventId: ev.id, presetId: ev.presetId);
+  }
+
+  void _syncForegroundWatcher() {
+    final needsWatcher = enableForegroundWatcher &&
+        _events.any(
+          (e) =>
+              e.isEnabled &&
+              e.headsUpStyle == DepartureHeadsUpStyle.fullScreenCheckIn,
+        );
+    if (!needsWatcher) {
+      _foregroundWatcherTimer?.cancel();
+      _foregroundWatcherTimer = null;
+      return;
+    }
+    _foregroundWatcherTimer ??= Timer.periodic(
+      const Duration(seconds: 20),
+      (_) => checkForegroundFullScreenDepartures(),
+    );
+  }
+
+  bool checkForegroundFullScreenDepartures({DateTime? nowOverride}) {
+    if (_disposed || _activeCheckInEvent != null) return false;
+    final now = nowOverride ?? DateTime.now();
+    final dateKey = DepartureEvent.formatDateKey(now);
+
+    for (final ev in _events) {
+      if (!ev.isEnabled) continue;
+      if (ev.headsUpStyle != DepartureHeadsUpStyle.fullScreenCheckIn) continue;
+      if (!ev.matchesDate(now)) continue;
+      if (ev.isCompletedForDate(now)) continue;
+
+      final notifyAt = ev.notificationDateTimeForDay(now);
+      final elapsedSeconds = now.difference(notifyAt).inSeconds;
+      if (elapsedSeconds >= 0 && elapsedSeconds <= 59) {
+        final hh = notifyAt.hour.toString().padLeft(2, '0');
+        final mm = notifyAt.minute.toString().padLeft(2, '0');
+        final slotKey = '$dateKey|${ev.id}|$hh:$mm';
+        if (_foregroundTriggeredSlots.add(slotKey)) {
+          presentDepartureCheckIn(ev.id);
+          return true;
+        }
+      }
+    }
+    return false;
   }
 
   List<DeparturePreset> get presets => List.unmodifiable(_presets);
@@ -197,6 +280,7 @@ class BeforeYouGoProvider extends ChangeNotifier {
 
     unawaited(rescheduleAllNotifications());
     unawaited(refreshWeatherPrompts(rescheduleNotifications: false));
+    _syncForegroundWatcher();
   }
 
   void _syncPersistedWeatherScenarioIfAuto() {
@@ -779,6 +863,7 @@ class BeforeYouGoProvider extends ChangeNotifier {
     DateTime? oneTimeDate,
     int leadMinutes = 15,
     bool isEnabled = true,
+    DepartureHeadsUpStyle headsUpStyle = DepartureHeadsUpStyle.banner,
     String? linkedCalendarEventId,
   }) async {
     final trimmed = title.trim();
@@ -806,6 +891,7 @@ class BeforeYouGoProvider extends ChangeNotifier {
         DepartureEvent.maxLeadMinutes,
       ),
       isEnabled: isEnabled,
+      headsUpStyle: headsUpStyle,
       linkedCalendarEventId: linkedCalendarEventId,
       createdAt: now,
       updatedAt: now,
@@ -814,6 +900,7 @@ class BeforeYouGoProvider extends ChangeNotifier {
     _events.add(event);
     await _storageService.saveDepartureEvents(_events);
     await rescheduleAllNotifications();
+    _syncForegroundWatcher();
     notifyListeners();
     return event;
   }
@@ -833,6 +920,7 @@ class BeforeYouGoProvider extends ChangeNotifier {
     );
     await _storageService.saveDepartureEvents(_events);
     await rescheduleAllNotifications();
+    _syncForegroundWatcher();
     notifyListeners();
   }
 
@@ -851,6 +939,7 @@ class BeforeYouGoProvider extends ChangeNotifier {
     );
     await _storageService.saveDepartureEvents(_events);
     await rescheduleAllNotifications(nowOverride: now);
+    _syncForegroundWatcher();
     notifyListeners();
   }
 
@@ -882,6 +971,7 @@ class BeforeYouGoProvider extends ChangeNotifier {
     _events.removeWhere((e) => e.id == eventId);
     await _storageService.saveDepartureEvents(_events);
     await rescheduleAllNotifications(nowOverride: now);
+    _syncForegroundWatcher();
     notifyListeners();
   }
 

@@ -329,30 +329,27 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      expect(find.textContaining('28°C • Partly Sunny'), findsOneWidget);
-      expect(find.text('Clear & Warm'), findsOneWidget);
+      expect(find.text('28°C'), findsOneWidget);
+      expect(find.text('· Partly Sunny'), findsOneWidget);
 
-      // Open scenario picker -> pick Cold & Stormy
-      await tester.tap(find.text('Clear & Warm'));
+      // Tap compact weather pill to cycle Clear & Warm -> Cool Breeze -> Rainy Showers -> Cold & Stormy
+      final weatherPill = find.byKey(const Key('byg_cycle_weather_btn'));
+      await tester.tap(weatherPill);
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Cold & Stormy'));
+      await tester.tap(weatherPill);
+      await tester.pumpAndSettle();
+      await tester.tap(weatherPill);
       await tester.pumpAndSettle();
 
-      expect(find.textContaining('13°C • Cold Rain & Wind'), findsOneWidget);
-      expect(find.text('+ Umbrella'), findsOneWidget);
-      expect(find.text('+ Light Jacket'), findsOneWidget);
-      expect(find.text('Add All (4)'), findsOneWidget);
+      expect(find.text('13°C'), findsOneWidget);
+      expect(find.text('· + Umbrella'), findsOneWidget);
       // Confirm original Add button remains unique
       expect(find.text('Add'), findsOneWidget);
 
-      await tester.tap(find.text('Add All (4)'));
+      await tester.tap(find.text('· + Umbrella'));
       await tester.pumpAndSettle();
 
-      expect(
-        find.text("Everyday already covers today's weather gear."),
-        findsOneWidget,
-      );
-      expect(provider.activePreset.items.length, 9);
+      expect(provider.activePreset.items.length, 6);
       expect(tester.takeException(), isNull);
     });
   });

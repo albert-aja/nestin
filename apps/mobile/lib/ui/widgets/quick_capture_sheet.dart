@@ -20,9 +20,9 @@ import '../../providers/reminder_provider.dart';
 import '../../providers/task_provider.dart';
 import '../../providers/wearable_provider.dart';
 import '../screens/alarms/alarm_edit_screen.dart';
+import '../screens/scout/before_you_go_screen.dart';
+import '../screens/scout/location_reminders_screen.dart';
 import '../screens/seren/mental_wellness_screen.dart';
-import 'before_you_go_sheet.dart';
-import 'location_reminders_sheet.dart';
 import 'mascot_milestone_stamp_overlay.dart';
 import 'money/money_editor_dialogs.dart';
 import 'nlp_date_detector_chip.dart';
@@ -178,7 +178,7 @@ class _QuickCaptureSheetState extends State<QuickCaptureSheet> {
       case TaskPriority.medium:
         return AppColors.scout;
       case TaskPriority.low:
-        return AppColors.darkTextMuted;
+        return AppColors.textMuted(context);
     }
   }
 
@@ -739,7 +739,7 @@ class _QuickCaptureSheetState extends State<QuickCaptureSheet> {
                                 isActive: false,
                                 onTap: () {
                                   Navigator.of(context).pop();
-                                  showLocationReminderEditorDialog(context);
+                                  LocationRemindersScreen.push(context);
                                 },
                               ),
                           ],
@@ -953,9 +953,9 @@ class _QuickCaptureSheetState extends State<QuickCaptureSheet> {
                         children: [
                           const SizedBox(height: 10),
                           Divider(
-                            height: 1,
-                            color: AppColors.border(context)
-                                .withValues(alpha: 0.55),
+                            height: 0.5,
+                            thickness: 0.5,
+                            color: AppColors.hairline(context),
                           ),
                           const SizedBox(height: 10),
 
@@ -1001,7 +1001,7 @@ class _QuickCaptureSheetState extends State<QuickCaptureSheet> {
                                   label: l10n.tr('qc_action_before_you_go'),
                                   onTap: () {
                                     Navigator.of(context).pop();
-                                    BeforeYouGoSheet.show(context);
+                                    BeforeYouGoScreen.push(context);
                                   },
                                 ),
                               ),

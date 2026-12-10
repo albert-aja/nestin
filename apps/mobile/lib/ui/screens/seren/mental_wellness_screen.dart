@@ -14,6 +14,7 @@ import '../../../providers/seren_relaxation_provider.dart';
 import '../../../providers/settings_provider.dart';
 import '../../../providers/timer_provider.dart';
 import '../../widgets/security_pin_gate_sheet.dart';
+import '../echo/gratitude_jar_screen.dart';
 import 'comfort_and_habits_screen.dart';
 import 'mental_wellness_level2_sheets.dart';
 import 'mental_wellness_level3_4_sheets.dart';
@@ -795,8 +796,7 @@ class _MentalWellnessScreenState extends State<MentalWellnessScreen>
             buttonKey: const Key('mw_action_pebble'),
             icon: Icons.auto_awesome_rounded,
             label: l10n.tr('mw_action_echo_pebble'),
-            onTap: () =>
-                showEchoGratitudePebbleDialog(context, journal: journal),
+            onTap: () => GratitudeJarScreen.push(context, autoShake: true),
           ),
           openBreathe(),
         ];

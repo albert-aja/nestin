@@ -2,10 +2,10 @@ import 'package:material_ui/material_ui.dart';
 import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
 import '../../core/theme/app_colors.dart';
-import '../../data/models/journal_entry.dart';
 import '../../data/models/throwback_item.dart';
 import '../../providers/journal_provider.dart';
 import '../../providers/settings_provider.dart';
+import '../screens/nest/bird_house_shared.dart';
 import 'security_pin_gate_sheet.dart';
 
 class ThrowbackSection extends StatefulWidget {
@@ -22,22 +22,10 @@ class _ThrowbackSectionState extends State<ThrowbackSection> {
     showDialog(
       context: context,
       builder: (ctx) {
-        final accent = AppColors.adaptive(
-          ctx,
-          dark: AppColors.accent,
-          light: AppColors.twillDark,
-        );
-        final loveAccent = AppColors.adaptive(
-          ctx,
-          dark: AppColors.primaryLight,
-          light: AppColors.primary,
-        );
+        final accent = AppColors.echoAdaptive(ctx);
+        final loveAccent = AppColors.sageAdaptive(ctx);
         return AlertDialog(
-          backgroundColor: AppColors.adaptive(
-            ctx,
-            dark: AppColors.darkSheet,
-            light: Colors.white,
-          ),
+          backgroundColor: AppColors.sheetSurface(ctx),
           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
           titlePadding: const EdgeInsets.fromLTRB(20, 20, 20, 10),
           contentPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 10),
@@ -47,7 +35,7 @@ class _ThrowbackSectionState extends State<ThrowbackSection> {
               Container(
                 padding: const EdgeInsets.all(8),
                 decoration: BoxDecoration(
-                  color: AppColors.accent.withValues(alpha: 0.18),
+                  color: accent.withValues(alpha: 0.14),
                   borderRadius: BorderRadius.circular(10),
                 ),
                 child: Icon(
@@ -179,47 +167,16 @@ class _ThrowbackSectionState extends State<ThrowbackSection> {
         : (current.isPrivate && !settings.isDiaryUnlocked);
 
     final isDark = AppColors.isDark(context);
-    final accent = AppColors.adaptive(
-      context,
-      dark: AppColors.accent,
-      light: AppColors.twillDark,
-    );
-    final loveAccent = AppColors.adaptive(
-      context,
-      dark: AppColors.primaryLight,
-      light: AppColors.primary,
-    );
+    final accent = AppColors.echoAdaptive(context);
+    final loveAccent = AppColors.sageAdaptive(context);
 
     return Container(
       margin: const EdgeInsets.only(bottom: 16),
-      decoration: BoxDecoration(
-        gradient: LinearGradient(
-          colors: isDark
-              ? const [
-                  Color(0xFF261D15),
-                  Color(0xFF1E1B18),
-                  AppColors.darkSheet,
-                ]
-              : const [
-                  Color(0xFFFFF7ED),
-                  Color(0xFFFFFBF5),
-                  Color(0xFFFFFFFF),
-                ],
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-        ),
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(
-          color: AppColors.accent.withValues(alpha: isDark ? 0.35 : 0.45),
-          width: 1.2,
-        ),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: isDark ? 0.3 : 0.06),
-            blurRadius: 10,
-            offset: const Offset(0, 4),
-          ),
-        ],
+      decoration: sanctuarySurfaceDecoration(
+        context,
+        radius: 20,
+        lightBaseColor: const Color(0xFFFDF8F0),
+        darkBaseColor: const Color(0xFF28231E),
       ),
       child: Padding(
         padding: const EdgeInsets.all(16),
@@ -232,7 +189,7 @@ class _ThrowbackSectionState extends State<ThrowbackSection> {
                 Container(
                   padding: const EdgeInsets.all(6),
                   decoration: BoxDecoration(
-                    color: AppColors.accent.withValues(alpha: 0.2),
+                    color: accent.withValues(alpha: 0.14),
                     borderRadius: BorderRadius.circular(8),
                   ),
                   child: Icon(
@@ -242,33 +199,36 @@ class _ThrowbackSectionState extends State<ThrowbackSection> {
                   ),
                 ),
                 const SizedBox(width: 8),
-                Text(
-                  'On This Day',
-                  style: TextStyle(
-                    fontSize: 13,
-                    fontWeight: FontWeight.w800,
-                    letterSpacing: -0.2,
-                    color: accent,
+                Expanded(
+                  child: Text(
+                    'On This Day',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontSize: 13,
+                      fontWeight: FontWeight.w800,
+                      letterSpacing: -0.2,
+                      color: accent,
+                    ),
                   ),
                 ),
-                const Spacer(),
-                Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                  decoration: BoxDecoration(
-                    color: isDark
-                        ? Colors.black.withValues(alpha: 0.3)
-                        : AppColors.accent.withValues(alpha: 0.12),
-                    borderRadius: BorderRadius.circular(10),
-                  ),
-                  child: Text(
-                    current.timeAgoLabel,
-                    style: TextStyle(
-                      fontSize: 11,
-                      fontWeight: FontWeight.w700,
-                      color: AppColors.adaptive(
-                        context,
-                        dark: AppColors.gray200,
-                        light: AppColors.echoDark,
+                const SizedBox(width: 8),
+                Flexible(
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                    decoration: BoxDecoration(
+                      color: accent.withValues(alpha: isDark ? 0.18 : 0.12),
+                      borderRadius: BorderRadius.circular(999),
+                    ),
+                    child: Text(
+                      current.timeAgoLabel,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: 11,
+                        fontWeight: FontWeight.w700,
+                        fontFeatures: const [FontFeature.tabularFigures()],
+                        color: AppColors.textPrimary(context),
                       ),
                     ),
                   ),
@@ -318,11 +278,8 @@ class _ThrowbackSectionState extends State<ThrowbackSection> {
                   width: double.infinity,
                   padding: const EdgeInsets.symmetric(vertical: 20, horizontal: 16),
                   decoration: BoxDecoration(
-                    color: isDark
-                        ? Colors.black.withValues(alpha: 0.25)
-                        : AppColors.elevatedSurface(context),
-                    borderRadius: BorderRadius.circular(12),
-                    border: Border.all(color: AppColors.border(context)),
+                    color: AppColors.subtleFill(context),
+                    borderRadius: BorderRadius.circular(14),
                   ),
                   child: Row(
                     mainAxisAlignment: MainAxisAlignment.center,
@@ -359,7 +316,11 @@ class _ThrowbackSectionState extends State<ThrowbackSection> {
                     Row(
                       children: [
                         if (current.mood != null) ...[
-                          Text(current.mood!.emoji, style: const TextStyle(fontSize: 16)),
+                          Icon(
+                            Icons.auto_stories_outlined,
+                            size: 15,
+                            color: accent,
+                          ),
                           const SizedBox(width: 6),
                         ],
                         Expanded(

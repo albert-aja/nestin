@@ -115,15 +115,15 @@ void main() {
     WidgetSyncService.instance.methodInvoker = null;
   });
 
-  test('Crisp Neutral Open-Canvas tokens match Wave 5B spec', () {
-    expect(AppColors.lightCanvas, const Color(0xFFFFFFFF));
-    expect(AppColors.lightBg, const Color(0xFFF7F7F5));
-    expect(AppColors.darkCanvas, const Color(0xFF101012));
-    expect(AppColors.darkCard, const Color(0xFF1C1C1F));
-    expect(AppColors.lightHairline, const Color(0xFFE6E6EA));
-    expect(AppColors.darkHairline, const Color(0xFF232328));
-    expect(AppColors.roo, const Color(0xFFE25D48));
-    expect(AppColors.rooLight, const Color(0xFFE8725E));
+  test('Alive Open-Canvas Sanctuary tokens match updated global design spec', () {
+    expect(AppColors.lightCanvas, const Color(0xFFF7F5F0));
+    expect(AppColors.lightBg, const Color(0xFFF7F5F0));
+    expect(AppColors.darkCanvas, const Color(0xFF161615));
+    expect(AppColors.darkCard, const Color(0xFF222120));
+    expect(AppColors.lightHairline, const Color(0x17232220));
+    expect(AppColors.darkHairline, const Color(0x17F2EFEA));
+    expect(AppColors.roo, const Color(0xFFC96A5B));
+    expect(AppColors.rooLight, const Color(0xFFDA8577));
     expect(AppColors.semanticSage, const Color(0xFF558E72));
     expect(AppColors.semanticSageLight, const Color(0xFF76B094));
   });

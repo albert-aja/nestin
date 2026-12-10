@@ -94,6 +94,8 @@ class BirdStatusPill extends StatelessWidget {
   final Color dotColor;
   final bool tabular;
   final Key? pillKey;
+  final Color? textColor;
+  final bool onTintedHero;
 
   const BirdStatusPill({
     super.key,
@@ -101,16 +103,25 @@ class BirdStatusPill extends StatelessWidget {
     required this.dotColor,
     this.tabular = false,
     this.pillKey,
+    this.textColor,
+    this.onTintedHero = false,
   });
 
   @override
   Widget build(BuildContext context) {
     final isDark = AppColors.isDark(context);
+    final bgColor = onTintedHero
+        ? AppColors.tintedHeroSecondaryPillBg(context, dotColor)
+        : dotColor.withValues(alpha: isDark ? 0.18 : 0.12);
+    final inkColor = onTintedHero
+        ? AppColors.tintedHeroSecondaryPillFg(context)
+        : (textColor ?? AppColors.textPrimary(context));
+
     return Container(
       key: pillKey,
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4.5),
       decoration: BoxDecoration(
-        color: dotColor.withValues(alpha: isDark ? 0.15 : 0.10),
+        color: bgColor,
         borderRadius: BorderRadius.circular(999),
       ),
       child: Row(
@@ -133,7 +144,7 @@ class BirdStatusPill extends StatelessWidget {
               style: TextStyle(
                 fontSize: 11,
                 fontWeight: FontWeight.w700,
-                color: AppColors.textPrimary(context),
+                color: inkColor,
                 fontFeatures:
                     tabular ? const [FontFeature.tabularFigures()] : null,
               ),
@@ -415,7 +426,10 @@ class _BirdToolPageScaffoldState extends State<BirdToolPageScaffold> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
+      backgroundColor: AppColors.scaffoldBg(context),
       appBar: AppBar(
+        backgroundColor: AppColors.scaffoldBg(context),
+        surfaceTintColor: Colors.transparent,
         title: Text(widget.title),
       ),
       body: widget.child,
@@ -455,7 +469,10 @@ class BirdTwoTabPageScaffold extends StatelessWidget {
       length: 2,
       initialIndex: initialIndex.clamp(0, 1),
       child: Scaffold(
+        backgroundColor: AppColors.scaffoldBg(context),
         appBar: AppBar(
+          backgroundColor: AppColors.scaffoldBg(context),
+          surfaceTintColor: Colors.transparent,
           title: Text(title),
           bottom: TabBar(
             indicatorColor: accentColor,
@@ -476,6 +493,240 @@ class BirdTwoTabPageScaffold extends StatelessWidget {
             secondChild,
           ],
         ),
+      ),
+    );
+  }
+}
+
+/// Unified Alive Open-Canvas Sanctuary card surface decoration across Bird
+/// houses and inner screens:
+/// - Light: opaque `#FFFFFF`, `0.5dp` edge hairline (`7%` `#232220`), whisper
+///   shadow (`5%` black, `blurRadius: 14`, `Offset(0, 4)`).
+/// - Dark: `#222120` borderless `20dp` surface.
+BoxDecoration sanctuarySurfaceDecoration(
+  BuildContext context, {
+  double radius = 20,
+  Color? lightBaseColor,
+  Color? darkBaseColor,
+}) {
+  if (AppColors.isDark(context)) {
+    return BoxDecoration(
+      color: darkBaseColor ?? AppColors.darkCard,
+      borderRadius: BorderRadius.circular(radius),
+    );
+  }
+  return BoxDecoration(
+    color: lightBaseColor ?? AppColors.lightCard,
+    borderRadius: BorderRadius.circular(radius),
+    border: Border.all(
+      color: AppColors.lightCardEdgeHairline,
+      width: 0.5,
+    ),
+    boxShadow: [
+      BoxShadow(
+        color: Colors.black.withValues(alpha: 0.05),
+        blurRadius: 14,
+        offset: const Offset(0, 4),
+      ),
+    ],
+  );
+}
+
+/// Borderless soft-filled [InputDecoration] (`#F2EFE9` Light / `#2A2927` Dark)
+/// with a clean domain-accent focus ring (zero green/gray outlines).
+InputDecoration sanctuarySoftInputDecoration(
+  BuildContext context, {
+  required Color focusColor,
+  String? labelText,
+  String? hintText,
+  String? prefixText,
+  String? helperText,
+  IconData? prefixIcon,
+  Widget? prefixIconWidget,
+  Widget? suffixIcon,
+  bool isDense = false,
+}) {
+  final isDark = AppColors.isDark(context);
+  final fill = isDark ? const Color(0xFF2A2927) : const Color(0xFFF2EFE9);
+  final radius = BorderRadius.circular(14);
+  return InputDecoration(
+    labelText: labelText,
+    hintText: hintText,
+    prefixText: prefixText,
+    helperText: helperText,
+    isDense: isDense,
+    filled: true,
+    fillColor: fill,
+    labelStyle: TextStyle(color: AppColors.textSecondary(context)),
+    floatingLabelStyle: TextStyle(
+      color: focusColor,
+      fontWeight: FontWeight.w600,
+    ),
+    prefixIcon: prefixIconWidget ??
+        (prefixIcon != null
+            ? Icon(prefixIcon, size: 19, color: AppColors.textSecondary(context))
+            : null),
+    suffixIcon: suffixIcon,
+    border: OutlineInputBorder(
+      borderRadius: radius,
+      borderSide: BorderSide.none,
+    ),
+    enabledBorder: OutlineInputBorder(
+      borderRadius: radius,
+      borderSide: BorderSide.none,
+    ),
+    focusedBorder: OutlineInputBorder(
+      borderRadius: radius,
+      borderSide: BorderSide(color: focusColor, width: 1.6),
+    ),
+    contentPadding: EdgeInsets.symmetric(
+      horizontal: 14,
+      vertical: isDense ? 10 : 12,
+    ),
+  );
+}
+
+/// Sculpted domain-accent circular `+` button (`48dp` tap target) replacing
+/// legacy floating action buttons on inner screens.
+Widget sanctuarySculptedAddButton({
+  required BuildContext context,
+  Key? buttonKey,
+  required Color accentColor,
+  required String tooltip,
+  required VoidCallback onPressed,
+}) {
+  return Tooltip(
+    message: tooltip,
+    child: Material(
+      type: MaterialType.transparency,
+      child: InkWell(
+        key: buttonKey,
+        onTap: onPressed,
+        borderRadius: BorderRadius.circular(999),
+        child: SizedBox(
+          width: 48,
+          height: 48,
+          child: Center(
+            child: Container(
+              width: 34,
+              height: 34,
+              decoration: BoxDecoration(
+                color: accentColor,
+                shape: BoxShape.circle,
+                boxShadow: [
+                  BoxShadow(
+                    color: accentColor.withValues(alpha: 0.28),
+                    blurRadius: 8,
+                    offset: const Offset(0, 3),
+                  ),
+                ],
+              ),
+              child: const Icon(
+                Icons.add_rounded,
+                size: 20,
+                color: Colors.white,
+              ),
+            ),
+          ),
+        ),
+      ),
+    ),
+  );
+}
+
+/// Crisp white-thumb domain-tinted Switch for Twill & Echo open-canvas screens.
+Widget sanctuarySwitch({
+  required BuildContext context,
+  Key? switchKey,
+  required Color activeTrackColor,
+  required bool value,
+  required ValueChanged<bool>? onChanged,
+}) {
+  final isDark = AppColors.isDark(context);
+  return Switch(
+    key: switchKey,
+    value: value,
+    onChanged: onChanged,
+    thumbColor: WidgetStateProperty.all(Colors.white),
+    trackColor: WidgetStateProperty.resolveWith((states) {
+      if (states.contains(WidgetState.selected)) return activeTrackColor;
+      return isDark ? AppColors.darkSwitchTrack : AppColors.lightSwitchTrack;
+    }),
+    trackOutlineColor: WidgetStateProperty.all(Colors.transparent),
+  );
+}
+
+/// Minimal dock-free inner screen header with Back navigation, `Plus Jakarta
+/// Sans` bold title, optional subtitle, and trailing actions (`48dp` targets).
+class SanctuaryInnerHeader extends StatelessWidget {
+  final String title;
+  final String? subtitle;
+  final List<Widget> actions;
+  final Key? backButtonKey;
+  final bool showBackButton;
+
+  const SanctuaryInnerHeader({
+    super.key,
+    required this.title,
+    this.subtitle,
+    this.actions = const [],
+    this.backButtonKey,
+    this.showBackButton = true,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final canPop = showBackButton && Navigator.of(context).canPop();
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(8, 4, 8, 8),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.center,
+        children: [
+          if (canPop)
+            IconButton(
+              key: backButtonKey,
+              constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
+              icon: Icon(
+                Icons.arrow_back_rounded,
+                color: AppColors.textPrimary(context),
+              ),
+              onPressed: () => Navigator.of(context).maybePop(),
+            )
+          else
+            const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(
+                  title,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: 21,
+                    fontWeight: FontWeight.w700,
+                    letterSpacing: -0.35,
+                    color: AppColors.textPrimary(context),
+                  ),
+                ),
+                if (subtitle != null && subtitle!.isNotEmpty) ...[
+                  const SizedBox(height: 1),
+                  Text(
+                    subtitle!,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontSize: 12.5,
+                      color: AppColors.textSecondary(context),
+                    ),
+                  ),
+                ],
+              ],
+            ),
+          ),
+          ...actions,
+        ],
       ),
     );
   }

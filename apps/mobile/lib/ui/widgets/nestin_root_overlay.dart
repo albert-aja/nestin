@@ -7,9 +7,11 @@ import '../../core/l10n/app_localizations.dart';
 import '../../core/theme/app_colors.dart';
 import '../../data/models/countdown_timer.dart';
 import '../../providers/alarm_provider.dart';
+import '../../providers/before_you_go_provider.dart';
 import '../../providers/timer_provider.dart';
 import '../screens/alarms/active_alarm_screen.dart';
 import '../screens/nest/bird_house_shared.dart';
+import '../screens/scout/departure_check_in_screen.dart';
 import '../screens/timers/timers_screen.dart';
 import 'roo_bedside_gesture_orb.dart';
 
@@ -68,15 +70,20 @@ class _NestinRootOverlayState extends State<NestinRootOverlay>
   Widget build(BuildContext context) {
     final alarmProvider = tryWatchProvider<AlarmProvider>(context);
     final timerProvider = tryWatchProvider<TimerProvider>(context);
+    final bygProvider = tryWatchProvider<BeforeYouGoProvider>(context);
 
     final ringingAlarm = alarmProvider?.ringingAlarm;
     final ringingTimer =
         ringingAlarm == null ? timerProvider?.ringingTimer : null;
+    final activeCheckIn = (ringingAlarm == null && ringingTimer == null)
+        ? bygProvider?.activeCheckInEvent
+        : null;
     final isRinging = ringingAlarm != null || ringingTimer != null;
     _isRinging = isRinging;
     final showMiniPill =
         !widget.suppressTimerChip &&
         !isRinging &&
+        activeCheckIn == null &&
         (timerProvider?.shouldShowFloatingMiniPill ?? false);
 
     return Stack(
@@ -87,6 +94,14 @@ class _NestinRootOverlayState extends State<NestinRootOverlay>
           _DraggableFloatingTimerChip(
             timerProvider: timerProvider,
             rootNavigatorKey: widget.rootNavigatorKey,
+          ),
+        if (activeCheckIn != null)
+          Positioned.fill(
+            key: const Key('nestin_root_departure_checkin_overlay'),
+            child: DepartureCheckInScreen(
+              event: activeCheckIn,
+              isRootOverlay: true,
+            ),
           ),
         if (isRinging)
           Positioned.fill(

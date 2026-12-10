@@ -104,7 +104,7 @@ void main() {
         );
         await tester.pumpAndSettle();
 
-        await tester.tap(find.byKey(const Key('diary_new_entry_fab')));
+        await tester.tap(find.byKey(const Key('diary_header_add_btn')));
         await tester.pumpAndSettle();
 
         // All 4 templates visible
